@@ -1,5 +1,9 @@
 package com.safarparmar.app.ui.tutorial
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -29,7 +33,7 @@ internal data class TutorialVisualColors(val canvas: Color, val card: Color, val
     val muted: Color, val action: Color, val onAction: Color, val peach: Color, val mint: Color)
 
 internal fun tutorialVisualColors(dark: Boolean) = if (dark) TutorialVisualColors(
-    BgDark, Color(0xFF342735), Color(0xFFFFF0F6), Color(0xFFCFBECB),
+    BgDark, SafarDarkCard, SafarDarkInk, SafarDarkMuted,
     RoyalPurpleDark, Color(0xFF3B1230), RoyalPurpleSoftDark, Color(0xFF28574D))
 else TutorialVisualColors(Color(0xFFFAF8FF), Color(0xFFFFFDFC), Color(0xFF241544), Color(0xFF75616F),
     RoyalPurple, Color.White, RoyalPurpleSoft, Color(0xFFC9EFE0))
@@ -39,7 +43,7 @@ else TutorialVisualColors(Color(0xFFFAF8FF), Color(0xFFFFFDFC), Color(0xFF241544
 internal fun TutorialVisualStyle(content: @Composable () -> Unit) {
     val dark = !MaterialTheme.colorScheme.background.isLightBackground()
     val c = tutorialVisualColors(dark)
-    val componentSurface = if (dark) Color(0xFF211921) else c.canvas
+    val componentSurface = if (dark) SafarDarkCanvas else c.canvas
     val scheme = MaterialTheme.colorScheme.copy(primary = c.action, onPrimary = c.onAction,
         primaryContainer = c.peach, onPrimaryContainer = c.ink, secondary = c.action,
         onSecondary = c.onAction, secondaryContainer = c.mint, onSecondaryContainer = c.ink,

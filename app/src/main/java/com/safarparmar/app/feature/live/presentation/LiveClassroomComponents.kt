@@ -1,5 +1,10 @@
 package com.safarparmar.app.feature.live.presentation
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
@@ -107,25 +112,25 @@ object LiveThemeColors {
     val RoyalPurpleContainerDark = RoyalPurpleSoftDark
 
     // Background Canvas
-    val ScreenBgDark = Color(0xFF211921)
+    val ScreenBgDark = SafarDarkCanvas
     val ScreenBgLight = Color(0xFFFAF8FF)
 
     // Cards & Surfaces
-    val CardBgDark = Color(0xFF342735) // Elevated card background in dark mode
+    val CardBgDark = SafarDarkCard // Elevated card background in dark mode
     val CardBgLight = Color(0xFFFFFFFF) // Crisp white card in light mode
-    val CardBorderDark = Color(0xFF654D66) // Subtle dark border
+    val CardBorderDark = SafarDarkOutline // Subtle dark border
     val CardBorderLight = Color(0xFFEADFE6) // Subtle light border
 
     // Search Bar
-    val SearchBgDark = Color(0xFF342735)
+    val SearchBgDark = SafarDarkCard
     val SearchBgLight = Color(0xFFFFFDFC)
-    val SearchBorderDark = Color(0xFF654D66)
+    val SearchBorderDark = SafarDarkOutline
     val SearchBorderLight = Color(0xFFEADFE6)
 
     // Text & Content Inks
-    val TextPrimaryDark = Color(0xFFFFF0F6)
+    val TextPrimaryDark = SafarDarkInk
     val TextPrimaryLight = Color(0xFF241544)
-    val TextSecondaryDark = Color(0xFFCFBECB)
+    val TextSecondaryDark = SafarDarkMuted
     val TextSecondaryLight = Color(0xFF75616F)
     val TextTertiaryDark = Color(0xFF6A6185)
     val TextTertiaryLight = Color(0xFFCFBECB)

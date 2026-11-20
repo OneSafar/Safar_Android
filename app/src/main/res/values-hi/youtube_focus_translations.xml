@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hindi/Hinglish for youtube_focus_dashboard.xml + youtube_permission_status.xml (English lives there). -->
+<resources>
+    <string name="youtube_focus_study_hero">पढ़ाई,\nबिना\nस्क्रॉल के।</string>
+    <string name="youtube_focus_active_short">फ़ोकस चालू है</string>
+    <string name="youtube_focus_off_short">फ़ोकस बंद है</string>
+    <string name="youtube_focus_study_channels">आपके पढ़ाई वाले चैनल</string>
+    <string name="youtube_focus_manage">प्रबंधित करें</string>
+    <string name="youtube_focus_manage_channels">अपने चैनल चुनें</string>
+    <string name="youtube_focus_shorts_rule">फ़ोकस चालू होने पर Shorts ब्लॉक रहते हैं</string>
+    <string name="youtube_focus_allow_access">YouTube Focus को अनुमति दें</string>
+    <string name="youtube_focus_turn_on">फ़ोकस चालू करें</string>
+    <string name="youtube_focus_turn_off">फ़ोकस बंद करें</string>
+    <string name="youtube_focus_choose_channels_hint">कोई चैनल जोड़ें या प्रबंधित करें से चुनें।</string>
+    <string name="youtube_focus_done">हो गया</string>
+    <string name="youtube_focus_remove_study">हटाएँ</string>
+    <string name="youtube_focus_allow_channel">अनुमति दें</string>
+    <string name="youtube_focus_block_channel">ब्लॉक करें</string>
+    <string name="youtube_focus_continue">आगे बढ़ें</string>
+    <string name="youtube_focus_allowed_badge">अनुमत</string>
+    <string name="youtube_focus_background_allowed">बैकग्राउंड की अनुमति है</string>
+    <string name="youtube_focus_access_granted">अनुमति मिल गई</string>
+    <string name="youtube_focus_battery_granted">बैटरी की अनुमति मिल गई</string>
+    <string name="youtube_focus_battery_granted_body">बैकग्राउंड गतिविधि की अनुमति है।</string>
+    <string name="youtube_focus_battery_help_title">सुरक्षा चालू रखें</string>
+    <string name="youtube_focus_battery_help_body">SAFAR को बैकग्राउंड में चलने दें।</string>
+    <string name="youtube_focus_battery_steps">Unrestricted या No restrictions चुनें, फिर SAFAR पर लौटें।</string>
+    <string name="youtube_focus_open_battery_settings">बैटरी सेटिंग्स खोलें</string>
+    <string name="youtube_focus_show_details">विवरण दिखाएँ</string>
+    <string name="youtube_focus_hide_details">विवरण छिपाएँ</string>
+</resources>

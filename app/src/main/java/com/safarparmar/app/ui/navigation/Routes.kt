@@ -37,6 +37,9 @@ object Routes {
     const val DHYAN  = "dhyan"
     const val CALM_CENTRE = "calm_centre"
     const val CALM_CENTRE_ROUTE = "calm_centre?practice={practice}"
+    /** Child route used from the check-in: not top-level, so Back returns to the check-in. */
+    const val CALM_PRACTICE = "calm_practice"
+    const val CALM_PRACTICE_ROUTE = "calm_practice?practice={practice}&technique={technique}&source={source}&start={start}"
     const val COURSES = "dhyan_courses"
     const val APP_PICKER = "ekagra/app_picker"
     const val KAVACH_ABOUT = "kavach/about"
@@ -65,6 +68,12 @@ object Routes {
 
     fun calmCentreWithPractice(practice: String? = null): String =
         if (practice != null) "$CALM_CENTRE?practice=${encodeParam(practice)}" else CALM_CENTRE
+
+    /** [start] = "catalogue" shows the catalogue with the suggestion featured; "ready" opens the session paused. */
+    fun calmPractice(practice: String, technique: String? = null, source: String = "checkin", start: String = "catalogue"): String =
+        "$CALM_PRACTICE?practice=${encodeParam(practice)}" +
+            (technique?.let { "&technique=${encodeParam(it)}" } ?: "") +
+            "&source=${encodeParam(source)}&start=${encodeParam(start)}"
 
     fun nishthaTab(tab: Int, section: String = "overview"): String =
         "nishtha?tab=$tab&section=${encodeParam(section)}"

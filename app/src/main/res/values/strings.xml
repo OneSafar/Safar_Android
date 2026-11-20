@@ -606,7 +606,7 @@
     <string name="update_safar">Update Safar</string>
     <string name="update_required">This update is required to continue.</string>
     <string name="ekagra_presence_no">No</string>
-    <string name="youtube_study_mode_control">YouTube Study Mode</string>
+    <string name="youtube_study_mode_control">YouTube Focus Mode</string>
     <string name="youtube_study_mode_configure">Configure</string>
     <string name="ekagra_current_session_first">Your current focus session is still active. End it before focusing on another task.</string>
 </resources>

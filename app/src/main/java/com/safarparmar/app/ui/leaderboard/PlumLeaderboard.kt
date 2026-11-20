@@ -1,5 +1,9 @@
 package com.safarparmar.app.ui.leaderboard
 
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -56,10 +60,10 @@ internal data class LeaderboardColors(val canvas: Color, val paper: Color, val i
 @Composable
 internal fun leaderboardColors(dark: Boolean) = LeaderboardColors(
     if (dark) BgDark else Color(0xFFFAF8FF),
-    if (dark) Color(0xFF342735) else Color(0xFFFFFDFC),
-    if (dark) Color(0xFFFFF0F6) else Color(0xFF241544),
-    if (dark) Color(0xFFCFBECB) else Color(0xFF75616F),
-    if (dark) Color(0xFF654D66) else Color(0xFFE8DEE5),
+    if (dark) SafarDarkCard else Color(0xFFFFFDFC),
+    if (dark) SafarDarkInk else Color(0xFF241544),
+    if (dark) SafarDarkMuted else Color(0xFF75616F),
+    if (dark) SafarDarkOutline else Color(0xFFE8DEE5),
     if (dark) RoyalPurpleSoftDark else RoyalPurpleSoft,
     if (dark) RoyalPurpleSoftDark else RoyalPurpleSoft,
     if (dark) RoyalPurpleDark else RoyalPurple,

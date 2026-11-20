@@ -78,6 +78,16 @@ import androidx.compose.material3.Icon
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safarparmar.app.R
+import com.safarparmar.app.ui.calmcentre.CalmHelplineLine
+import com.safarparmar.app.ui.calmcentre.CalmSuggestion
+import com.safarparmar.app.ui.calmcentre.CheckInMoodKey
+import com.safarparmar.app.ui.calmcentre.calmSuggestionFor
+import com.safarparmar.app.ui.calmcentre.calmSuggestionLabels
+import com.safarparmar.app.ui.calmcentre.isDifficultMood
+import com.safarparmar.app.ui.calmcentre.showsSupportLine
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import com.safarparmar.app.ui.tutorial.tutorialTarget
 import com.safarparmar.app.ui.nishtha.NishthaUiState
 import com.safarparmar.app.domain.model.Mood
@@ -102,7 +112,7 @@ import androidx.compose.ui.semantics.selected
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-data class MoodOption(val emoji: String, val labelRes: Int, val color: Color)
+data class MoodOption(val key: CheckInMoodKey, val emoji: String, val labelRes: Int, val color: Color)
 
 // ─── Slim Slider ──────────────────────────────────────────────────────────────
 // Minimal 2dp track + small circular notch thumb. No bulk.
@@ -210,6 +220,8 @@ fun CheckInScreen(
     androidx.compose.runtime.LaunchedEffect(viewModel) { viewModel.loadTab(com.safarparmar.app.ui.nishtha.NishthaTab.CHECK_IN) }
     val isLight = MaterialTheme.colorScheme.background.isLightBackground()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val draft by viewModel.checkInDraft.collectAsStateWithLifecycle()
+    val offer by viewModel.checkInOffer.collectAsStateWithLifecycle()
     var draftBusy by remember { mutableStateOf(false) }
     com.safarparmar.app.ui.tutorial.ScreenPracticeEntry(com.safarparmar.app.ui.tutorial.TitliFeature.CHECK_IN,
         !isLight, eligible = !state.isLoadingMoods && !state.isCheckingIn && !draftBusy)
@@ -218,10 +230,19 @@ fun CheckInScreen(
             uiState = state,
             isLight = isLight,
             onClearSuccess = { viewModel.onEvent(com.safarparmar.app.ui.nishtha.NishthaEvent.ClearCheckInSuccess) },
-            onCreateMood = { mood, intensity, notes -> viewModel.createMood(mood, intensity, notes) },
+            onCreateMood = { mood, intensity, notes, key -> viewModel.createMood(mood, intensity, notes, key) },
             onDraftChange = { draftBusy = it },
-            onOpenCalmPractice = { practice ->
-                onNavigate(com.safarparmar.app.ui.navigation.Routes.calmCentreWithPractice(practice?.name))
+            draft = draft,
+            onDraft = viewModel::updateCheckInDraft,
+            offer = offer,
+            onDismissOffer = viewModel::dismissCheckInOffer,
+            onOpenSupport = { onNavigate(com.safarparmar.app.ui.navigation.Routes.SUPPORT) },
+            onOpenCalmPractice = { suggestion, ready ->
+                // A mood-linked practice opens as a child of the check-in (Back returns here, draft kept).
+                // The History card has no mood, so it opens the full Calm Centre.
+                onNavigate(if (suggestion == null) com.safarparmar.app.ui.navigation.Routes.CALM_CENTRE
+                else com.safarparmar.app.ui.navigation.Routes.calmPractice(suggestion.practiceName, suggestion.techniqueName,
+                    source = if (ready) "checkin_saved" else "checkin", start = if (ready) "ready" else "catalogue"))
             },
         )
     }
@@ -231,32 +252,40 @@ fun CheckInScreen(
 @Composable
 internal fun CheckInScreenContent(
     uiState: NishthaUiState, isLight: Boolean,
-    onClearSuccess: () -> Unit = {}, onCreateMood: (String, Int, String?) -> Unit = { _, _, _ -> },
+    onClearSuccess: () -> Unit = {}, onCreateMood: (String, Int, String?, CheckInMoodKey?) -> Unit = { _, _, _, _ -> },
     onDraftChange: (Boolean) -> Unit = {}, initialMoodIndex: Int? = null, initialHistory: Boolean = false,
-    onOpenCalmPractice: (com.safarparmar.app.ui.calmcentre.CalmPractice?) -> Unit = {},
+    draft: CheckInDraft? = null,
+    onDraft: ((CheckInDraft) -> CheckInDraft) -> Unit = {},
+    offer: CheckInOffer? = null,
+    onDismissOffer: () -> Unit = {},
+    onOpenSupport: () -> Unit = {},
+    onOpenCalmPractice: (CalmSuggestion?, ready: Boolean) -> Unit = { _, _ -> },
 ) {
     val moodOptions = remember {
         listOf(
-            MoodOption("😄", R.string.mood_happy, Amber500),
-            MoodOption("😌", R.string.mood_calm, Teal500),
-            MoodOption("😐", R.string.mood_neutral, Slate500),
-            MoodOption("😢", R.string.mood_sad, Blue500),
-            MoodOption("😠", R.string.mood_angry, Rose500),
-            MoodOption("😰", R.string.mood_anxious, Orange500),
-            MoodOption("🥱", R.string.mood_tired, Slate400),
-            MoodOption("🤩", R.string.mood_excited, Violet500),
-            MoodOption("🌱", R.string.mood_motivated, Emerald500),
+            MoodOption(CheckInMoodKey.HAPPY, "😄", R.string.mood_happy, Amber500),
+            MoodOption(CheckInMoodKey.CALM, "😌", R.string.mood_calm, Teal500),
+            MoodOption(CheckInMoodKey.NEUTRAL, "😐", R.string.mood_neutral, Slate500),
+            MoodOption(CheckInMoodKey.SAD, "😢", R.string.mood_sad, Blue500),
+            MoodOption(CheckInMoodKey.ANGRY, "😠", R.string.mood_angry, Rose500),
+            MoodOption(CheckInMoodKey.ANXIOUS, "😰", R.string.mood_anxious, Orange500),
+            MoodOption(CheckInMoodKey.TIRED, "🥱", R.string.mood_tired, Slate400),
+            MoodOption(CheckInMoodKey.EXCITED, "🤩", R.string.mood_excited, Violet500),
+            MoodOption(CheckInMoodKey.MOTIVATED, "🌱", R.string.mood_motivated, Emerald500),
         )
     }
 
-    var selectedMood by remember { mutableStateOf(initialMoodIndex?.let(moodOptions::getOrNull)) }
+    // The real screen passes a ViewModel-held draft; previews and the tutorial keep a local one.
+    var localDraft by remember { mutableStateOf(CheckInDraft(moodKey = initialMoodIndex?.let(moodOptions::getOrNull)?.key)) }
+    val current = draft ?: localDraft
+    val updateDraft: ((CheckInDraft) -> CheckInDraft) -> Unit = { t -> if (draft != null) onDraft(t) else localDraft = t(localDraft) }
+    val selectedMood = moodOptions.firstOrNull { it.key == current.moodKey }
     LaunchedEffect(selectedMood) { onDraftChange(selectedMood != null) }
     val selectedMoodLabel = selectedMood?.let { stringResource(it.labelRes) }
-    var intensity by remember { mutableFloatStateOf(0.5f) }
-    var note by remember { mutableStateOf("") }
-    var causedBy by remember { mutableStateOf("") }
-    var selectedTags by remember { mutableStateOf(setOf<String>()) }
-    var showHistory by remember { mutableStateOf(initialHistory) }
+    val intensity = current.intensity
+    val note = current.note
+    val selectedTags = current.tags
+    var showHistory by rememberSaveable { mutableStateOf(initialHistory) }
     // Keep stored tag values stable; only the visible labels follow the app language.
     val moodTags = remember {
         listOf(
@@ -276,23 +305,17 @@ internal fun CheckInScreenContent(
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    // The ViewModel clears the draft on success; the confirmation is shown inline (announced), not as a Toast.
+    var savedLineVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.checkInSuccess) {
         if (uiState.checkInSuccess) {
-            Toast.makeText(context, localizedResources.getString(com.safarparmar.app.R.string.nishtha_checkin_saved), Toast.LENGTH_SHORT).show()
-            selectedMood = null
-            intensity = 0.5f
-            note = ""
-            causedBy = ""
-            selectedTags = setOf()
+            if (draft == null) localDraft = CheckInDraft()
+            savedLineVisible = true
+            scrollState.animateScrollTo(0)
             onClearSuccess()
         }
     }
-
-    LaunchedEffect(uiState.checkInError) {
-        if (uiState.checkInError != null) {
-            Toast.makeText(context, uiState.checkInError, Toast.LENGTH_SHORT).show()
-        }
-    }
+    LaunchedEffect(current.moodKey) { if (current.moodKey != null) savedLineVisible = false }
 
     val c = nishthaWarmColors(isLight)
     NishthaWarmTheme(isLight) {
@@ -325,6 +348,15 @@ internal fun CheckInScreenContent(
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { historyButton() }
                     }
                 }
+                if (!showHistory && savedLineVisible) {
+                    Text(stringResource(R.string.checkin_saved_line), color = c.ink, fontFamily = JournalMockupFont,
+                        fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    if (offer != null && offer.saved) CheckInCalmOffer(offer, isLight, onStart = {
+                        onDismissOffer()
+                        onOpenCalmPractice(calmSuggestionFor(offer.moodKey), true)
+                    }, onDismiss = onDismissOffer)
+                }
                 if (!showHistory) {
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.paper).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -347,7 +379,7 @@ internal fun CheckInScreenContent(
                                                 selected = selectedMood == mood,
                                                 isLight = isLight,
                                                 onClick = {
-                                                    selectedMood = mood
+                                                    updateDraft { it.copy(moodKey = mood.key) }
                                                     scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
                                                 },
                                             )
@@ -365,13 +397,13 @@ internal fun CheckInScreenContent(
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     LilacCheckInLabel(stringResource(R.string.checkin_intensity), c.ink)
-                                    Text("${(intensity * 5).toInt().coerceIn(1, 5)}/5", color = c.muted, fontFamily = JournalMockupFont, fontSize = 14.sp)
+                                    Text("${checkInIntensity(intensity)}/5", color = c.muted, fontFamily = JournalMockupFont, fontSize = 14.sp)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(stringResource(R.string.checkin_low), color = c.muted, fontSize = 12.sp)
                                     val lowColor = if (isLight) Color(0xFF94A3B8) else Color(0xFF64748B)
                                     val highColor = selectedMood?.color ?: c.action
-                                    SlimSlider(value = intensity, onValueChange = { intensity = it },
+                                    SlimSlider(value = intensity, onValueChange = { v -> updateDraft { it.copy(intensity = v) } },
                                         modifier = Modifier.weight(1f).tutorialTarget("checkin.details").padding(horizontal = 12.dp),
                                         activeColor = lerp(lowColor, highColor, intensity),
                                         activeBrush = Brush.horizontalGradient(listOf(lowColor, highColor)),
@@ -379,25 +411,19 @@ internal fun CheckInScreenContent(
                                     Text(stringResource(R.string.checkin_high), color = c.muted, fontSize = 12.sp)
                                 }
 
-                                val recommendedPractice = remember(selectedMood) {
-                                    when (selectedMood?.labelRes) {
-                                        R.string.mood_anxious -> com.safarparmar.app.ui.calmcentre.CalmPractice.GROUND
-                                        R.string.mood_sad -> com.safarparmar.app.ui.calmcentre.CalmPractice.KINDNESS
-                                        R.string.mood_tired -> com.safarparmar.app.ui.calmcentre.CalmPractice.REST
-                                        R.string.mood_angry -> com.safarparmar.app.ui.calmcentre.CalmPractice.BREATHE
-                                        else -> com.safarparmar.app.ui.calmcentre.CalmPractice.BREATHE
-                                    }
+                                if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) selectedMood?.let { mood ->
+                                    val suggestion = remember(mood.key) { calmSuggestionFor(mood.key) }
+                                    CheckInCalmCard(
+                                        suggestion = suggestion,
+                                        isLight = isLight,
+                                        onClick = { onOpenCalmPractice(suggestion, false) },
+                                    )
                                 }
-                                CheckInCalmCard(
-                                    practice = recommendedPractice,
-                                    isLight = isLight,
-                                    onClick = { onOpenCalmPractice(recommendedPractice) },
-                                )
                             }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LilacCheckInLabel(stringResource(R.string.checkin_note_hint), c.ink)
-                            LilacCheckInNotes(note, { note = it }, !uiState.isCheckingIn, isLight)
+                            LilacCheckInNotes(note, { v -> updateDraft { it.copy(note = v) } }, !uiState.isCheckingIn, isLight)
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             LilacCheckInLabel(stringResource(R.string.checkin_due_to), c.ink)
@@ -405,7 +431,7 @@ internal fun CheckInScreenContent(
                                 moodTags.forEach { (tag, labelRes) ->
                                     val selected = tag in selectedTags
                                     com.composables.ui.components.Button(
-                                        onClick = { selectedTags = if (selected) selectedTags - tag else selectedTags + tag },
+                                        onClick = { updateDraft { d -> d.copy(tags = if (selected) d.tags - tag else d.tags + tag) } },
                                         style = if (selected) com.composables.ui.components.ButtonStyle.Primary else com.composables.ui.components.ButtonStyle.Outlined,
                                         shape = RoundedCornerShape(14.dp), enabled = !uiState.isCheckingIn,
                                         modifier = Modifier.background(if (selected) Color.Transparent else c.paper, RoundedCornerShape(14.dp))
@@ -417,17 +443,20 @@ internal fun CheckInScreenContent(
                                 }
                             }
                         }
-                        uiState.checkInError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
+                        if (uiState.checkInError != null) Text(stringResource(R.string.checkin_save_failed_kept),
+                            color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        // Offline-safe: a failed save of a difficult mood still gets the Calm offer (Calm runs offline).
+                        if (offer != null && !offer.saved) CheckInCalmOffer(offer, isLight, onStart = {
+                            onDismissOffer() // shown once: don't greet them with it again on return
+                            onOpenCalmPractice(calmSuggestionFor(offer.moodKey), true)
+                        }, onDismiss = onDismissOffer)
                         com.composables.ui.components.Button(
                             onClick = {
                                 focusManager.clearFocus()
                                 selectedMoodLabel?.let { label ->
                                     val fullNote = buildString {
                                         if (note.isNotBlank()) append(note)
-                                        if (causedBy.isNotBlank()) {
-                                            if (isNotEmpty()) append("\n\n")
-                                            append("Caused by: $causedBy")
-                                        }
                                         if (selectedTags.isNotEmpty()) {
                                             if (isNotEmpty()) append("\n")
                                             append("Tags: ${selectedTags.joinToString(", ")}")
@@ -435,8 +464,9 @@ internal fun CheckInScreenContent(
                                     }
                                     onCreateMood(
                                         label,
-                                        (intensity * 5).toInt().coerceIn(1, 5),
+                                        checkInIntensity(intensity),
                                         fullNote.ifBlank { null },
+                                        selectedMood?.key,
                                     )
                                 }
                             },
@@ -459,9 +489,9 @@ internal fun CheckInScreenContent(
                             Box(Modifier.tutorialTarget("checkin.history")) { HistoryMoodRow(mood) }
                             if (index < uiState.moods.take(5).lastIndex) androidx.compose.material3.HorizontalDivider(color = c.line)
                         }
-                        CheckInCalmHistoryCard(
+                        if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) CheckInCalmHistoryCard(
                             isLight = isLight,
-                            onClick = { onOpenCalmPractice(null) },
+                            onClick = { onOpenCalmPractice(null, false) },
                         )
                     }
                 }
@@ -704,7 +734,7 @@ private fun HistoryMoodRow(mood: Mood) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Due to:",
+                    text = stringResource(R.string.checkin_due_to_label),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = reasonLabelColor,
@@ -848,10 +878,11 @@ private fun MoodChip(
 
 @Composable
 private fun CheckInCalmCard(
-    practice: com.safarparmar.app.ui.calmcentre.CalmPractice,
+    suggestion: CalmSuggestion,
     isLight: Boolean,
     onClick: () -> Unit,
 ) {
+    val info = calmSuggestionLabels(suggestion)
     val bg = if (isLight) Color(0xFFFBF6FE) else Color(0xFF2C2235)
     val border = if (isLight) Color(0xFFE9DCF5) else Color(0xFF4A3855)
     val ink = if (isLight) Color(0xFF2E1738) else Color(0xFFF4ECF7)
@@ -887,28 +918,28 @@ private fun CheckInCalmCard(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "MOMENT OF CALM",
+                        text = stringResource(R.string.checkin_calm_eyebrow).uppercase(),
                         color = muted,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp,
                     )
                     Text(
-                        text = practice.title,
+                        text = stringResource(info.titleRes),
                         color = ink,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Text(
-                    text = "2 mins",
+                    text = stringResource(R.string.calm_minutes_short, 2),
                     color = com.safarparmar.app.ui.theme.RoyalPurple,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }
             Text(
-                text = practice.description,
+                text = stringResource(info.descriptionRes),
                 color = muted,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
@@ -975,17 +1006,57 @@ private fun CheckInCalmHistoryCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Take a 2-min pause to center your mind",
+                    text = stringResource(R.string.checkin_calm_history_sub),
                     color = muted,
                     fontSize = 11.sp,
                 )
             }
             Text(
-                text = "Open →",
+                text = stringResource(R.string.checkin_calm_open),
                 color = com.safarparmar.app.ui.theme.RoyalPurple,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+        }
+    }
+}
+
+/**
+ * Optional, dismissible practice offer after a save attempt. Difficult moods only; the heaviest
+ * self-reported states also get a quiet helpline line. Never blocks, never auto-plays.
+ */
+@Composable
+private fun CheckInCalmOffer(offer: CheckInOffer, isLight: Boolean, onStart: () -> Unit, onDismiss: () -> Unit) {
+    if (!isDifficultMood(offer.moodKey)) return
+    val c = nishthaWarmColors(isLight)
+    // Calm Centre held back: no practice offer, but the helpline line stays for the heaviest states.
+    if (!com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) {
+        if (showsSupportLine(offer.moodKey, offer.intensity)) CalmHelplineLine(c.ink, c.muted, c.action, c.lilac)
+        return
+    }
+    val suggestion = remember(offer.moodKey) { calmSuggestionFor(offer.moodKey) }
+    val labels = calmSuggestionLabels(suggestion)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.paper)
+        .border(1.dp, c.line, RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.checkin_offer_title), color = c.ink, fontFamily = JournalMockupFont,
+            fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Text("${stringResource(labels.titleRes)} · ${stringResource(R.string.calm_minutes_short, 2)}",
+            color = c.muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.composables.ui.components.Button(onClick = onStart,
+                style = com.composables.ui.components.ButtonStyle.Primary, shape = RoundedCornerShape(50),
+                modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)) {
+                Text(stringResource(R.string.checkin_offer_start), color = c.onAction, fontWeight = FontWeight.SemiBold)
+            }
+            com.composables.ui.components.Button(onClick = onDismiss,
+                style = com.composables.ui.components.ButtonStyle.Ghost, shape = RoundedCornerShape(50),
+                modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                Text(stringResource(R.string.checkin_offer_not_now), color = c.ink)
+            }
+        }
+        if (showsSupportLine(offer.moodKey, offer.intensity)) {
+            CalmHelplineLine(c.ink, c.muted, c.action, c.lilac)
         }
     }
 }

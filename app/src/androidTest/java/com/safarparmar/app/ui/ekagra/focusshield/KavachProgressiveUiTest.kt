@@ -36,7 +36,7 @@ class KavachProgressiveUiTest {
             assertFalse(hasText("PROTECTION LEVEL"))
             assertFalse(hasText("Apps to block"))
             assertTrue(switches().none { it.isChecked })
-            clickSwitch("YouTube Study Mode")
+            clickSwitch("YouTube Focus Mode")
             await { route.get() == Routes.YOUTUBE_STUDY_MODE_V2 }
         }
     }
@@ -139,7 +139,7 @@ class KavachProgressiveUiTest {
         return listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChild(it)) }
     }
     private fun switches() = nodes().filter {
-        it.isCheckable && it.contentDescription?.toString() in setOf("KAVACH", "YouTube Study Mode")
+        it.isCheckable && it.contentDescription?.toString() in setOf("KAVACH", "YouTube Focus Mode", "YouTube Study Mode")
     }
     private fun hasText(text: String) = nodes().any { it.text?.toString()?.contains(text) == true }
     private fun clickSwitch(label: String) {

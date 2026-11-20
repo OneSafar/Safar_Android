@@ -1,5 +1,7 @@
 package com.safarparmar.app.ui.launch
 
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
 
@@ -105,7 +107,7 @@ private fun glassBodyColor(isLight: Boolean, selected: Boolean, accent: Color): 
     return if (isLight) {
         if (selected) RoyalPurpleSoft else Color(0xFFFFFDFC)
     } else {
-        if (selected) RoyalPurpleSoftDark else Color(0xFF342735)
+        if (selected) RoyalPurpleSoftDark else SafarDarkCard
     }
 }
 
@@ -125,7 +127,7 @@ private fun Modifier.launchGlassPanel(
     shape: RoundedCornerShape = RoundedCornerShape(20.dp),
 ): Modifier {
     return clip(shape).background(glassBodyColor(isLight, selected, accent))
-        .border(1.dp, if (selected) accent.copy(alpha = .4f) else if (isLight) Color(0xFFE8DEE5) else Color(0xFF654D66), shape)
+        .border(1.dp, if (selected) accent.copy(alpha = .4f) else if (isLight) Color(0xFFE8DEE5) else SafarDarkOutline, shape)
 }
 
 private data class UsageReasonOption(

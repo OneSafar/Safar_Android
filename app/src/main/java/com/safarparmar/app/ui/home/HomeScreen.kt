@@ -198,7 +198,7 @@ fun HomeScreen(
     ) { padding ->
         val baseBgColor = if (isDarkTheme) BgDark else Color(0xFFFAF8FF)
 
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(baseBgColor)
@@ -230,11 +230,11 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
                     actions = {
                         com.safarparmar.app.ui.tutorial.TitliGuideButton(artworkSize = 42.dp)
-                        VideoPlaylistEntryPoint(dataStore = dataStore, tint = if (isDarkTheme) Color(0xFFFFF0F6) else Color(0xFF241544),
+                        VideoPlaylistEntryPoint(dataStore = dataStore, tint = if (isDarkTheme) SafarDarkInk else Color(0xFF241544),
                             isDarkTheme = isDarkTheme, showTooltip = true, modifier = Modifier.size(48.dp), iconSize = 30.dp)
                         ComposablesIconButton(onClick = { showAnnouncementsSheet = true }, style = ButtonStyle.Ghost, modifier = Modifier.size(48.dp)) {
                             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Notifications, stringResource(R.string.home_notifications_updates), modifier = Modifier.size(32.dp), tint = if (isDarkTheme) Color(0xFFFFF0F6) else Color(0xFF241544))
+                                Icon(Icons.Outlined.Notifications, stringResource(R.string.home_notifications_updates), modifier = Modifier.size(32.dp), tint = if (isDarkTheme) SafarDarkInk else Color(0xFF241544))
                                 if (notificationBellState.unreadCount > 0) Badge(
                                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = 1.dp),
                                     containerColor = Color(0xFFB3261E), contentColor = Color.White) {
@@ -263,9 +263,9 @@ fun HomeScreen(
 
 @Composable
 private fun SafarWelcomeDialog(userName: String, isDarkTheme: Boolean, onDismiss: () -> Unit) {
-    val paper = if (isDarkTheme) Color(0xFF342735) else Color(0xFFFFF9F4)
-    val ink = if (isDarkTheme) Color(0xFFFFF0F6) else Color(0xFF241544)
-    val muted = if (isDarkTheme) Color(0xFFCFBECB) else Color(0xFF75616F)
+    val paper = if (isDarkTheme) SafarDarkCard else Color(0xFFFFF9F4)
+    val ink = if (isDarkTheme) SafarDarkInk else Color(0xFF241544)
+    val muted = if (isDarkTheme) SafarDarkMuted else Color(0xFF75616F)
     val plum = if (isDarkTheme) RoyalPurpleDark else RoyalPurple
     CompositionLocalProvider(com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides plum) {
         com.safarparmar.app.ui.theme.SafarComposablesTheme {

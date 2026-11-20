@@ -249,7 +249,7 @@ internal fun DashboardMonthlyPreview(report: DashboardMonthlySummary?, onOpen: (
                 }
             }
         }
-        Button(onClick = onOpen, contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp), shape = CircleShape) {
+        Button(onClick = onOpen, style = ButtonStyle.Primary, contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp), shape = CircleShape) {
             Text(stringResource(R.string.dashboard_warm_view_report), color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp)
             Spacer(Modifier.width(8.dp)); Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(17.dp))
         }

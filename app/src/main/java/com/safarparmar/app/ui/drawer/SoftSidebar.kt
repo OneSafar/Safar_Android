@@ -1,5 +1,9 @@
 package com.safarparmar.app.ui.drawer
 
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
 
@@ -108,7 +112,7 @@ internal fun selectedSidebarArea(route: String): String? {
 }
 
 private data class SidebarColors(val canvas: Color, val paper: Color, val ink: Color, val muted: Color, val peach: Color, val selection: Color, val line: Color)
-private fun sidebarColors(dark: Boolean) = if (dark) SidebarColors(BgDark, Color(0xFF342735), Color(0xFFFFF0F6), Color(0xFFCFBECB), RoyalPurpleSoftDark, RoyalPurpleSoftDark, Color(0xFF654D66))
+private fun sidebarColors(dark: Boolean) = if (dark) SidebarColors(BgDark, SafarDarkCard, SafarDarkInk, SafarDarkMuted, RoyalPurpleSoftDark, RoyalPurpleSoftDark, SafarDarkOutline)
 else SidebarColors(Color(0xFFFAF8FF), Color(0xFFFFFDFC), Color(0xFF241544), Color(0xFF75616F), RoyalPurpleSoft, RoyalPurpleSoft, Color(0xFFE8DEE5))
 
 @Composable
@@ -202,7 +206,7 @@ private fun SoftSidebarContent(currentRoute: String, dark: Boolean, compact: Boo
             HorizontalDivider(color = c.line)
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val language = AppCompatDelegate.getApplicationLocales().get(0)?.displayLanguage
-                    ?: java.util.Locale.getDefault().displayLanguage
+                    ?: androidx.compose.ui.platform.LocalConfiguration.current.locales[0].displayLanguage
                 SidebarDestination(stringResource(R.string.sidebar_language), if (compact) null else language,
                     Icons.Default.Language, false, compact, c) { showLanguage = true }
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,

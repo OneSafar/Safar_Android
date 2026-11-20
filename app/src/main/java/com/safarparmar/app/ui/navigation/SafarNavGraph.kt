@@ -899,6 +899,34 @@ fun SafarNavGraph(
             }
         }
 
+        composable(
+            route = Routes.CALM_PRACTICE_ROUTE,
+            arguments = listOf("practice", "technique", "source", "start").map { name ->
+                navArgument(name) { type = NavType.StringType; nullable = true; defaultValue = null }
+            },
+        ) { entry ->
+            // Held for a later update: an old link lands on Dhyan instead of a hidden screen.
+            if (!com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) {
+                DhyanScreen(initialTab = DhyanTab.DHYAN, currentRoute = Routes.DHYAN, isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate, onToggleDarkTheme = onToggleDarkTheme)
+                return@composable
+            }
+            com.safarparmar.app.ui.calmcentre.CalmPracticeScreen(
+                practice = entry.arguments?.getString("practice"),
+                technique = entry.arguments?.getString("technique"),
+                source = entry.arguments?.getString("source"),
+                start = entry.arguments?.getString("start"),
+                isDarkTheme = isDarkTheme,
+                onBack = ::safeBack,
+                onOpenSupport = { navigate(Routes.SUPPORT) },
+            )
+        }
+
+        // Child screen (not top-level), so Back returns to whoever opened it. Reached from context only.
+        composable(Routes.SUPPORT) {
+            com.safarparmar.app.ui.support.SupportScreen(onBack = ::safeBack)
+        }
+
         composable(Routes.PREMIUM) {
             PremiumPaywallScreen(
                 currentRoute = currentRoute,

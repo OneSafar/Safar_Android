@@ -203,3 +203,15 @@ val WarningAmber    = Color(0xFFFBBF24)
 val WarningAmberDim = Color(0xFF3D2800)
 val InfoBlue        = Color(0xFF60A5FA)
 val InfoBlueDim     = Color(0xFF0F1F3D)
+
+/**
+ * Shared dark-mode surfaces, taken from the navigation drawer: neutral greys for every surface and
+ * one deep purple for emphasis. Screens must use these instead of their own plum-tinted copies,
+ * so dark mode reads the same everywhere.
+ */
+val SafarDarkCanvas  = BgDark                 // page background (drawer background)
+val SafarDarkCard    = Color(0xFF1F1F24)      // cards and panels, one step above the canvas
+val SafarDarkRaised  = Color(0xFF2B2B30)      // tiles inside cards (drawer icon tiles)
+val SafarDarkInk     = Color(0xFFE3E2E6)      // primary text
+val SafarDarkMuted   = Color(0xFFC7C5D0)      // secondary text
+val SafarDarkOutline = Color(0xFF44474E)      // hairlines and borders

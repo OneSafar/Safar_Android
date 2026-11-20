@@ -32,6 +32,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.safarparmar.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -82,38 +85,74 @@ internal fun CalmCentreFlow(
     modifier: Modifier = Modifier,
     onExit: () -> Unit = {},
     initialPractice: CalmPractice? = null,
+    suggestion: CalmSuggestion? = null,
+    entry: CalmEntry = CalmEntry.BROWSE,
+    startReady: Boolean = false,
+    onOpenSupport: (() -> Unit)? = null,
+    onSessionComplete: (minutes: Int) -> Unit = {},
 ) {
     val colors = CalmColors.forTheme(isDarkTheme)
-    var page by rememberSaveable { mutableIntStateOf(if (initialPractice != null) 3 else 0) }
-    var mood by rememberSaveable { mutableStateOf<CalmMood?>(null) }
-    var intention by rememberSaveable { mutableStateOf<CalmIntention?>(null) }
-    var minutes by rememberSaveable { mutableIntStateOf(2) }
-    var technique by rememberSaveable { mutableStateOf(CalmBreathTechnique.GENTLE) }
-    var practice by rememberSaveable { mutableStateOf(initialPractice ?: CalmPractice.BREATHE) }
-    val elapsed = rememberSaveable { mutableLongStateOf(0L) }
-    var playing by rememberSaveable { mutableStateOf(false) }
+    val fromCheckIn = entry == CalmEntry.CHECK_IN && suggestion != null
+    // Re-seed saved state when a different suggestion arrives (e.g. a reused nav entry).
+    val seed = "${entry.name}|${suggestion?.practice?.name}|${suggestion?.technique?.name}|${initialPractice?.name}|$startReady"
+    var page by rememberSaveable(seed) { mutableIntStateOf(when {
+        fromCheckIn && startReady -> 4
+        fromCheckIn || initialPractice != null -> 3
+        else -> 0
+    }) }
+    var mood by rememberSaveable(seed) { mutableStateOf<CalmMood?>(null) }
+    var intention by rememberSaveable(seed) { mutableStateOf<CalmIntention?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember(context) { CalmPrefs(context) }
+    var recent by remember { mutableStateOf(prefs.recent()) }
+    var hapticsOn by remember { mutableStateOf(prefs.hapticsEnabled) }
+    // Remember the last duration the student chose instead of resetting to 2 every visit.
+    var minutes by rememberSaveable(seed) { mutableIntStateOf(prefs.lastMinutes()) }
+    var technique by rememberSaveable(seed) { mutableStateOf(suggestion?.technique ?: CalmBreathTechnique.GENTLE) }
+    var practice by rememberSaveable(seed) { mutableStateOf(suggestion?.practice ?: initialPractice ?: CalmPractice.BREATHE) }
+    val elapsed = rememberSaveable(seed) { mutableLongStateOf(0L) }
+    var playing by rememberSaveable(seed) { mutableStateOf(false) }
+    var reflection by rememberSaveable(seed) { mutableStateOf<CalmReflection?>(null) }
     val motion = LocalMotionPolicy.current
     val haptic = LocalHapticFeedback.current
-    val recommendation = recommendCalmPractice(mood ?: CalmMood.OKAY, intention ?: CalmIntention.RESET)
+    val answered = mood != null && intention != null
+    val recommendation = when {
+        answered -> recommendCalmPractice(mood!!, intention!!)
+        fromCheckIn -> CalmRecommendation(suggestion!!.practice, R.string.calm_reason_from_checkin, suggestion.technique)
+        initialPractice != null -> CalmRecommendation(initialPractice, R.string.calm_reason_default,
+            if (initialPractice == CalmPractice.BREATHE) CalmBreathTechnique.GENTLE else null)
+        // Nothing known about the mood: suggest by time of day, and say so.
+        else -> calmTimeOfDayRecommendation(java.time.LocalTime.now().hour)
+    }
     val goBack: () -> Unit = {
         playing = false
-        page = when (page) { 5 -> 3; 4 -> 3; else -> (page - 1).coerceAtLeast(0) }
+        when {
+            page == 3 && fromCheckIn -> onExit()
+            page == 0 && fromCheckIn -> page = 3 // questionnaire was opened from the catalogue
+            page == 4 || page == 5 -> page = 3
+            else -> page = (page - 1).coerceAtLeast(0)
+        }
     }
-    BackHandler { if (page > 0) goBack() else onExit() }
+    BackHandler { if (page == 0 && !fromCheckIn) onExit() else goBack() }
     CompositionLocalProvider(LocalSafarComposablesAccent provides colors.plum) {
         SafarComposablesTheme {
             Box(modifier.background(colors.background), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = if (page == 4) 0.dp else 20.dp)) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (page > 0) {
+                        if (page > 0 || fromCheckIn) {
+                            val backCd = stringResource(if (fromCheckIn && page == 3) R.string.calm_back_to_checkin_cd else R.string.calm_back)
                             UiIconButton(onClick = goBack, style = ButtonStyle.Ghost, modifier = Modifier.size(48.dp)) {
-                                UiIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Go back", tint = colors.ink, modifier = Modifier.size(21.dp))
+                                UiIcon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = backCd, tint = colors.ink, modifier = Modifier.size(21.dp))
                             }
                         }
-                        Text(if (page < 3) "YOUR MOMENT OF CALM" else if (page == 4) practice.category.uppercase() else "MADE FOR THIS MOMENT",
+                        Text(stringResource(when {
+                                page < 3 -> R.string.calm_header_journey
+                                page == 4 -> practice.categoryRes
+                                else -> R.string.calm_header_for_moment
+                            }).uppercase().takeIf { page != 3 }.orEmpty(),
                             color = colors.muted, style = MaterialTheme.typography.labelSmall,
                             letterSpacing = 1.8.sp, modifier = Modifier.weight(1f))
-                        if (page < 3) Text("${page + 1} of 3", color = colors.muted, style = MaterialTheme.typography.labelMedium)
+                        if (page < 3) Text(stringResource(R.string.calm_step_of, page + 1, 3), color = colors.muted, style = MaterialTheme.typography.labelMedium)
                     }
                     if (page < 3) {
                         Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -138,18 +177,38 @@ internal fun CalmCentreFlow(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 },
                             )
-                            3 -> CalmCatalogue(recommendation, minutes, colors, hasCheckIn = mood != null && intention != null,
-                                onMinutes = { minutes = it }, onStart = { item ->
+                            3 -> CalmCatalogue(recommendation, minutes, colors, hasCheckIn = answered || fromCheckIn,
+                                recent = recent,
+                                onMinutes = { minutes = it }, onStart = { item, chosenMinutes ->
                                     practice = item.practice
                                     technique = item.technique ?: CalmBreathTechnique.GENTLE
+                                    minutes = chosenMinutes
+                                    val entryRecent = CalmRecent(item.practice,
+                                        if (item.practice == CalmPractice.BREATHE) technique else null, chosenMinutes)
+                                    prefs.remember(entryRecent)
+                                    recent = prefs.recent()
                                     elapsed.longValue = 0L
+                                    reflection = null
                                     playing = true
                                     page = 4
                                 }, onCheckIn = { page = 0 })
                             4 -> CalmSession(practice, technique, minutes, colors, elapsed, playing,
-                                onPlayingChange = { playing = it }, onComplete = { playing = false; page = 5 },
+                                hapticsOn = hapticsOn,
+                                onToggleHaptics = { hapticsOn = !hapticsOn; prefs.hapticsEnabled = hapticsOn },
+                                onPlayingChange = { playing = it },
+                                onComplete = {
+                                    playing = false
+                                    reflection = null
+                                    page = 5
+                                    onSessionComplete(minutes)
+                                },
                                 onChooseAnother = { playing = false; page = 3 })
-                            5 -> CalmComplete(practice, minutes, colors, onDone = { page = 3 }, onCheckIn = { page = 0 })
+                            5 -> if (fromCheckIn) CalmCheckInComplete(practice, minutes, colors, reflection,
+                                    onReflect = { reflection = it },
+                                    onBackToCheckIn = onExit,
+                                    onTryDifferent = { page = 3 },
+                                    onOpenSupport = onOpenSupport)
+                                else CalmComplete(practice, minutes, colors, onDone = { page = 3 }, onCheckIn = { page = 0 })
                         }
                     }
                 }
@@ -165,16 +224,16 @@ private fun CalmQuestions(
     onContinue: () -> Unit,
     onBrowse: () -> Unit,
 ) {
-    val title = when (step) {
-        0 -> "How are you\narriving today?"
-        1 -> "What would feel\ngood right now?"
-        else -> "A little time,\njust for you."
-    }
-    val subtitle = when (step) {
-        0 -> "There is no right answer. Start where you are."
-        1 -> "We will find a practice to meet you there."
-        else -> "A small pause counts. Choose what fits today."
-    }
+    val title = stringResource(when (step) {
+        0 -> R.string.calm_q0_title
+        1 -> R.string.calm_q1_title
+        else -> R.string.calm_q2_title
+    })
+    val subtitle = stringResource(when (step) {
+        0 -> R.string.calm_q0_sub
+        1 -> R.string.calm_q1_sub
+        else -> R.string.calm_q2_sub
+    })
     val visual = when (step) {
         0 -> when (mood) {
             CalmMood.LOW -> CalmPractice.KINDNESS
@@ -198,26 +257,26 @@ private fun CalmQuestions(
             }
             when (step) {
                 0 -> CalmMood.entries.forEach { item ->
-                    CalmChoice(item.title, item.detail, mood == item, colors, onClick = { onMood(item) })
+                    CalmChoice(stringResource(item.titleRes), stringResource(item.detailRes), mood == item, colors, onClick = { onMood(item) })
                 }
                 1 -> CalmIntention.entries.forEach { item ->
-                    CalmChoice(item.title, item.detail, intention == item, colors, onClick = { onIntention(item) })
+                    CalmChoice(stringResource(item.titleRes), stringResource(item.detailRes), intention == item, colors, onClick = { onIntention(item) })
                 }
                 else -> listOf(1, 2, 5).forEach { value ->
-                    CalmChoice("$value ${if (value == 1) "minute" else "minutes"}",
-                        when (value) { 1 -> "A small pocket of peace"; 2 -> "Room to find your rhythm"; else -> "A little longer to settle in" },
+                    CalmChoice(pluralStringResource(R.plurals.calm_minutes, value, value),
+                        stringResource(when (value) { 1 -> R.string.calm_min1_detail; 2 -> R.string.calm_min2_detail; else -> R.string.calm_min5_detail }),
                         minutes == value, colors, onClick = { onMinutes(value) })
                 }
             }
             Spacer(Modifier.height(12.dp))
         }
         Column(Modifier.padding(top = 12.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            CalmAction(if (step == 2) "Find my practice" else "Continue", colors,
+            CalmAction(stringResource(if (step == 2) R.string.calm_find_practice else R.string.calm_continue), colors,
                 enabled = when (step) { 0 -> mood != null; 1 -> intention != null; else -> true }, onClick = onContinue)
             if (step == 0) UiButton(onClick = onBrowse, style = ButtonStyle.Ghost, modifier = Modifier.heightIn(min = 48.dp)) {
-                UiText("Browse all practices", color = colors.plum)
+                UiText(stringResource(R.string.calm_browse_all), color = colors.plum)
             }
-            if (step == 0) Text("A check-in, without the pressure.", color = colors.muted,
+            if (step == 0) Text(stringResource(R.string.calm_no_pressure), color = colors.muted,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 10.dp))
         }
     }
@@ -247,7 +306,7 @@ private fun CalmChoice(title: String, detail: String, checked: Boolean, colors: 
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             UiText(title, color = colors.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            UiText(detail, color = colors.muted, fontSize = 12.sp, lineHeight = 16.sp)
+            if (detail.isNotBlank()) UiText(detail, color = colors.muted, fontSize = 12.sp, lineHeight = 16.sp)
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.size(21.dp).border(1.dp, if (checked) colors.plum else colors.muted, CircleShape)
@@ -269,6 +328,7 @@ private fun CalmAction(label: String, colors: CalmColors, enabled: Boolean = tru
 @Composable
 private fun CalmSession(
     practice: CalmPractice, technique: CalmBreathTechnique, minutes: Int, colors: CalmColors, elapsed: MutableLongState, playing: Boolean,
+    hapticsOn: Boolean, onToggleHaptics: () -> Unit,
     onPlayingChange: (Boolean) -> Unit, onComplete: () -> Unit, onChooseAnother: () -> Unit,
 ) {
     val duration = minutes * 60_000L
@@ -304,11 +364,15 @@ private fun CalmSession(
     // Only the artwork and progress track observe every frame. Text updates once per second.
     val second by remember(elapsed) { derivedStateOf { elapsed.longValue / 1000L } }
     val cue = if (practice == CalmPractice.BREATHE) {
-        calmBreathFrame(second * 1000L, technique).let { CalmCue(it.title, it.detail) }
+        calmBreathFrame(second * 1000L, technique).let { CalmCue(it.titleRes, it.detailRes, it.count) }
     } else calmCue(practice, second * 1000L, duration)
+    val cueTitle = stringResource(cue.titleRes)
+    val cueDetail = if (cue.count != null) stringResource(cue.detailRes, cue.count) else stringResource(cue.detailRes)
     val remaining = calmTimeLabel(duration - second * 1000L)
-    CalmImmersiveSession(practice, technique, minutes, colors, elapsed, playing, cue, remaining, duration,
-        motion.animationsEnabled, onPlayingChange, onChooseAnother)
+    CalmHapticCues(practice, technique, elapsed, duration, playing, hapticsOn)
+    CalmKeepScreenOn(playing)
+    CalmImmersiveSession(practice, technique, minutes, colors, elapsed, playing, cueTitle, cueDetail, remaining, duration,
+        motion.animationsEnabled, onPlayingChange, onChooseAnother, hapticsOn, onToggleHaptics)
 
 }
 
@@ -316,18 +380,74 @@ private fun CalmSession(
 private fun CalmComplete(practice: CalmPractice, minutes: Int, colors: CalmColors, onDone: () -> Unit, onCheckIn: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        Box(Modifier.size(64.dp).background(colors.sage, CircleShape), contentAlignment = Alignment.Center) {
-            UiIcon(Icons.Default.Check, contentDescription = null, tint = colors.ink, modifier = Modifier.size(30.dp))
-        }
-        CalmHeading("A little more room.", "You made $minutes ${if (minutes == 1) "minute" else "minutes"} for yourself. That counts.", colors, centered = true)
-        Box(Modifier.fillMaxWidth().height(240.dp).clip(RoundedCornerShape(28.dp)).background(colors.stage(practice))) {
-            CalmArtwork(practice, Modifier.fillMaxSize())
-        }
-        Text("No perfect way to feel.\nTake this softer pace with you.", color = colors.muted,
+        CalmCompleteHeader(practice, minutes, colors)
+        Text(stringResource(R.string.calm_complete_note), color = colors.muted,
             style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-        CalmAction("Back to my practices", colors, onClick = onDone)
+        CalmAction(stringResource(R.string.calm_back_to_practices), colors, onClick = onDone)
         UiButton(onCheckIn, style = ButtonStyle.Ghost, modifier = Modifier.heightIn(min = 48.dp)) {
-            UiText("Check in again", color = colors.plum, fontSize = 14.sp)
+            UiText(stringResource(R.string.calm_check_in_again), color = colors.plum, fontSize = 14.sp)
         }
+    }
+}
+
+@Composable
+private fun CalmCompleteHeader(practice: CalmPractice, minutes: Int, colors: CalmColors) {
+    CalmDrawnCheck(colors.sage, colors.ink, LocalMotionPolicy.current.animationsEnabled, Modifier.size(64.dp))
+    CalmHeading(stringResource(R.string.calm_complete_title),
+        stringResource(R.string.calm_complete_sub, pluralStringResource(R.plurals.calm_minutes, minutes, minutes)), colors, centered = true)
+    Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(28.dp)).background(colors.stage(practice))) {
+        CalmArtwork(practice, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Completion after a check-in practice. The question is optional and two-sided; nothing here is saved
+ * as a mood. "Worse" always shows the helpline, whatever the mood or intensity was.
+ */
+@Composable
+private fun CalmCheckInComplete(
+    practice: CalmPractice, minutes: Int, colors: CalmColors, reflection: CalmReflection?,
+    onReflect: (CalmReflection?) -> Unit, onBackToCheckIn: () -> Unit, onTryDifferent: () -> Unit,
+    onOpenSupport: (() -> Unit)?,
+) {
+    var skipped by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        CalmCompleteHeader(practice, minutes, colors)
+        if (reflection == null && !skipped) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.calm_reflect_title), color = colors.ink, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.calm_reflect_optional), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+                listOf(CalmReflection.BETTER to R.string.calm_reflect_better, CalmReflection.SAME to R.string.calm_reflect_same,
+                    CalmReflection.WORSE to R.string.calm_reflect_worse).forEach { (value, label) ->
+                    CalmChoice(stringResource(label), "", false, colors, onClick = { onReflect(value) })
+                }
+                UiButton(onClick = { skipped = true }, style = ButtonStyle.Ghost, modifier = Modifier.heightIn(min = 48.dp)) {
+                    UiText(stringResource(R.string.calm_reflect_skip), color = colors.plum)
+                }
+            }
+        } else {
+            reflection?.let {
+                Text(stringResource(when (it) {
+                    CalmReflection.BETTER -> R.string.calm_reflect_better_msg
+                    CalmReflection.SAME -> R.string.calm_reflect_same_msg
+                    CalmReflection.WORSE -> R.string.calm_reflect_worse_msg
+                }), color = colors.ink, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            }
+            if (reflection == CalmReflection.WORSE) {
+                CalmHelplineLine(colors.ink, colors.muted, colors.plum, colors.surface, withEmergency = true)
+                if (onOpenSupport != null) UiButton(onClick = onOpenSupport, style = ButtonStyle.Ghost, modifier = Modifier.heightIn(min = 48.dp)) {
+                    UiText(stringResource(R.string.calm_talk_to_volunteer), color = colors.plum)
+                }
+            }
+            if (reflection == CalmReflection.SAME) {
+                UiButton(onClick = onTryDifferent, style = ButtonStyle.Ghost, modifier = Modifier.heightIn(min = 48.dp)) {
+                    UiText(stringResource(R.string.calm_try_different), color = colors.plum)
+                }
+            }
+        }
+        CalmAction(stringResource(R.string.calm_back_to_checkin), colors, onClick = onBackToCheckIn)
     }
 }

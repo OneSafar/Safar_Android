@@ -1,5 +1,10 @@
 package com.safarparmar.app.ui.studyplanner.components
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -45,9 +50,9 @@ data class PlannerWarmColors(
 )
 
 fun plannerWarmColors(dark: Boolean): PlannerWarmColors = if (dark) PlannerWarmColors(
-    canvas = BgDark, card = Color(0xFF342735), ink = Color(0xFFFFF0F6),
-    muted = Color(0xFFCFBECB), action = RoyalPurpleDark, onAction = Color(0xFF241544),
-    peach = RoyalPurpleSoftDark, mint = Color(0xFF28574D), border = Color(0xFF624B60),
+    canvas = BgDark, card = SafarDarkCard, ink = SafarDarkInk,
+    muted = SafarDarkMuted, action = RoyalPurpleDark, onAction = Color(0xFF241544),
+    peach = RoyalPurpleSoftDark, mint = Color(0xFF28574D), border = SafarDarkOutline,
     success = Color(0xFF85DFC0), attention = Color(0xFFFFCF87), error = Color(0xFFFFAAA6),
 ) else PlannerWarmColors(
     canvas = Color(0xFFFAF8FF), card = Color(0xFFFFFDFC), ink = Color(0xFF241544),
@@ -62,7 +67,7 @@ fun PlannerWarmClarityTheme(
     content: @Composable () -> Unit,
 ) {
     val c = plannerWarmColors(dark)
-    val componentSurface = if (dark) Color(0xFF211921) else c.canvas
+    val componentSurface = if (dark) SafarDarkCanvas else c.canvas
     val colors = MaterialTheme.colorScheme.copy(
         primary = c.action, onPrimary = c.onAction,
         primaryContainer = c.peach, onPrimaryContainer = c.ink,

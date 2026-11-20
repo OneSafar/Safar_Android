@@ -1,5 +1,9 @@
 package com.safarparmar.app.ui.launch
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 
@@ -23,11 +27,11 @@ object LaunchFlatColors {
     private val isDark: Boolean
         @Composable get() = !isLight
 
-    val Bg @Composable get() = if (isDark) Color(0xFF211921) else Color(0xFFFAF8FF)
-    val Text @Composable get() = if (isDark) Color(0xFFFFF0F6) else Color(0xFF241544)
+    val Bg @Composable get() = if (isDark) SafarDarkCanvas else Color(0xFFFAF8FF)
+    val Text @Composable get() = if (isDark) SafarDarkInk else Color(0xFF241544)
     /** Stronger than typical muted — must stay readable on cream and on glass. */
-    val Muted @Composable get() = if (isDark) Color(0xFFCFBECB) else Color(0xFF75616F)
-    val Hairline @Composable get() = if (isDark) Color(0xFF654D66) else Color(0xFFE8DEE5)
+    val Muted @Composable get() = if (isDark) SafarDarkMuted else Color(0xFF75616F)
+    val Hairline @Composable get() = if (isDark) SafarDarkOutline else Color(0xFFE8DEE5)
 
     /**
      * Ink for text drawn **on** opaque Control Center glass.

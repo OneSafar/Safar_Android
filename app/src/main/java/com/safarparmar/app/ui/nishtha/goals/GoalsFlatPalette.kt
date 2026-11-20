@@ -1,5 +1,10 @@
 package com.safarparmar.app.ui.nishtha.goals
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -16,11 +21,11 @@ object GoalsFlatColors {
     private val dark @Composable get() = !MaterialTheme.colorScheme.background.isLightBackground()
     val Bg @Composable get() = if (dark) BgDark else Color(0xFFFAF8FF)
     // Keep dialogs and sheets at their existing elevation color.
-    val ComponentBackground @Composable get() = if (dark) Color(0xFF211921) else Color(0xFFFAF8FF)
-    val Paper @Composable get() = if (dark) Color(0xFF342735) else Color(0xFFFFFDFC)
-    val Text @Composable get() = if (dark) Color(0xFFFFF0F6) else Color(0xFF241544)
-    val Muted @Composable get() = if (dark) Color(0xFFCFBECB) else Color(0xFF75616F)
-    val Hairline @Composable get() = if (dark) Color(0xFF654D66) else Color(0xFFE8DEE5)
+    val ComponentBackground @Composable get() = if (dark) SafarDarkCanvas else Color(0xFFFAF8FF)
+    val Paper @Composable get() = if (dark) SafarDarkCard else Color(0xFFFFFDFC)
+    val Text @Composable get() = if (dark) SafarDarkInk else Color(0xFF241544)
+    val Muted @Composable get() = if (dark) SafarDarkMuted else Color(0xFF75616F)
+    val Hairline @Composable get() = if (dark) SafarDarkOutline else Color(0xFFE8DEE5)
     val Primary @Composable get() = if (dark) RoyalPurpleDark else RoyalPurple
     val OnPrimary @Composable get() = if (dark) Color(0xFF241544) else Color.White
     val PrimarySoft @Composable get() = if (dark) RoyalPurpleSoftDark else RoyalPurpleSoft

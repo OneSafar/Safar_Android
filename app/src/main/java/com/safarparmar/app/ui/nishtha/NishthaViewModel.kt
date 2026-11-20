@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.safarparmar.app.ui.nishtha.checkin.CheckInDraft
+import com.safarparmar.app.ui.nishtha.checkin.CheckInDraftStore
+import com.safarparmar.app.ui.nishtha.checkin.CheckInOffer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -27,7 +30,25 @@ class NishthaViewModel @Inject constructor(
     private val journalRepository: JournalRepository,
     private val homeRepository: HomeRepository,
     val dataStore: SafarDataStore,
+    private val savedState: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
+
+    private val _checkInDraft = MutableStateFlow(CheckInDraftStore.read(savedState))
+    /** Unsaved check-in, kept in saved state so a trip to Calm Centre or process death never loses it. */
+    val checkInDraft = _checkInDraft.asStateFlow()
+
+    private val _checkInOffer = MutableStateFlow<CheckInOffer?>(null)
+    /** Optional post-save Calm offer; never creates a second mood entry. */
+    val checkInOffer = _checkInOffer.asStateFlow()
+
+    fun updateCheckInDraft(transform: (CheckInDraft) -> CheckInDraft) {
+        val next = transform(_checkInDraft.value)
+        if (next.moodKey != _checkInDraft.value.moodKey && next.moodKey != null) _checkInOffer.value = null
+        _checkInDraft.value = next
+        CheckInDraftStore.write(savedState, next)
+    }
+
+    fun dismissCheckInOffer() { _checkInOffer.value = null }
 
     private val _uiState = MutableStateFlow(NishthaUiState())
     val uiState = _uiState.asStateFlow()
@@ -92,12 +113,22 @@ class NishthaViewModel @Inject constructor(
         }
     }
 
-    fun createMood(mood: String, intensity: Int, notes: String?) {
+    fun createMood(mood: String, intensity: Int, notes: String?, moodKey: com.safarparmar.app.ui.calmcentre.CheckInMoodKey? = null) {
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingIn = true, checkInError = null) }
+            _checkInOffer.value = null
             when (val r = nishthaRepository.createMood(mood, intensity, notes)) {
-                is Resource.Success -> _uiState.update { it.copy(isCheckingIn = false, checkInSuccess = true, moods = listOf(r.data) + it.moods) }
-                is Resource.Error   -> _uiState.update { it.copy(isCheckingIn = false, checkInError = r.message) }
+                is Resource.Success -> {
+                    // Clear the draft only once the server has the entry.
+                    _checkInDraft.value = CheckInDraft()
+                    CheckInDraftStore.write(savedState, CheckInDraft())
+                    moodKey?.let { _checkInOffer.value = CheckInOffer(it, intensity, saved = true) }
+                    _uiState.update { it.copy(isCheckingIn = false, checkInSuccess = true, moods = listOf(r.data) + it.moods) }
+                }
+                is Resource.Error   -> {
+                    moodKey?.let { _checkInOffer.value = CheckInOffer(it, intensity, saved = false) }
+                    _uiState.update { it.copy(isCheckingIn = false, checkInError = r.message) }
+                }
                 is Resource.Loading -> Unit
             }
         }

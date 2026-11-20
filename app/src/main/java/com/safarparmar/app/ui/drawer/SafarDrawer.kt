@@ -127,7 +127,8 @@ val drawerSections = listOf(
         icon = Icons.Default.VolunteerActivism,
         items = listOf(
             DrawerItem(R.string.module_nishtha, Icons.Default.SelfImprovement, Routes.NISHTHA),
-            DrawerItem(R.string.nav_dhyan_calm_centre, Icons.Default.Spa, Routes.DHYAN),
+            // Calm Centre is held for a later update: label the entry just "Dhyan" until it ships.
+            DrawerItem(if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) R.string.nav_dhyan_calm_centre else R.string.module_dhyan, Icons.Default.Spa, Routes.DHYAN),
             DrawerItem(R.string.nav_live_sessions, Icons.Default.LiveTv, Routes.LIVE_SESSIONS_ROOT),
             DrawerItem(R.string.module_mehfil, Icons.Default.Groups, Routes.MEHFIL),
             DrawerItem(R.string.nav_study_circle, Icons.Default.GroupWork, Routes.STUDY_CIRCLES),
@@ -159,15 +160,15 @@ val drawerItems: List<DrawerItem> =
 // ─────────────────────────────────────────────────────────────────────────────
 
 private object DarkFlat {
-    val bg            = Color(0xFF131316) // Canonical Ground Zero Dark Surface
-    val cardBg        = Color(0xFF2B2B30)
-    val textPrimary   = Color(0xFFE3E2E6)
-    val textSecondary = Color(0xFFC7C5D0)
+    val bg            = com.safarparmar.app.ui.theme.SafarDarkCanvas // shared dark tokens come from here
+    val cardBg        = com.safarparmar.app.ui.theme.SafarDarkRaised
+    val textPrimary   = com.safarparmar.app.ui.theme.SafarDarkInk
+    val textSecondary = com.safarparmar.app.ui.theme.SafarDarkMuted
     val iconIndigo    = Color(0xFFC084FC)
-    val selBg         = Color(0xFF381E72) // M3 Deep Purple Container
+    val selBg         = com.safarparmar.app.ui.theme.RoyalPurpleSoftDark // deep purple container
     val selText       = Color(0xFFE8DEF8)
     val selIcon       = Color(0xFFD0BCFF)
-    val border        = Color(0xFF44474E)
+    val border        = com.safarparmar.app.ui.theme.SafarDarkOutline
     val chipBg        = Color(0xFF0F5223)
     val chipBorder    = Color(0xFF299947).copy(alpha = 0.5f)
     val chipText      = Color(0xFF6CFF95)

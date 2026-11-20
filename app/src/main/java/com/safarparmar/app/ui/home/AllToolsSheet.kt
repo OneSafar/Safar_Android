@@ -17,9 +17,9 @@ import com.safarparmar.app.ui.components.popups.SafarModalBottomSheet
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AllToolsSheet(onDismiss: () -> Unit, onNavigate: (String) -> Unit) {
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val entries = (drawerItems.filter { !it.requiresAdmin && it.route != Routes.HOME }
-        .map { context.getString(it.labelRes) to it.route } + listOf(
+        .map { resources.getString(it.labelRes) to it.route } + listOf(
         "Achievements" to Routes.ACHIEVEMENTS,
         "Analytics" to Routes.ANALYTICS,
         "GK 5.0" to Routes.GK5_BATCH,
@@ -30,7 +30,7 @@ internal fun AllToolsSheet(onDismiss: () -> Unit, onNavigate: (String) -> Unit) 
         "Habit Tracker" to Routes.HABIT_TRACKER,
         "Timetable" to Routes.TIMETABLE,
         "YouTube Focus" to Routes.YOUTUBE_STUDY_MODE_V2,
-    )).distinctBy { it.second }.sortedBy { it.first.lowercase(java.util.Locale.getDefault()) }
+    )).filter { com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED || it.second != Routes.CALM_CENTRE }.distinctBy { it.second }.sortedBy { it.first.lowercase(java.util.Locale.getDefault()) }
     SafarModalBottomSheet(onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Text("All tools & features", style = MaterialTheme.typography.headlineSmall,

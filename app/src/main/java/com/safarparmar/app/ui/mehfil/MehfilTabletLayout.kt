@@ -89,7 +89,7 @@ private fun MehfilSandeshRail(
     modifier: Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.mehfil_sandesh).uppercase(Locale.getDefault()), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MehfilFlatColors.SandeshAccent)
+        Text(stringResource(R.string.mehfil_sandesh).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MehfilFlatColors.SandeshAccent)
         Text(stringResource(R.string.mehfil_official_description), fontSize = 16.sp, color = MehfilFlatColors.Muted)
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(4.dp)) {
             items(sandeshes, key = { it.id }) { sandesh ->
@@ -102,6 +102,7 @@ private fun MehfilSandeshRail(
 /** Uses the library button's keyboard/focus/press behaviour, with the reference's filled rectangular tabs. */
 @Composable
 internal fun MehfilRoomSelector(selectedSpace: String, onJoinRoom: (String) -> Unit) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     val rooms = listOf("ALL" to R.string.common_all, "ACADEMIC" to R.string.mehfil_academic, "REFLECTIVE" to R.string.mehfil_reflective)
     Row(Modifier.fillMaxWidth().padding(horizontal = if (LocalMehfilDualPane.current) 0.dp else 16.dp).tutorialTarget("mehfil.space"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         rooms.forEach { (key, label) ->
@@ -117,7 +118,7 @@ internal fun MehfilRoomSelector(selectedSpace: String, onJoinRoom: (String) -> U
                 contentPadding = PaddingValues(horizontal = 8.dp),
                 contentColor = if (active) Color.White else MehfilFlatColors.Text,
             ) {
-                MenuText(stringResource(label).lowercase(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp, maxLines = 1)
+                MenuText(stringResource(label).lowercase(locale).replaceFirstChar { it.titlecase(locale) }, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 14.sp, maxLines = 1)
             }
         }
     }
@@ -193,11 +194,12 @@ private fun MehfilAvatar(name: String, avatarUrl: String?, diameter: Int) {
 @Composable
 private fun MehfilSpaceBadge(space: String, compact: Boolean = false) {
     Row(Modifier.background(if (space.equals("ACADEMIC", true)) MehfilFlatColors.AcademicBadge else MehfilFlatColors.ReflectiveBadge, CircleShape).padding(horizontal = if (compact) 8.dp else 12.dp, vertical = if (compact) 6.dp else 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val label = when (space.uppercase(Locale.ROOT)) {
             "ACADEMIC" -> stringResource(R.string.mehfil_academic)
             "REFLECTIVE" -> stringResource(R.string.mehfil_reflective)
             else -> space
-        }.lowercase(Locale.getDefault()).replaceFirstChar { it.titlecase(Locale.getDefault()) }
+        }.lowercase(locale).replaceFirstChar { it.titlecase(locale) }
         Text(label, fontSize = if (compact) 11.sp else 14.sp, color = MehfilFlatColors.Primary, maxLines = 1)
     }
 }

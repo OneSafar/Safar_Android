@@ -1,5 +1,10 @@
 package com.safarparmar.app.ui.auth
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -103,11 +108,11 @@ import com.safarparmar.app.ui.theme.LocalSafarComposablesAccent
 
 private val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
-private val BgCream: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF211921) else Color(0xFFFAF8FF)
-private val CardWhite: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF342735) else Color(0xFFFFFDFC)
-private val TextDark: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFFFFF0F6) else Color(0xFF241544)
-private val TextMuted: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFFCFBECB) else Color(0xFF75616F)
-private val BorderSoft: Color @Composable get() = if (LocalIsDarkTheme.current) Color(0xFF654D66) else Color(0xFFEADFE6)
+private val BgCream: Color @Composable get() = if (LocalIsDarkTheme.current) SafarDarkCanvas else Color(0xFFFAF8FF)
+private val CardWhite: Color @Composable get() = if (LocalIsDarkTheme.current) SafarDarkCard else Color(0xFFFFFDFC)
+private val TextDark: Color @Composable get() = if (LocalIsDarkTheme.current) SafarDarkInk else Color(0xFF241544)
+private val TextMuted: Color @Composable get() = if (LocalIsDarkTheme.current) SafarDarkMuted else Color(0xFF75616F)
+private val BorderSoft: Color @Composable get() = if (LocalIsDarkTheme.current) SafarDarkOutline else Color(0xFFEADFE6)
 private val ShadowSoft: Color @Composable get() = if (LocalIsDarkTheme.current) Color.Black.copy(alpha = 0.2f) else Color(0xFF1E1B4B).copy(alpha = 0.04f)
 private val PrimaryAccent: Color @Composable get() = if (LocalIsDarkTheme.current) RoyalPurpleDark else RoyalPurple
 private val AccentShadow: Color @Composable get() = PrimaryAccent.copy(alpha = 0.3f)

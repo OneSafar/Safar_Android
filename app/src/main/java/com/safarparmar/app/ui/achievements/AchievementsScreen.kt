@@ -47,8 +47,8 @@ private fun achievementPalette(): AchievementPalette {
     val light = MaterialTheme.colorScheme.background.isLightBackground()
     return if (light) AchievementPalette(Color(0xFFFAF8FF), Color(0xFFFFFDFC), Color(0xFF241544), Color(0xFF75616F),
         RoyalPurple, RoyalPurpleSoft, RoyalPurpleSoft, Color(0xFFEADFE6))
-    else AchievementPalette(Color(0xFF211921), Color(0xFF342735), Color(0xFFFFF0F6), Color(0xFFCFBECB),
-        RoyalPurpleDark, RoyalPurpleSoftDark, RoyalPurpleSoftDark, Color(0xFF654D66))
+    else AchievementPalette(SafarDarkCanvas, SafarDarkCard, SafarDarkInk, SafarDarkMuted,
+        RoyalPurpleDark, RoyalPurpleSoftDark, RoyalPurpleSoftDark, SafarDarkOutline)
 }
 
 @Composable

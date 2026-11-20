@@ -1,21 +1,22 @@
 package com.safarparmar.app.ui.calmcentre
 
+import com.safarparmar.app.R
 import org.junit.Assert.*
 import org.junit.Test
 
 class CalmPracticeTest {
     @Test fun selectableBreathingPatternsUseRealPhaseTimings() {
         val box = CalmBreathTechnique.BOX
-        assertEquals("Breathe in", calmBreathFrame(3999, box).title)
-        assertEquals("Hold gently", calmBreathFrame(4000, box).title)
+        assertEquals(R.string.calm_cue_breathe_in, calmBreathFrame(3999, box).titleRes)
+        assertEquals(R.string.calm_cue_hold, calmBreathFrame(4000, box).titleRes)
         assertEquals(1f, calmBreathFrame(7999, box).expansion, 0.001f)
-        assertEquals("Breathe out", calmBreathFrame(8000, box).title)
-        assertEquals("Rest softly", calmBreathFrame(12000, box).title)
+        assertEquals(R.string.calm_cue_breathe_out, calmBreathFrame(8000, box).titleRes)
+        assertEquals(R.string.calm_cue_rest, calmBreathFrame(12000, box).titleRes)
         assertEquals(0f, calmBreathFrame(15999, box).expansion, 0.001f)
-        assertEquals("Breathe in", calmBreathFrame(16000, box).title)
-        assertEquals("Breathe in", calmBreathFrame(8000, CalmBreathTechnique.BELLY).title)
-        assertEquals("Breathe out", calmBreathFrame(11000, CalmBreathTechnique.LONG_EXHALE).title)
-        assertEquals("Breathe in", calmBreathFrame(12000, CalmBreathTechnique.LONG_EXHALE).title)
+        assertEquals(R.string.calm_cue_breathe_in, calmBreathFrame(16000, box).titleRes)
+        assertEquals(R.string.calm_cue_breathe_in, calmBreathFrame(8000, CalmBreathTechnique.BELLY).titleRes)
+        assertEquals(R.string.calm_cue_breathe_out, calmBreathFrame(11000, CalmBreathTechnique.LONG_EXHALE).titleRes)
+        assertEquals(R.string.calm_cue_breathe_in, calmBreathFrame(12000, CalmBreathTechnique.LONG_EXHALE).titleRes)
     }
 
     @Test fun everyTechniqueHasAContinuousBoundedAnimationAndTextProgress() {
@@ -83,9 +84,9 @@ class CalmPracticeTest {
     }
 
     @Test fun blossomAndInstructionsShareExactFourSixBoundaries() {
-        assertEquals("Breathe in", calmCue(CalmPractice.BREATHE, 3999L, 60_000L).title)
-        assertEquals("Breathe out", calmCue(CalmPractice.BREATHE, 4000L, 60_000L).title)
-        assertEquals("Breathe in", calmCue(CalmPractice.BREATHE, 10_000L, 60_000L).title)
+        assertEquals(R.string.calm_cue_breathe_in, calmCue(CalmPractice.BREATHE, 3999L, 60_000L).titleRes)
+        assertEquals(R.string.calm_cue_breathe_out, calmCue(CalmPractice.BREATHE, 4000L, 60_000L).titleRes)
+        assertEquals(R.string.calm_cue_breathe_in, calmCue(CalmPractice.BREATHE, 10_000L, 60_000L).titleRes)
         assertEquals(0f, calmBreathExpansion(0L), 0.00001f)
         assertEquals(1f, calmBreathExpansion(4000L), 0.00001f)
         assertEquals(0f, calmBreathExpansion(10_000L), 0.00001f)
@@ -104,9 +105,9 @@ class CalmPracticeTest {
     @Test fun sensorySequenceUsesAllFiveStepsAtEveryDuration() {
         for (minutes in listOf(1, 2, 5)) {
             val duration = minutes * 60_000L
-            val prompts = (0..4).map { calmCue(CalmPractice.GROUND, it * duration / 5, duration).title }
-            assertEquals(listOf("Notice five things", "Feel four things", "Listen for three sounds", "Notice two scents", "One small taste"), prompts)
-            assertEquals(prompts.last(), calmCue(CalmPractice.GROUND, duration, duration).title)
+            val prompts = (0..4).map { calmCue(CalmPractice.GROUND, it * duration / 5, duration).titleRes }
+            assertEquals(listOf(R.string.calm_cue_ground_1, R.string.calm_cue_ground_2, R.string.calm_cue_ground_3, R.string.calm_cue_ground_4, R.string.calm_cue_ground_5), prompts)
+            assertEquals(prompts.last(), calmCue(CalmPractice.GROUND, duration, duration).titleRes)
         }
     }
 

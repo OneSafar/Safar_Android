@@ -16,10 +16,10 @@ import androidx.compose.ui.graphics.drawscope.scale
 
 /** Decorative, native artwork; it carries no controls or accessibility text. */
 @Composable
-internal fun YoutubeSoftGeometry(modifier: Modifier = Modifier) {
+internal fun YoutubeSoftGeometry(modifier: Modifier = Modifier, archColor: Color = RoyalPurpleSoft) {
     Canvas(modifier) {
         scale(size.width / 360f, size.height / 150f, pivot = Offset.Zero) {
-            drawRoundRect(RoyalPurpleSoft, Offset(225f, 0f), Size(106f, 190f), CornerRadius(53f))
+            drawRoundRect(archColor, Offset(225f, 0f), Size(106f, 190f), CornerRadius(53f))
             drawRoundRect(Color(0xFFED8A7D), Offset(250f, 39f), Size(57f, 150f), CornerRadius(29f))
             drawCircle(Color(0xFFED8A7D), 15f, Offset(151f, 89f))
             rotate(14f, Offset(232f, 108f)) {

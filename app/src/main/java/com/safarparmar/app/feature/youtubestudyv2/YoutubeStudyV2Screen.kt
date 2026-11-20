@@ -298,8 +298,6 @@ fun YoutubeStudyV2Content(
     val handleOpenAccessibility = {
         if (!state.accessibilityEnabled || !state.disclosureAccepted) {
             showDisclosure = true
-        } else {
-            onOpenAccessibility()
         }
     }
 
@@ -518,9 +516,7 @@ private fun PermissionStep(
 
         // Permission status pill
         val context = LocalContext.current
-        val isBatteryUnrestricted = remember(permissionConnected) {
-            FocusShieldPermissionHelper.isIgnoringBatteryOptimizations(context)
-        }
+        val isBatteryUnrestricted = rememberYoutubeBackgroundAccess()
         if (permissionConnected) {
             StatusPill(
                 icon = Icons.Default.CheckCircle,
@@ -551,13 +547,13 @@ private fun PermissionStep(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Battery Saver: Set to 'No restrictions'",
+                                stringResource(R.string.youtube_focus_battery_help_title),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = primaryText(isLight),
                             )
                             Text(
-                                "Prevents phone from killing YouTube Focus in background",
+                                stringResource(R.string.youtube_focus_battery_help_body),
                                 fontSize = 11.sp,
                                 color = secondaryText(isLight),
                             )
@@ -622,120 +618,14 @@ private fun ChannelSelectionStep(
     onBackToStep1: () -> Unit,
     onStart: () -> Unit,
 ) {
-    val suggestions = starterChannels(state.available)
-    var availableExpanded by rememberSaveable { mutableStateOf(false) }
-
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Choose your productive channels",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = primaryText(isLight),
-            )
-            Text(
-                "Only these channels will open. Everything else is blocked.",
-                fontSize = 13.sp,
-                color = secondaryText(isLight),
-            )
-        }
-
-        SectionLabel("SUGGESTED PRODUCTIVE CHANNELS", isLight)
-        when {
-            state.loadingAvailable -> Text(stringResource(R.string.common_loading), fontSize = 13.sp, color = secondaryText(isLight))
-            suggestions.isEmpty() -> Text(stringResource(R.string.youtube_focus_add_channel_below), fontSize = 13.sp, color = secondaryText(isLight))
-            else -> ChannelCardGroup(
-                channels = suggestions,
-                classifications = state.classifications,
-                isLight = isLight,
-                onClassificationChange = onSetAvailableClassification,
-            )
-        }
-
-        ExpandableSection(
-            title = stringResource(R.string.youtube_focus_channels_on_phone),
-            subtitle = "${state.available.size} saved channels",
-            expanded = availableExpanded,
-            isLight = isLight,
-            onToggle = { availableExpanded = !availableExpanded },
-        ) {
-            AvailableChannelList(
-                channels = state.available,
-                classifications = state.classifications,
-                isLight = isLight,
-                onClassificationChange = onSetAvailableClassification,
-            )
-        }
-
-        YTCMDivider(isLight)
-
-        SectionLabel("ADD CHANNEL BY HANDLE", isLight)
-        com.safarparmar.app.ui.components.SafarRichTextField(
-            value = state.reference,
-            onValueChange = onReferenceChanged,
-            placeholder = { Text(stringResource(R.string.youtube_focus_channel_handle_placeholder), fontSize = 14.sp, color = secondaryText(isLight)) },
-            leadingIcon = {
-                Icon(Icons.Default.Add, null, tint = secondaryText(isLight), modifier = Modifier.size(18.dp))
-            },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = YTCMColors.accent(isLight),
-                unfocusedBorderColor = secondaryText(isLight).copy(alpha = 0.25f),
-                focusedLabelColor = YTCMColors.accent(isLight),
-            ),
-        )
-        com.safarparmar.app.ui.components.SafarRichTextField(
-            value = state.channelName,
-            onValueChange = onChannelNameChanged,
-            placeholder = { Text(stringResource(R.string.youtube_focus_channel_name_placeholder), fontSize = 14.sp, color = secondaryText(isLight)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = YTCMColors.accent(isLight),
-                unfocusedBorderColor = secondaryText(isLight).copy(alpha = 0.25f),
-                focusedLabelColor = YTCMColors.accent(isLight),
-            ),
-        )
-        Text(
-            stringResource(R.string.youtube_focus_add_channel_hint),
-            fontSize = 12.sp,
-            color = secondaryText(isLight),
-        )
-        if (state.reference.isNotBlank()) {
-            CtaButton(
-                text = if (state.resolving) "Adding channel…" else "Add Channel →",
-                isLight = isLight,
-                enabled = !state.resolving,
-                onClick = onAddChannel,
-            )
-        }
-        state.message?.let {
-            Text(
-                it,
-                fontSize = 12.sp,
-                color = if (state.isError) MaterialTheme.colorScheme.error else YTCMColors.accent(isLight),
-            )
-        }
-
-        YTCMDivider(isLight)
-
-        val canStart = state.allowed.isNotEmpty()
-        CtaButton(
-            text = if (canStart) "Start YouTube Focus · ${state.allowed.size} allowed" else "Continue to Dashboard",
-            isLight = isLight,
-            enabled = true,
-            onClick = onStart,
-        )
-        com.composables.ui.components.Button(style = com.composables.ui.components.ButtonStyle.Ghost,
-            onClick = onBackToStep1,
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) {
-            Text(stringResource(R.string.youtube_focus_back_permissions), fontSize = 13.sp, color = secondaryText(isLight))
-        }
+        YoutubeFocusHero(false, isLight)
+        YoutubeStudyChannelShelf(state, isLight, onReferenceChanged, onChannelNameChanged,
+            onAddChannel, onSetAvailableClassification, {})
+        CtaButton(text = stringResource(R.string.youtube_focus_continue), isLight = isLight, enabled = true, onClick = onStart)
+        TextButton(onClick = onBackToStep1) { Text(stringResource(R.string.youtube_focus_back_permissions)) }
     }
+
 }
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
@@ -754,155 +644,9 @@ private fun StudyModeDashboard(
     onSetAvailableClassification: (ResolvedYoutubeChannelDto, YoutubeChannelClassification) -> Unit,
     onDeleteChannel: (String) -> Unit,
 ) {
-    var reliabilityExpanded by rememberSaveable { mutableStateOf(false) }
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPadding = 140.dp + navBarBottom
+    YoutubeFocusDashboard(state, isLight, onSetEnabled, onOpenAccessibility,
+        onReferenceChanged, onChannelNameChanged, onAddChannel, onSetAvailableClassification, onDeleteChannel)
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .widthIn(max = 560.dp)
-            .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = contentBottomPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // 1. Status Card with 2 stat chips
-        item {
-            ProtectionStatus(
-                enabled = state.enabled,
-                accessibilityEnabled = state.accessibilityEnabled,
-                productiveCount = state.allowed.size,
-                isLight = isLight,
-                onSetEnabled = onSetEnabled,
-                onOpenAccessibility = onOpenAccessibility,
-            )
-        }
-
-        item {
-            Text(
-                text = stringResource(R.string.youtube_focus_kavach_priority),
-                style = MaterialTheme.typography.bodySmall,
-                color = secondaryText(isLight),
-            )
-        }
-
-        // 2. Add channel by handle (includes empty state box when allowed is empty)
-        item {
-            AddChannelCard(
-                reference = state.reference,
-                channelName = state.channelName,
-                resolving = state.resolving,
-                message = state.message,
-                isError = state.isError,
-                isLight = isLight,
-                onReferenceChanged = onReferenceChanged,
-                onChannelNameChanged = onChannelNameChanged,
-                onAddChannel = onAddChannel,
-                showEmptyState = false,
-            )
-        }
-
-        // 3. Local productive-channel allow list
-        if (state.available.isNotEmpty() || state.classifications.isNotEmpty()) {
-            item {
-                val catalogBg = if (isLight) YTCMColors.ContainerLight else YTCMColors.ContainerDark
-                val catalogBorder = if (isLight) YTCMColors.ContainerBorderLight else YTCMColors.ContainerBorderDark
-                var catalogExpanded by rememberSaveable { mutableStateOf(true) }
-                val catalogChevronRotation by animateFloatAsState(
-                    targetValue = if (catalogExpanded) 180f else 0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium,
-                    ),
-                    label = "catalogChevronRotation",
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = catalogBg,
-                    border = BorderStroke(1.dp, catalogBorder),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { catalogExpanded = !catalogExpanded }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.VideoLibrary,
-                                contentDescription = null,
-                                tint = YTCMColors.accent(isLight),
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.youtube_focus_productive_allow_list),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = primaryText(isLight),
-                                )
-                                Text(
-                                    text = "${state.allowed.size} allowed channels",
-                                    fontSize = 12.sp,
-                                    color = secondaryText(isLight),
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Default.ExpandMore,
-                                contentDescription = if (catalogExpanded) "Collapse" else "Expand",
-                                tint = secondaryText(isLight),
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .graphicsLayer { rotationZ = catalogChevronRotation },
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = catalogExpanded,
-                            enter = fadeIn(tween(180)) + expandVertically(
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                ),
-                            ),
-                            exit = fadeOut(tween(120)) + shrinkVertically(
-                                animationSpec = tween(180),
-                            ),
-                        ) {
-                            Column {
-                                HorizontalDivider(
-                                    color = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.06f),
-                                )
-                                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                                    AvailableChannelList(
-                                        channels = state.available,
-                                        classifications = state.classifications,
-                                        isLight = isLight,
-                                        onClassificationChange = onSetAvailableClassification,
-                                        onDeleteChannel = onDeleteChannel,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. «Protection stopping automatically?» warning card
-        item {
-            TroubleshootingWarningCard(
-                expanded = reliabilityExpanded,
-                isLight = isLight,
-                onToggle = { reliabilityExpanded = !reliabilityExpanded },
-            )
-        }
-    }
 }
 
 // ── Protection Status Card ────────────────────────────────────────────────────
@@ -1032,7 +776,11 @@ private fun ProtectionStatus(
                     modifier = Modifier.weight(1f),
                 )
             }
+        } else {
+            StatusPill(icon = Icons.Default.CheckCircle,
+                text = stringResource(R.string.youtube_focus_access_granted), isOk = true, isLight = isLight)
         }
+
     }
 }
 
@@ -1074,7 +822,7 @@ private fun StatChip(
 // ── Add Channel Card & Empty State ────────────────────────────────────────────
 
 @Composable
-private fun AddChannelCard(
+internal fun AddChannelCard(
     reference: String,
     channelName: String,
     resolving: Boolean,
@@ -1486,126 +1234,61 @@ private fun YourChannelsCard(
 
 // ── Troubleshooting Warning Card ──────────────────────────────────────────────
 
+/** Read Android's current grant at entry and on every return from Settings; never cache a tap as consent. */
 @Composable
-private fun TroubleshootingWarningCard(
-    expanded: Boolean,
-    isLight: Boolean,
-    onToggle: () -> Unit,
-) {
-    val warningBg = if (isLight) YTCMColors.ContainerLight else YTCMColors.ContainerDark
-    val warningBorder = if (isLight) YTCMColors.ContainerBorderLight else YTCMColors.ContainerBorderDark
-    val warningAmber = Color(0xFFF59E0B)
-    val warningChevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "warningChevronRotation",
-    )
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = warningBg,
-        border = BorderStroke(1.dp, warningBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.WarningAmber,
-                    contentDescription = null,
-                    tint = warningAmber,
-                    modifier = Modifier.size(20.dp),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.youtube_focus_protection_stopping),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = primaryText(isLight),
-                    )
-                    Text(
-                        text = stringResource(R.string.youtube_focus_fix_battery),
-                        fontSize = 12.sp,
-                        color = secondaryText(isLight),
-                    )
-                }
-                Icon(
-                    imageVector = Icons.Default.ExpandMore,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = warningAmber,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer { rotationZ = warningChevronRotation },
-                )
+internal fun rememberYoutubeBackgroundAccess(): Boolean {
+    val context = LocalContext.current
+    val owner = LocalLifecycleOwner.current
+    var granted by remember(context) { mutableStateOf(FocusShieldPermissionHelper.hasBackgroundRunningAccess(context)) }
+    DisposableEffect(owner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = FocusShieldPermissionHelper.hasBackgroundRunningAccess(context)
             }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return granted
+}
 
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn(tween(180)) + expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ),
-                exit = fadeOut(tween(120)) + shrinkVertically(
-                    animationSpec = tween(180),
-                ),
-            ) {
-                Column {
-                    HorizontalDivider(color = if (isLight) Color.Black.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.06f))
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "• Xiaomi / Redmi: Turn on Autostart & set Battery Saver to No Restrictions",
-                            fontSize = 12.sp,
-                            color = secondaryText(isLight),
-                        )
-                        Text(
-                            "• Realme / OPPO: Turn on Auto Launch & Background Running",
-                            fontSize = 12.sp,
-                            color = secondaryText(isLight),
-                        )
-                        Text(
-                            "• Samsung: Remove SAFAR from Sleeping Apps list",
-                            fontSize = 12.sp,
-                            color = secondaryText(isLight),
-                        )
-                        Text(
-                            "• OnePlus: Lock SAFAR in Recent Apps & disable battery optimization",
-                            fontSize = 12.sp,
-                            color = secondaryText(isLight),
-                        )
-                        val context = LocalContext.current
-                        Spacer(Modifier.height(4.dp))
-                        com.safarparmar.app.ui.components.SafarButton(
-                            onClick = { FocusShieldPermissionHelper.openBatterySaverSettings(context) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(38.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = YTCMColors.accent(isLight),
-                                contentColor = Color.White,
-                            ),
-                        ) {
-                            Text(
-                                "Open Battery Settings (Tap 'No restrictions')",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+@Composable
+internal fun TroubleshootingWarningCard(expanded: Boolean, isLight: Boolean, onToggle: () -> Unit) {
+    val granted = rememberYoutubeBackgroundAccess()
+    val context = LocalContext.current
+    Surface(shape = RoundedCornerShape(14.dp),
+        color = if (isLight) YTCMColors.ContainerLight else YTCMColors.ContainerDark,
+        border = BorderStroke(1.dp, if (isLight) YTCMColors.ContainerBorderLight else YTCMColors.ContainerBorderDark),
+        modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onToggle).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(if (granted) Icons.Default.CheckCircle else Icons.Default.WarningAmber,
+                    contentDescription = null, tint = if (granted) ChannelColors.productive(isLight) else Color(0xFFF59E0B),
+                    modifier = Modifier.size(22.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(if (granted) R.string.youtube_focus_battery_granted else R.string.youtube_focus_battery_help_title),
+                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryText(isLight))
+                    Text(stringResource(if (granted) R.string.youtube_focus_battery_granted_body else R.string.youtube_focus_battery_help_body),
+                        fontSize = 12.sp, color = secondaryText(isLight))
+                }
+                if (!granted) Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = stringResource(if (expanded) R.string.youtube_focus_hide_details else R.string.youtube_focus_show_details),
+                    tint = secondaryText(isLight), modifier = Modifier.size(20.dp))
+            }
+            AnimatedVisibility(visible = expanded && !granted) {
+                Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.youtube_focus_battery_steps), fontSize = 12.sp, color = secondaryText(isLight))
+                    com.safarparmar.app.ui.components.SafarButton(
+                        onClick = {
+                            // Recheck at tap time too, in case the grant changed while this card was open.
+                            if (!FocusShieldPermissionHelper.hasBackgroundRunningAccess(context)) {
+                                FocusShieldPermissionHelper.openBatterySaverSettings(context)
+                            }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = YTCMColors.accent(isLight),
+                            contentColor = if (isLight) Color.White else Color(0xFF241544))) {
+                        Text(stringResource(R.string.youtube_focus_open_battery_settings), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

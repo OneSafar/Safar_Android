@@ -1,6 +1,10 @@
 /* Hallmark · pre-emit critique: P5 H5 E4 S5 R5 V4 · approved Plum Membership */
 package com.safarparmar.app.ui.premium
 
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurpleMid
 import com.safarparmar.app.ui.theme.RoyalPurpleDeep
 import com.safarparmar.app.ui.theme.RoyalPurple
@@ -53,12 +57,12 @@ internal data class PremiumMembershipColors(
 )
 internal fun premiumMembershipColors(dark: Boolean) = PremiumMembershipColors(
     canvas = if (dark) BgDark else Color(0xFFFAF8FF),
-    paper = if (dark) Color(0xFF342735) else Color(0xFFFFFDFC),
-    ink = if (dark) Color(0xFFFFF0F6) else Color(0xFF241544),
-    muted = if (dark) Color(0xFFCFBECB) else Color(0xFF75616F),
+    paper = if (dark) SafarDarkCard else Color(0xFFFFFDFC),
+    ink = if (dark) SafarDarkInk else Color(0xFF241544),
+    muted = if (dark) SafarDarkMuted else Color(0xFF75616F),
     action = if (dark) RoyalPurpleDark else RoyalPurple,
     onAction = if (dark) Color(0xFF241544) else Color.White,
-    border = if (dark) Color(0xFF654D66) else Color(0xFFE6DCEC),
+    border = if (dark) SafarDarkOutline else Color(0xFFE6DCEC),
     selected = if (dark) Color(0xFF483149) else Color(0xFFF4ECF6),
     hero = RoyalPurple, heroWave = RoyalPurpleDeep, heroWaveLight = RoyalPurpleMid,
     onHero = Color(0xFFFFFAFD), heroMuted = Color(0xFFEDD8E5),

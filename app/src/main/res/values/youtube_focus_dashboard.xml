@@ -1,0 +1,20 @@
+<resources>
+    <string name="youtube_focus_study_hero">Study,\nwithout the\nscroll.</string>
+    <string name="youtube_focus_active_short">Focus is on</string>
+    <string name="youtube_focus_off_short">Focus is off</string>
+    <string name="youtube_focus_study_channels">Your study channels</string>
+    <string name="youtube_focus_manage">Manage</string>
+    <string name="youtube_focus_manage_channels">Choose your channels</string>
+    <string name="youtube_focus_shorts_rule">Shorts blocked when Focus is on</string>
+    <string name="youtube_focus_allow_access">Allow YouTube Focus access</string>
+    <string name="youtube_focus_turn_on">Turn on Focus</string>
+    <string name="youtube_focus_turn_off">Turn off Focus</string>
+    <string name="youtube_focus_choose_channels_hint">Add a channel or choose one from Manage.</string>
+    <string name="youtube_focus_done">Done</string>
+    <string name="youtube_focus_remove_study">Remove</string>
+    <string name="youtube_focus_allow_channel">Allow</string>
+    <string name="youtube_focus_block_channel">Block</string>
+    <string name="youtube_focus_continue">Continue</string>
+    <string name="youtube_focus_allowed_badge">Allowed</string>
+    <string name="youtube_focus_background_allowed">Background allowed</string>
+</resources>

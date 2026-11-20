@@ -727,7 +727,7 @@ private fun SettingsNavigationRow(
             }
         }
         if (icon == Icons.Default.Language) {
-            val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0) ?: java.util.Locale.getDefault()
+            val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0) ?: androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
             Text(locale.getDisplayLanguage(locale), color = SettingsWarmColors.Muted, fontSize = 13.sp,
                 modifier = Modifier.padding(horizontal = 8.dp))
         }

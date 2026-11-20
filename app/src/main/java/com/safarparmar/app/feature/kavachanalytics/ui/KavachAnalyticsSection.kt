@@ -1,5 +1,7 @@
 package com.safarparmar.app.feature.kavachanalytics.ui
 
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
 import androidx.compose.ui.platform.LocalLocale
 
 import androidx.compose.foundation.background
@@ -1547,7 +1549,7 @@ private fun EmptyMessage(title: String, body: String, isLight: Boolean) {
 }
 
 internal fun primaryText(isLight: Boolean) =
-    if (isLight) Color(0xFF241544) else Color(0xFFFFF0F6)
+    if (isLight) Color(0xFF241544) else SafarDarkInk
 
 internal fun secondaryText(isLight: Boolean) =
-    if (isLight) Color(0xFF75616F) else Color(0xFFCFBECB)
+    if (isLight) Color(0xFF75616F) else SafarDarkMuted

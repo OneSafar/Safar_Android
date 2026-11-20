@@ -91,7 +91,9 @@ class YoutubeStudyV2ViewModel @Inject constructor(
             classifications = classMap,
         )
     }.combine(focusShieldRepository.youtubeFocusActivationError) { ui, activationError ->
-        ui.copy(message = activationError ?: ui.message, isError = activationError != null || ui.isError)
+        val currentError = youtubeFocusVisiblePermissionError(
+            activationError, context.getString(R.string.youtube_focus_enable_accessibility_first), ui.accessibilityEnabled)
+        ui.copy(message = currentError ?: ui.message, isError = currentError != null || ui.isError)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YoutubeStudyV2UiState())
 
     init {
@@ -242,3 +244,7 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         }
     }
 }
+
+/** A missing-access warning becomes stale once Android confirms access. Other errors stay visible. */
+internal fun youtubeFocusVisiblePermissionError(error: String?, missingAccessMessage: String, granted: Boolean): String? =
+    error?.takeUnless { granted && it == missingAccessMessage }

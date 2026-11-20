@@ -1,5 +1,10 @@
 package com.safarparmar.app.ui.nishtha
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
@@ -27,13 +32,13 @@ import com.safarparmar.app.ui.theme.SafarComposablesTheme
 internal data class NishthaWarmColors(val canvas: Color, val paper: Color, val ink: Color, val muted: Color,
     val action: Color, val onAction: Color, val peach: Color, val lilac: Color, val mint: Color, val line: Color) {
     // Calendar cells retain their original fill independently of the page canvas.
-    val calendarCell: Color get() = if (canvas == BgDark) Color(0xFF211921) else canvas
+    val calendarCell: Color get() = if (canvas == BgDark) SafarDarkCard else canvas
 }
 internal fun nishthaWarmColors(light: Boolean) = if (light) NishthaWarmColors(
     Color(0xFFFAF8FF), Color(0xFFFFFDFC), Color(0xFF241544), Color(0xFF75616F),
     RoyalPurple, Color.White, RoyalPurpleSoft, RoyalPurpleSoft, Color(0xFFC9EFE0), Color(0xFFE8DEE5))
-else NishthaWarmColors(BgDark, Color(0xFF342735), Color(0xFFFFF0F6), Color(0xFFCFBECB),
-    RoyalPurpleDark, Color(0xFF241544), RoyalPurpleSoftDark, RoyalPurpleSoftDark, Color(0xFF28574D), Color(0xFF654D66))
+else NishthaWarmColors(BgDark, SafarDarkCard, SafarDarkInk, SafarDarkMuted,
+    RoyalPurpleDark, Color(0xFF241544), RoyalPurpleSoftDark, RoyalPurpleSoftDark, Color(0xFF28574D), SafarDarkOutline)
 
 @Composable
 internal fun NishthaWarmTheme(light: Boolean, content: @Composable () -> Unit) {

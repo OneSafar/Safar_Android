@@ -240,7 +240,12 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val activity = androidx.compose.ui.platform.LocalContext.current as? androidx.activity.ComponentActivity
+    // Unwrap ContextWrappers instead of casting LocalContext directly (it is not always the Activity).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .firstOrNull { it is androidx.activity.ComponentActivity } as? androidx.activity.ComponentActivity
+    }
     val premiumViewModel: com.safarparmar.app.ui.premium.PremiumViewModel = if (activity != null) hiltViewModel(activity) else hiltViewModel()
     val premiumStatus by premiumViewModel.premiumStatus.collectAsStateWithLifecycle()
     var activeSheet by remember { mutableStateOf(DashboardSheetType.NONE) }

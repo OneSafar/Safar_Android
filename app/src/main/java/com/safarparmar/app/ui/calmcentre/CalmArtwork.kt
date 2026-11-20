@@ -25,11 +25,11 @@ internal data class CalmColors(
     val plum: Color, val onPlum: Color, val line: Color,
     val peach: Color, val rose: Color, val sage: Color, val night: Color,
 ) {
-    fun stage(practice: CalmPractice) = when (practice) {
-        CalmPractice.BREATHE -> peach
-        CalmPractice.KINDNESS -> rose
-        CalmPractice.GROUND -> sage
-        CalmPractice.REST -> night
+    fun stage(practice: CalmPractice) = when (practice.family) {
+        CalmArtFamily.BREATHE -> peach
+        CalmArtFamily.KINDNESS -> rose
+        CalmArtFamily.GROUND -> sage
+        CalmArtFamily.REST -> night
     }
 
     companion object {
@@ -103,8 +103,8 @@ internal fun CalmArtwork(
         val phase = time / 12_000f * (2f * PI.toFloat())
         translate((size.width - 1000f * fittingScale) / 2f, (size.height - 760f * fittingScale) / 2f) {
             scale(fittingScale, fittingScale, pivot = Offset.Zero) {
-                when (practice) {
-                    CalmPractice.BREATHE -> {
+                when (practice.family) {
+                    CalmArtFamily.BREATHE -> {
                         // The small preview breathes at half speed; functional guidance keeps its 4/6 rhythm.
                         val breathTime = if (elapsedMillis == null) time / 2L else time
                         val expansion = if (motionEnabled) calmBreathFrame(breathTime, technique).expansion else 0.55f
@@ -133,7 +133,7 @@ internal fun CalmArtwork(
                             rotate(110f, Offset.Zero) { scale(0.20f, 0.32f, Offset.Zero) { drawPath(petal, Pigment.stone) } }
                         }
                     }
-                    CalmPractice.KINDNESS -> {
+                    CalmArtFamily.KINDNESS -> {
                         val first = calmCompanionPose(time, opposite = false)
                         val second = calmCompanionPose(time, opposite = true)
                         drawCircle(Pigment.pink.copy(alpha = 0.10f), 249f, Offset(500f, 342f), style = Stroke(2f))
@@ -161,7 +161,7 @@ internal fun CalmArtwork(
                             }
                         }
                     }
-                    CalmPractice.GROUND -> {
+                    CalmArtFamily.GROUND -> {
                         for (i in 0..2) {
                             val wave = ((time % 8000L) / 8000f + i / 3f) % 1f
                             val width = 380f + wave * 430f
@@ -180,7 +180,7 @@ internal fun CalmArtwork(
                             rotate(30f + sin(phase) * 3f, Offset.Zero) { scale(0.18f, 0.35f, Offset.Zero) { drawPath(petal, Pigment.moss) } }
                         }
                     }
-                    CalmPractice.REST -> {
+                    CalmArtFamily.REST -> {
                         val moonY = if (!motionEnabled) 315f else if (durationMillis != null) {
                             calmRestMoonY(time, durationMillis) + sin(phase) * 5f
                         } else 315f + sin(phase * 0.5f) * 55f

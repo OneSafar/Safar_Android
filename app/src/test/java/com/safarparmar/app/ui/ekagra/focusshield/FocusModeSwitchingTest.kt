@@ -210,6 +210,84 @@ class FocusModeSwitchingTest {
         assertEquals(setOf(other), restored.blockedPackages.value)
     }
 
+    private fun startWithFocusOn(): FocusShieldRepository {
+        youtubeEnabled.value = true
+        return FocusShieldRepository(dataStore, mockk(relaxed = true), mockk(relaxed = true), context, youtubePreferences)
+    }
+
+    @Test fun `slow accessibility connection at startup does not switch Focus off`() = runTest {
+        var connected = false
+        every { YoutubeStudyV2AccessibilityService.isConnected } answers { connected }
+        val restored = startWithFocusOn()
+        runCurrent()
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertTrue(youtubeEnabled.value)
+        connected = true
+        advanceTimeBy(150)
+        runCurrent()
+        assertTrue(youtubeEnabled.value)
+        assertEquals(setOf(other), packages.value)
+        assertNull(restored.youtubeFocusActivationError.value)
+    }
+
+    @Test fun `startup restore that never connects keeps the choice and reports it`() = runTest {
+        every { YoutubeStudyV2AccessibilityService.isConnected } returns false
+        val restored = startWithFocusOn()
+        runCurrent()
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertTrue(youtubeEnabled.value)
+        assertNotNull(restored.youtubeFocusActivationError.value)
+        // Protection is never handed over without a connected monitor.
+        assertEquals(setOf(youtube, other), packages.value)
+        verify(exactly = 0) { YoutubeStudyV2GuardService.stop(any()) }
+    }
+
+    @Test fun `revoked permission at startup keeps the choice but still requires the permission`() = runTest {
+        every { YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(any()) } returns false
+        val restored = startWithFocusOn()
+        runCurrent()
+        assertTrue(youtubeEnabled.value)
+        assertNotNull(restored.youtubeFocusActivationError.value)
+        assertEquals(setOf(youtube, other), packages.value)
+    }
+
+    @Test fun `monitor connecting later completes a failed restore`() = runTest {
+        var connected = false
+        every { YoutubeStudyV2AccessibilityService.isConnected } answers { connected }
+        val restored = startWithFocusOn()
+        runCurrent()
+        advanceTimeBy(31_000)
+        runCurrent()
+        assertNotNull(restored.youtubeFocusActivationError.value)
+        connected = true
+        restored.onYoutubeMonitorConnected()
+        runCurrent()
+        assertTrue(youtubeEnabled.value)
+        assertEquals(setOf(other), packages.value)
+        assertNull(restored.youtubeFocusActivationError.value)
+    }
+
+    @Test fun `a tap that cannot connect still leaves Focus off`() = runTest {
+        runCurrent()
+        every { YoutubeStudyV2AccessibilityService.isConnected } returns false
+        repository.setYoutubeFocusEnabled(true)
+        runCurrent()
+        advanceTimeBy(5_100)
+        runCurrent()
+        assertFalse(youtubeEnabled.value)
+    }
+
+    @Test fun `turning Focus off always works without the permission`() = runTest {
+        val restored = startWithFocusOn()
+        runCurrent()
+        every { YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(any()) } returns false
+        restored.setYoutubeFocusEnabled(false)
+        runCurrent()
+        assertFalse(youtubeEnabled.value)
+    }
+
     @Test fun `failed Kavach activation does not turn Focus off`() = runTest {
         runCurrent()
         repository.setYoutubeFocusEnabled(true)

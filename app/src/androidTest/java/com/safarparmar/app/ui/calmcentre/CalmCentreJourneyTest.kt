@@ -37,7 +37,7 @@ class CalmCentreJourneyTest {
         answer(mood = "Feeling low", intention = "Be kinder to myself")
         compose.mainClock.autoAdvance = false
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText("Begin practice").performClick()
+        compose.onNode(hasText("Begin ·", substring = true)).performClick()
         compose.mainClock.advanceTimeBy(1000)
         capture("kindness-orbit-start")
         compose.mainClock.advanceTimeBy(6000)
@@ -47,8 +47,8 @@ class CalmCentreJourneyTest {
         compose.onNodeWithContentDescription("Go back").performClick()
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasText("Guided moments"))
-        compose.onNodeWithTag("calm-guided-shelf").performScrollToNode(hasText("Let the day settle"))
-        compose.onNodeWithText("Let the day settle").performClick()
+        compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasTestTag("calm-card-REST"))
+        compose.onNodeWithTag("calm-card-REST").performClick()
         compose.mainClock.advanceTimeBy(5000)
         compose.onNodeWithText("Arrive, just as you are").assertIsDisplayed()
         capture("rest-step-arrive")
@@ -70,11 +70,10 @@ class CalmCentreJourneyTest {
     @Test fun catalogueCanBeBrowsedWithoutCheckInAndBoxBreathingHasHolds() {
         start()
         compose.onNodeWithText("Browse all practices").performClick()
-        compose.onNodeWithText("Breathe").performClick()
         compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasText("Find your breathing rhythm"))
-        compose.onNodeWithTag("calm-breathing-shelf").performScrollToNode(hasText("Box breathing"))
+        compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasTestTag("calm-card-breath-BOX"))
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("Box breathing").performClick()
+        compose.onNodeWithTag("calm-card-breath-BOX").performClick()
         compose.mainClock.advanceTimeBy(5000)
         compose.onNodeWithText("Hold gently").assertIsDisplayed()
         compose.onNodeWithText("Pause practice").performClick()
@@ -106,7 +105,7 @@ class CalmCentreJourneyTest {
         compose.onNodeWithText("Find your rhythm").assertIsDisplayed()
         capture("recommendation-light")
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("Begin practice").performClick()
+        compose.onNode(hasText("Begin ·", substring = true)).performClick()
         compose.mainClock.advanceTimeBy(1200)
         compose.onNodeWithText("Breathe in").assertIsDisplayed()
         capture("breathing-light")
@@ -124,7 +123,7 @@ class CalmCentreJourneyTest {
         capture("complete-light")
         compose.onNodeWithText("Back to my practices").performClick()
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText("Begin practice").assertExists()
+        compose.onNode(hasText("Begin ·", substring = true)).assertExists()
     }
 
     @Test fun kindnessRecommendationAndAlternativesWorkInDarkTheme() {
@@ -132,15 +131,15 @@ class CalmCentreJourneyTest {
         answer(mood = "Feeling low", intention = "Be kinder to myself")
         capture("recommendation-dark")
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("Begin practice").performClick()
+        compose.onNode(hasText("Begin ·", substring = true)).performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Make a little room").assertIsDisplayed()
         capture("kindness-dark")
         compose.onNodeWithContentDescription("Go back").performClick()
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasText("Guided moments"))
-        compose.onNodeWithTag("calm-guided-shelf").performScrollToNode(hasText("Come back to here"))
-        compose.onNodeWithText("Come back to here").performClick()
+        compose.onNodeWithTag("calm-catalogue").performScrollToNode(hasTestTag("calm-card-GROUND"))
+        compose.onNodeWithTag("calm-card-GROUND").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Notice five things").assertIsDisplayed()
         capture("grounding-dark")

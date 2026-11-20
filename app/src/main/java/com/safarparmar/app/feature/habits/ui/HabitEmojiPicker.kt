@@ -27,7 +27,7 @@ internal fun HabitEmojiPicker(onDismiss: () -> Unit, onPicked: (String) -> Unit)
                     Text("Choose habit emoji", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = HabitColors.TextPrimary)
                     IconButton(onClick = onDismiss, modifier = Modifier.habitPress(scaleDown = HabitMotion.ScaleIcon)) { Icon(Icons.Rounded.Close, "Close emoji palette", tint = HabitColors.TextPrimary) }
                 }
-                BoxWithConstraints {
+                Box {
                     val pickerHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * .48f).coerceIn(180.dp, 400.dp)
                     AndroidView(
                         factory = { context -> EmojiPickerView(context).apply {

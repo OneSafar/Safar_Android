@@ -211,6 +211,9 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         if (preferences.enabled.value) {
             preferences.recordAccessibilityHeartbeat()
             YoutubeStudyV2GuardService.start(this)
+            // A restore at app start may have given up before Android connected
+            // this service. Finish it now and clear the "connection" error.
+            focusShieldRepository.onYoutubeMonitorConnected()
         }
         handler.removeCallbacks(pipMonitor)
         handler.post(pipMonitor)

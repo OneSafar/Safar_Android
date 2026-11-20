@@ -29,9 +29,9 @@ internal fun calmCueProgress(practice: CalmPractice, elapsed: Long, duration: Lo
         val cycle = elapsed.coerceAtLeast(0L) % 10000L
         return if (cycle < 4000L) cycle / 4000f else (cycle - 4000L) / 6000f
     }
-    val steps = if (practice == CalmPractice.GROUND) 5 else 4
+    val steps = calmGuidedCues(practice).size.coerceAtLeast(1)
     val stepDuration = duration.coerceAtLeast(1L).toDouble() / steps
     val withinStep = elapsed.coerceAtLeast(0L) % stepDuration
-    val fillDuration = if (practice == CalmPractice.REST) minOf(4500.0, stepDuration * 0.35) else stepDuration
+    val fillDuration = if (practice.family == CalmArtFamily.REST) minOf(4500.0, stepDuration * 0.35) else stepDuration
     return (withinStep / fillDuration).toFloat().coerceIn(0f, 1f)
 }

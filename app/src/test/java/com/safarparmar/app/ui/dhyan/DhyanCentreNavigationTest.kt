@@ -6,7 +6,9 @@ import org.junit.Test
 
 class DhyanCentreNavigationTest {
     @Test fun personalPracticeSharesOnlyBreathingAndCalmCentreTabs() {
-        val personalTabs = listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE)
+        // Calm Centre is held behind a flag; while it is off, personal practice is Dhyan alone.
+        val personalTabs = if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED)
+            listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE) else listOf(DhyanTab.DHYAN)
         assertEquals(personalTabs, dhyanTabsFor(DhyanTab.DHYAN))
         assertEquals(personalTabs, dhyanTabsFor(DhyanTab.CALM_CENTRE))
         assertFalse(dhyanTabsFor(DhyanTab.DHYAN).contains(DhyanTab.LIVE))

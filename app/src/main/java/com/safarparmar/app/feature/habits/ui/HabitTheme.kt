@@ -1,6 +1,11 @@
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 */
 package com.safarparmar.app.feature.habits.ui
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurpleMid
 import com.safarparmar.app.ui.theme.RoyalPurple as BrandRoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleDark
@@ -48,12 +53,12 @@ object HabitColors {
 
     // Dark palette — warm plum surfaces
     val DarkBackground = Color(0xFF131316)
-    val DarkParchment = Color(0xFF211921)
-    val DarkSurface = Color(0xFF342735)
-    val DarkTextPrimary = Color(0xFFFFF0F6)
-    val DarkTextSecondary = Color(0xFFCFBECB)
+    val DarkParchment = SafarDarkCanvas
+    val DarkSurface = SafarDarkCard
+    val DarkTextPrimary = SafarDarkInk
+    val DarkTextSecondary = SafarDarkMuted
     val DarkTextTertiary = Color(0xFFAF98A8)
-    val DarkOutline = Color(0xFF654D66)
+    val DarkOutline = SafarDarkOutline
     val DarkOutlineStrong = Color(0xFF876B82)
     val DarkFocusRing = RoyalPurpleDark
 

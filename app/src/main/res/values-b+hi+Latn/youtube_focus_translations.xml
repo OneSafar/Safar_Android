@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hindi/Hinglish for youtube_focus_dashboard.xml + youtube_permission_status.xml (English lives there). -->
+<resources>
+    <string name="youtube_focus_study_hero">Padhai,\nbina\nscroll ke.</string>
+    <string name="youtube_focus_active_short">Focus on hai</string>
+    <string name="youtube_focus_off_short">Focus off hai</string>
+    <string name="youtube_focus_study_channels">Aapke study channels</string>
+    <string name="youtube_focus_manage">Manage karein</string>
+    <string name="youtube_focus_manage_channels">Apne channels chunein</string>
+    <string name="youtube_focus_shorts_rule">Focus on hone par Shorts blocked rehte hain</string>
+    <string name="youtube_focus_allow_access">YouTube Focus ko access dein</string>
+    <string name="youtube_focus_turn_on">Focus on karein</string>
+    <string name="youtube_focus_turn_off">Focus off karein</string>
+    <string name="youtube_focus_choose_channels_hint">Koi channel jodein ya Manage se chunein.</string>
+    <string name="youtube_focus_done">Ho gaya</string>
+    <string name="youtube_focus_remove_study">Hatayein</string>
+    <string name="youtube_focus_allow_channel">Allow karein</string>
+    <string name="youtube_focus_block_channel">Block karein</string>
+    <string name="youtube_focus_continue">Aage badhein</string>
+    <string name="youtube_focus_allowed_badge">Allowed</string>
+    <string name="youtube_focus_background_allowed">Background allowed hai</string>
+    <string name="youtube_focus_access_granted">Access mil gaya</string>
+    <string name="youtube_focus_battery_granted">Battery access mil gaya</string>
+    <string name="youtube_focus_battery_granted_body">Background activity allowed hai.</string>
+    <string name="youtube_focus_battery_help_title">Protection chalu rakhein</string>
+    <string name="youtube_focus_battery_help_body">SAFAR ko background mein chalne dein.</string>
+    <string name="youtube_focus_battery_steps">Unrestricted ya No restrictions chunein, phir SAFAR par lautein.</string>
+    <string name="youtube_focus_open_battery_settings">Battery settings kholein</string>
+    <string name="youtube_focus_show_details">Details dikhayein</string>
+    <string name="youtube_focus_hide_details">Details chhupayein</string>
+</resources>

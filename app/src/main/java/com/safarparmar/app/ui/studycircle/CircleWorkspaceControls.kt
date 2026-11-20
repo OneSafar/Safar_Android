@@ -1,5 +1,10 @@
 package com.safarparmar.app.ui.studycircle
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
@@ -28,11 +33,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 internal object CircleWorkspaceColors {
     val BgCream @Composable get() = if (isPlannerDark) BgDark else Color(0xFFFAF8FF)
     // Preserve component fills independently of the screen canvas.
-    val ComponentBackground @Composable get() = if (isPlannerDark) Color(0xFF211921) else Color(0xFFFAF8FF)
-    val CardWhite @Composable get() = if (isPlannerDark) Color(0xFF342735) else Color(0xFFFFFDFC)
-    val TextDark @Composable get() = if (isPlannerDark) Color(0xFFFFF0F6) else Color(0xFF241544)
-    val TextMuted @Composable get() = if (isPlannerDark) Color(0xFFCFBECB) else Color(0xFF75616F)
-    val BorderSoft @Composable get() = if (isPlannerDark) Color(0xFF654D66) else Color(0xFFE8DEE5)
+    val ComponentBackground @Composable get() = if (isPlannerDark) SafarDarkCanvas else Color(0xFFFAF8FF)
+    val CardWhite @Composable get() = if (isPlannerDark) SafarDarkCard else Color(0xFFFFFDFC)
+    val TextDark @Composable get() = if (isPlannerDark) SafarDarkInk else Color(0xFF241544)
+    val TextMuted @Composable get() = if (isPlannerDark) SafarDarkMuted else Color(0xFF75616F)
+    val BorderSoft @Composable get() = if (isPlannerDark) SafarDarkOutline else Color(0xFFE8DEE5)
     val Peach @Composable get() = if (isPlannerDark) RoyalPurpleSoftDark else RoyalPurpleSoft
 }
 

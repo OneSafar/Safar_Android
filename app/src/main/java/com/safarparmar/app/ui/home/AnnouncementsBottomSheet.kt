@@ -1,5 +1,7 @@
 package com.safarparmar.app.ui.home
 
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
 import com.safarparmar.app.ui.theme.RoyalPurple
 import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
@@ -111,8 +113,8 @@ private fun NotificationSheetTheme(content: @Composable () -> Unit) {
     val colors = base.copy(
         surface = if (dark) Color(0xFF171217) else Color(0xFFFAF8FF),
         background = if (dark) Color.Black else Color(0xFFFAF8FF),
-        onSurface = if (dark) Color(0xFFFFF0F6) else Color(0xFF241544),
-        onSurfaceVariant = if (dark) Color(0xFFCFBECB) else Color(0xFF75616F),
+        onSurface = if (dark) SafarDarkInk else Color(0xFF241544),
+        onSurfaceVariant = if (dark) SafarDarkMuted else Color(0xFF75616F),
         primary = if (dark) Color(0xFFCDBBE9) else RoyalPurple,
         outlineVariant = if (dark) Color(0xFF51414F) else Color(0xFFE8DEE5),
     )

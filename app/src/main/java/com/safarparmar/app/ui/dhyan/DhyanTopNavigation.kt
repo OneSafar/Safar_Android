@@ -46,7 +46,8 @@ enum class DhyanTab {
 /** Personal practice contains Breathing and Calm Centre; live centre owns live sessions and courses. */
 internal fun dhyanTabsFor(entry: DhyanTab): List<DhyanTab> =
     when (entry) {
-        DhyanTab.DHYAN, DhyanTab.CALM_CENTRE -> listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE)
+        DhyanTab.DHYAN, DhyanTab.CALM_CENTRE ->
+            if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE) else listOf(DhyanTab.DHYAN)
         DhyanTab.LIVE, DhyanTab.COURSES -> listOf(DhyanTab.LIVE, DhyanTab.COURSES)
     }
 

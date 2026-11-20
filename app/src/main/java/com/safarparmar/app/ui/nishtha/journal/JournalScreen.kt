@@ -830,7 +830,7 @@ private fun WarmJournalBody(
                                     contentDescription = null, tint = c.ink, modifier = Modifier.size(34.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(stringResource(R.string.nishtha_today_prompt).uppercase(java.util.Locale.getDefault()),
+                                Text(stringResource(R.string.nishtha_today_prompt).uppercase(androidx.compose.ui.platform.LocalConfiguration.current.locales[0]),
                                     color = if (isLight) Color(0xFFE25C29) else Color(0xFFFFB08A), fontFamily = JournalMockupFont,
                                     fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                 HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth()) { page ->
