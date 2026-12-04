@@ -1,6 +1,8 @@
 package com.safarparmar.app.feature.live.presentation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterExitState
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.AnimatedVisibility
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -108,6 +110,11 @@ fun LiveSessionScreen(
     val sessionsState by viewModel.liveSessionsState.collectAsStateWithLifecycle()
     val chatState by viewModel.liveChatState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val sessionMotion = LocalLiveSessionMotion.current
+    val artwork = sessionMotion?.artwork?.takeIf { LocalMotionPolicy.current.decorationsEnabled }
+    val visibility = sessionMotion?.visibilityScope?.transition
+    val enteringWithArtwork = artwork != null && visibility?.targetState == EnterExitState.Visible &&
+        visibility.currentState != EnterExitState.Visible
 
     // Drawer and fullscreen callbacks take precedence; otherwise use the safe route back.
     BackHandler(onBack = onBack)
@@ -184,6 +191,24 @@ fun LiveSessionScreen(
             ) { innerPadding ->
                 // The inner content below
                 when {
+            artwork != null && (enteringWithArtwork || uiState.isLoading) -> {
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                    val frame = if (artwork.replay) Modifier.padding(16.dp) else Modifier
+                    Box(
+                        frame.fillMaxWidth().aspectRatio(16f / 9f)
+                            .then(liveSessionArtworkBounds(sessionId))
+                            .clip(RoundedCornerShape(if (artwork.replay) 12.dp else 0.dp))
+                            .background(Color.Black),
+                    ) {
+                        AsyncImage(artwork.model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .3f)))
+                    }
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+            }
+
             uiState.isLoading -> {
                 Box(
                     modifier = Modifier
@@ -219,6 +244,7 @@ fun LiveSessionScreen(
                 if (isCompletedSession) {
                     CompletedSessionPlayback(
                         session = session,
+                        artwork = artwork,
                         completedSessions = sessionsState.sessions,
                         onSessionClick = { nextSessionId ->
                             onNavigate(Routes.liveSession(nextSessionId))
@@ -230,6 +256,7 @@ fun LiveSessionScreen(
                 } else {
                     LiveClassPlayerChat(
                         session = session,
+                        artwork = artwork,
                         chatState = chatState,
                         onSend = { text -> viewModel.sendLiveMessage(text) },
                         modifier = Modifier
@@ -247,6 +274,7 @@ fun LiveSessionScreen(
 @Composable
 private fun LiveClassPlayerChat(
     session: LiveSession,
+    artwork: LiveSessionArtwork?,
     chatState: LiveChatUiState,
     onSend: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -262,6 +290,9 @@ private fun LiveClassPlayerChat(
         session.youtubeVideoId,
     ) { extractVideoId(session) }
     var playerInitialized by remember(embedUrl) { mutableStateOf(false) }
+    val returningToCard = artwork != null &&
+        LocalLiveSessionMotion.current?.visibilityScope?.transition?.targetState == EnterExitState.PostExit
+    val showPlayer = playerInitialized && !returningToCard
     val thumbnailUrl = videoId?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" }
 
     Column(
@@ -273,9 +304,10 @@ private fun LiveClassPlayerChat(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (artwork != null && !showPlayer) liveSessionArtworkBounds(session.id) else Modifier)
                 .background(Color.Black)
         ) {
-            if (embedUrl != null && playerInitialized) {
+            if (embedUrl != null && showPlayer) {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     YouTubePlayerWebView(
                         embedUrl = embedUrl,
@@ -300,6 +332,10 @@ private fun LiveClassPlayerChat(
                         .clickable { playerInitialized = true },
                     contentAlignment = Alignment.Center,
                 ) {
+                    if (artwork != null) {
+                        AsyncImage(artwork.model, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)))
+                    }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -331,9 +367,10 @@ private fun LiveClassPlayerChat(
                         .aspectRatio(16f / 9f),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (thumbnailUrl != null) {
+                    val thumbnailModel = artwork?.model ?: thumbnailUrl
+                    if (thumbnailModel != null) {
                         AsyncImage(
-                            model = thumbnailUrl,
+                            model = thumbnailModel,
                             contentDescription = androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.live_video_thumbnail),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
@@ -669,6 +706,7 @@ private fun resolveEmbedUrl(session: LiveSession): String? {
 @Composable
 private fun CompletedSessionPlayback(
     session: LiveSession,
+    artwork: LiveSessionArtwork?,
     completedSessions: List<LiveSession>,
     onSessionClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -715,6 +753,7 @@ private fun CompletedSessionPlayback(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
+                    .then(if (artwork != null) liveSessionArtworkBounds(session.id) else Modifier)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.Black)
                     .border(
@@ -724,7 +763,7 @@ private fun CompletedSessionPlayback(
                     )
             ) {
                 val videoId = extractVideoId(session)
-                val thumbnailUrl = videoId?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" }
+                val thumbnailModel = videoId?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" } ?: artwork?.model
 
                 Box(
                     modifier = Modifier
@@ -748,9 +787,9 @@ private fun CompletedSessionPlayback(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (thumbnailUrl != null) {
+                    if (thumbnailModel != null) {
                         AsyncImage(
-                            model = thumbnailUrl,
+                            model = thumbnailModel,
                             contentDescription = androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.live_video_thumbnail),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop

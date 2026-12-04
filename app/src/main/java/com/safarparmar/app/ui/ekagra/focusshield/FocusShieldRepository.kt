@@ -49,6 +49,27 @@ class FocusShieldRepository @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val youtubeFocusEnabled: StateFlow<Boolean> = youtubePreferences.enabled
+    val contentRules = dataStore.kavachContentRules
+
+    suspend fun setContentRule(feature: KavachContentFeature, enabled: Boolean, acceptDisclosure: Boolean) =
+        dataStore.setKavachContentRule(feature, enabled, acceptDisclosure)
+
+    suspend fun addBlockedDomain(host: String) = dataStore.addKavachBlockedDomain(host)
+
+    suspend fun removeBlockedDomain(host: String) = dataStore.removeKavachBlockedDomain(host)
+
+    internal fun isWholeAppBlocked(packageName: String): Boolean {
+        if (!protectionActive.value || !KavachAlwaysOnPrefs.isActive(appContext) ||
+            packageName !in KavachAlwaysOnPrefs.packages(appContext) ||
+            !FocusShieldPermissionHelper.hasUsageStatsPermission(appContext) ||
+            !FocusShieldPermissionHelper.hasOverlayPermission(appContext)
+        ) return false
+        return !allowsKavachQuickUnlock(
+            strict = Snapshot.strict,
+            packageUnlocked = ShieldPrefs.isInGracePeriodForPackage(appContext, packageName),
+            studyModeOrigin = ShieldPrefs.quickUnlockOrigin(appContext) == ShieldPrefs.QUICK_UNLOCK_ORIGIN_YOUTUBE_STUDY,
+        ) && !KavachYoutubePolicy.isManagedByYoutubeFocus(appContext, packageName)
+    }
     private val modeChangeRequests = MutableStateFlow(0L)
     private val modeChangeGeneration: Long get() = modeChangeRequests.value
 

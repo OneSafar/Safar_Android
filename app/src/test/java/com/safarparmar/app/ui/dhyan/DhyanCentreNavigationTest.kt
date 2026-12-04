@@ -1,22 +1,19 @@
 package com.safarparmar.app.ui.dhyan
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DhyanCentreNavigationTest {
-    @Test fun personalPracticeSharesOnlyBreathingAndCalmCentreTabs() {
-        // Calm Centre is held behind a flag; while it is off, personal practice is Dhyan alone.
-        val personalTabs = if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED)
-            listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE) else listOf(DhyanTab.DHYAN)
-        assertEquals(personalTabs, dhyanTabsFor(DhyanTab.DHYAN))
-        assertEquals(personalTabs, dhyanTabsFor(DhyanTab.CALM_CENTRE))
-        assertFalse(dhyanTabsFor(DhyanTab.DHYAN).contains(DhyanTab.LIVE))
-        assertFalse(dhyanTabsFor(DhyanTab.DHYAN).contains(DhyanTab.COURSES))
+    @Test fun dhyanIncludesPracticeLiveAndCourses() {
+        val tabs = listOf(DhyanTab.DHYAN, DhyanTab.LIVE, DhyanTab.COURSES)
+        val expected = if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED)
+            tabs + DhyanTab.CALM_CENTRE else tabs
+        assertEquals(expected, dhyanTabsFor(DhyanTab.DHYAN))
+        assertEquals(expected, dhyanTabsFor(DhyanTab.CALM_CENTRE))
     }
 
-    @Test fun courseAndLiveEntryPointsShareOnlyTheLiveCentreTabs() {
-        val tabs = listOf(DhyanTab.LIVE, DhyanTab.COURSES)
+    @Test fun coursesAndDirectLiveLinksShareTheCoursesScreenTabs() {
+        val tabs = listOf(DhyanTab.COURSES, DhyanTab.LIVE)
         assertEquals(tabs, dhyanTabsFor(DhyanTab.LIVE))
         assertEquals(tabs, dhyanTabsFor(DhyanTab.COURSES))
     }

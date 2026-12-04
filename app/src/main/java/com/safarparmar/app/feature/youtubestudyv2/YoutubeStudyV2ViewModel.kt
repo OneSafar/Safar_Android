@@ -1,6 +1,8 @@
 package com.safarparmar.app.feature.youtubestudyv2
 
 import android.content.Context
+import android.widget.Toast
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.safarparmar.app.R
@@ -40,8 +42,10 @@ class YoutubeStudyV2ViewModel @Inject constructor(
     private val repository: YoutubeStudyV2Repository,
     private val preferences: YoutubeStudyV2Preferences,
     private val focusShieldRepository: FocusShieldRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val local = MutableStateFlow(YoutubeStudyV2UiState())
+    private var activationRequested = false
     private data class SetupState(
         val enabled: Boolean,
         val step: Int,
@@ -97,6 +101,19 @@ class YoutubeStudyV2ViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YoutubeStudyV2UiState())
 
     init {
+        viewModelScope.launch {
+            combine(preferences.enabled, focusShieldRepository.youtubeFocusActivationError) { enabled, error ->
+                enabled to error
+            }.collect { (enabled, error) ->
+                if (!activationRequested) return@collect
+                if (enabled) {
+                    activationRequested = false
+                } else if (error != null) {
+                    activationRequested = false
+                    remindToEnableFocus()
+                }
+            }
+        }
         refreshPermission()
     }
 
@@ -104,11 +121,14 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         preferences.dismissBanner()
     }
 
+
     fun setReference(value: String) { local.value = local.value.copy(reference = value, message = null) }
 
     fun setChannelName(value: String) { local.value = local.value.copy(channelName = value, message = null) }
 
     fun setEnabled(enabled: Boolean) {
+        activationRequested = enabled && !preferences.enabled.value
+        if (!enabled) savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = false
         focusShieldRepository.setYoutubeFocusEnabled(enabled)
         refreshPermission()
     }
@@ -129,6 +149,26 @@ class YoutubeStudyV2ViewModel @Inject constructor(
     fun finishSetup() {
         preferences.completeSetup()
         setEnabled(true)
+    }
+
+    fun onAccessibilitySettingsOpened() {
+        savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = true
+    }
+
+    fun onScreenResumed() {
+        val returningFromSettings = savedStateHandle.get<Boolean>(AWAITING_ACCESSIBILITY_RETURN) == true
+        savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = false
+        refreshPermission()
+        if (!returningFromSettings || preferences.enabled.value || activationRequested) return
+        if (local.value.accessibilityEnabled && preferences.isDisclosureAccepted()) {
+            setEnabled(true)
+        } else {
+            remindToEnableFocus()
+        }
+    }
+
+    private fun remindToEnableFocus() {
+        Toast.makeText(context, R.string.youtube_focus_turn_on_reminder, Toast.LENGTH_LONG).show()
     }
 
     fun resolveAndAllow() {
@@ -233,6 +273,7 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         if (accessibilityEnabled && preferences.isDisclosureAccepted()) {
             if (!preferences.setupCompleted.value) {
                 preferences.completeSetup()
+                activationRequested = true
                 focusShieldRepository.setYoutubeFocusEnabled(true)
                 // Accessibility may connect before setup flips enabled. Start
                 // foreground support here too so that ordering cannot leave it off.
@@ -242,6 +283,10 @@ class YoutubeStudyV2ViewModel @Inject constructor(
                 preferences.setSetupStep(1)
             }
         }
+    }
+
+    private companion object {
+        const val AWAITING_ACCESSIBILITY_RETURN = "awaitingYoutubeAccessibilityReturn"
     }
 }
 

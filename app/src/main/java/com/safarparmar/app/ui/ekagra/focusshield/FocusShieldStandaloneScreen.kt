@@ -34,6 +34,7 @@ fun FocusShieldStandaloneScreen(
     onToggleDarkTheme: () -> Unit = {},
     viewModel: FocusShieldViewModel = hiltViewModel(),
     youtubeViewModel: YoutubeStudyV2ViewModel = hiltViewModel(),
+    onSkipSetup: (() -> Unit)? = null,
 ) {
     com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
 
@@ -108,6 +109,8 @@ fun FocusShieldStandaloneScreen(
             onSetPendingEnableAfterAppSelection = viewModel::setPendingEnableAfterAppSelection,
             onMaybeLater = onBack,
             onSave = onBack,
+            onSkipSetup = onSkipSetup,
+            contentBlocking = { KavachContentSettings(viewModel) },
             modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
         )
     }

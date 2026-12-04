@@ -13,6 +13,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.lazy.LazyListState
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -728,13 +733,25 @@ private fun StudyPlannerScreenContent(
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
                 ) {
+                    val motion = LocalMotionPolicy.current
+                    val examsListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val previewScrollState = rememberScrollState()
+                    var previewId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+                    var sharedExamId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
                     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
                             targetState = StudyPlannerHomeTarget(
                                 section = chromeState.section,
-                                selectedPlanId = chromeState.selectedPlan?.id,
+                                selectedPlanId = chromeState.selectedPlan?.id
+                                    .takeUnless { chromeState.section == PlannerSection.YOUR_EXAMS },
                             ),
-                            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                            transitionSpec = {
+                                if (motion.animationsEnabled) {
+                                    fadeIn(tween(motion.navigationMillis)) togetherWith fadeOut(tween(motion.navigationMillis))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
                             label = "StudyPlannerHome",
                             modifier = Modifier.fillMaxSize(),
                         ) { target ->
@@ -758,6 +775,15 @@ private fun StudyPlannerScreenContent(
                                 isDarkTheme = isDarkTheme,
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 animatedVisibilityScope = this@AnimatedContent,
+                                examsListState = examsListState,
+                                previewScrollState = previewScrollState,
+                                previewId = previewId,
+                                onPreviewSelect = { previewId = it },
+                                sharedExamId = sharedExamId,
+                                onOpenPlan = { examId ->
+                                    sharedExamId = examId
+                                    viewModel.openPlanFromExams(examId)
+                                },
                                 onAdvanceTour = {
                                     if (tourState?.currentStepIndex == 2) tourState?.next()
                                 },
@@ -896,6 +922,12 @@ private fun StudyPlansScreen(
     onNavigate: (String) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    examsListState: LazyListState,
+    previewScrollState: androidx.compose.foundation.ScrollState,
+    previewId: String?,
+    onPreviewSelect: (String) -> Unit,
+    sharedExamId: String?,
+    onOpenPlan: (String) -> Unit,
     onAdvanceTour: () -> Unit = {},
     activePlanAnchorId: String? = null,
 ) {
@@ -931,14 +963,11 @@ private fun StudyPlansScreen(
         )
     }
 
-    var previewId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val examsListState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val previewScrollState = rememberScrollState()
     val adaptive = com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         if (adaptive.plannerPanesFit(maxWidth, maxHeight)) {
             TabletPlannerOverview(
-                previewId = previewId, onPreviewSelect = { previewId = it },
+                previewId = previewId, onPreviewSelect = onPreviewSelect,
                 listState = examsListState, previewScrollState = previewScrollState,
                 plans = state.plans,
                 draftCount = state.draftSyllabi.size,
@@ -949,7 +978,11 @@ private fun StudyPlansScreen(
                 onDrafts = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
                 onTopperBatch = { onNavigate(Routes.TOPPERS_BATCH) },
                 onGkBatch = { onNavigate(Routes.GK5_BATCH) },
-                onOpenPlan = { plan -> actions.openPlan(plan.id); actions.setSection(PlannerSection.PLAN) },
+                onOpenPlan = { plan -> onOpenPlan(plan.id) },
+                previewModifier = { planId ->
+                    if (planId == sharedExamId) plannerExamBounds(planId, sharedTransitionScope, animatedVisibilityScope)
+                    else Modifier
+                },
                 onRename = { pendingRename = it },
                 onDelete = { pendingDelete = it },
             )
@@ -1024,10 +1057,10 @@ private fun StudyPlansScreen(
                                     planNumber = planNumber,
                                     isActive = plan.id == activePlanAnchorId,
                                     isLight = !isDark,
-                                    onOpen = {
-                                        actions.openPlan(plan.id)
-                                        actions.setSection(PlannerSection.PLAN)
-                                    },
+                                    modifier = if (plan.id == sharedExamId) {
+                                        plannerExamBounds(plan.id, sharedTransitionScope, animatedVisibilityScope)
+                                    } else Modifier,
+                                    onOpen = { onOpenPlan(plan.id) },
                                     onRename = { pendingRename = plan },
                                     onDelete = { pendingDelete = plan },
                                 )
@@ -1312,12 +1345,13 @@ internal fun PlannerTargetExamRow(
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val progress = remember(plan) { plan.rollup() }
     val days = daysUntil(plan.examDate)
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(
+    Card(modifier = modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(
         containerColor = if (isActive) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1451,6 +1485,12 @@ private fun PlannerHome(
     isDarkTheme: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    examsListState: LazyListState,
+    previewScrollState: androidx.compose.foundation.ScrollState,
+    previewId: String?,
+    onPreviewSelect: (String) -> Unit,
+    sharedExamId: String?,
+    onOpenPlan: (String) -> Unit,
     onAdvanceTour: () -> Unit = {},
     isTourActive: Boolean = false,
     viewModel: StudyPlannerViewModel,
@@ -1516,6 +1556,12 @@ private fun PlannerHome(
                         onNavigate = onNavigate,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
+                        examsListState = examsListState,
+                        previewScrollState = previewScrollState,
+                        previewId = previewId,
+                        onPreviewSelect = onPreviewSelect,
+                        sharedExamId = sharedExamId,
+                        onOpenPlan = onOpenPlan,
                         onAdvanceTour = onAdvanceTour,
                         activePlanAnchorId = activePlanAnchorId,
                     )
@@ -1535,6 +1581,12 @@ private fun PlannerHome(
                         onNavigate = onNavigate,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
+                        examsListState = examsListState,
+                        previewScrollState = previewScrollState,
+                        previewId = previewId,
+                        onPreviewSelect = onPreviewSelect,
+                        sharedExamId = sharedExamId,
+                        onOpenPlan = onOpenPlan,
                         onAdvanceTour = onAdvanceTour,
                         activePlanAnchorId = activePlanAnchorId,
                     )
@@ -1556,7 +1608,7 @@ private fun PlannerHome(
                         pendingManualSubjectOrder = detailState.pendingManualSubjectOrder,
                         pendingOpenUnscheduledTopics = chromeState.pendingOpenUnscheduledTopics,
                         mutating = chromeState.mutating,
-                        sharedTransitionScope = sharedTransitionScope,
+                        sharedTransitionScope = sharedTransitionScope.takeIf { plan.id == sharedExamId },
                         animatedVisibilityScope = animatedVisibilityScope,
                     )
                     }
@@ -2044,5 +2096,26 @@ fun PlannerContinueBuildingCard(
                 modifier = Modifier.size(18.dp)
             )
         }
+    }
+}
+
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun plannerExamBounds(
+    planId: String,
+    sharedScope: SharedTransitionScope?,
+    visibilityScope: AnimatedVisibilityScope?,
+): Modifier {
+    if (sharedScope == null || visibilityScope == null || !LocalMotionPolicy.current.decorationsEnabled) {
+        return Modifier
+    }
+    return with(sharedScope) {
+        Modifier.sharedBounds(
+            sharedContentState = rememberSharedContentState("planner-exam-$planId"),
+            animatedVisibilityScope = visibilityScope,
+            boundsTransform = { _, _ -> tween(320, easing = FastOutSlowInEasing) },
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
+        )
     }
 }

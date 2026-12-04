@@ -491,7 +491,19 @@ class StudyPlannerViewModel @Inject constructor(
         }
     }
 
-    override fun openPlan(planId: String) {
+    override fun openPlan(planId: String) = openPlan(planId, enterFromExams = false)
+
+    internal fun openPlanFromExams(planId: String) {
+        if (_uiState.value.selectedPlan?.id == planId) {
+            setSection(PlannerSection.PLAN)
+            openPlan(planId)
+        } else {
+            openPlan(planId, enterFromExams = true)
+        }
+    }
+
+    private fun openPlan(planId: String, enterFromExams: Boolean) {
+        val sourceSection = _uiState.value.section
         initialLandingResolved = true
         savedStateHandle[SELECTED_PLAN_ID_KEY] = planId
         openPlanJob?.cancel()
@@ -517,6 +529,8 @@ class StudyPlannerViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             selectedPlan = r.data,
+                            // Keep the exam card mounted until its matching plan header is ready.
+                            section = if (enterFromExams && it.section == sourceSection) PlannerSection.PLAN else it.section,
                             calendar = if (it.selectedPlan?.id == planId) it.calendar else emptyMap(),
                             analytics = if (it.selectedPlan?.id == planId) it.analytics else null,
                             loading = false,

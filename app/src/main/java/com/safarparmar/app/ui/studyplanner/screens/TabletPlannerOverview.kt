@@ -60,6 +60,7 @@ internal fun TabletPlannerOverview(
     onRefresh: () -> Unit, onNewPlan: () -> Unit, onDrafts: () -> Unit,
     onTopperBatch: () -> Unit, onGkBatch: () -> Unit,
     onOpenPlan: (StudyPlan) -> Unit, onRename: (StudyPlan) -> Unit, onDelete: (StudyPlan) -> Unit,
+    previewModifier: @Composable (String) -> Modifier,
 ) {
     val selected = plans.firstOrNull { it.id == previewId }
         ?: plans.firstOrNull { it.id == activePlanId } ?: plans.firstOrNull()
@@ -118,7 +119,8 @@ internal fun TabletPlannerOverview(
                     }
                 }
             }
-            Surface(Modifier.weight(0.39f).fillMaxHeight().padding(bottom = 20.dp),
+            val examBounds = if (selected != null) previewModifier(selected.id) else Modifier
+            Surface(Modifier.weight(0.39f).fillMaxHeight().padding(bottom = 20.dp).then(examBounds),
                 shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft)) {
                 if (selected != null) {

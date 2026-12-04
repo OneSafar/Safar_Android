@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kavach_block_reels">Block Instagram Reels</string>
+    <string name="kavach_block_websites">Block websites in Chrome</string>
+    <string name="kavach_manage_domains">Manage blocked domains</string>
+    <string name="kavach_content_needs_accessibility">Needs Accessibility</string>
+    <string name="kavach_no_domains">Add a domain to start blocking websites.</string>
+    <string name="kavach_reels_disclosure">Safar uses Android Accessibility to identify the Reels viewer while Instagram is open. Detection stays on your device. You can turn it off here or in Android Accessibility settings.</string>
+    <string name="kavach_websites_disclosure">Safar uses Android Accessibility to read the address of the open Chrome tab and match it against your blocked domains. Detection stays on your device. You can turn it off here or in Android Accessibility settings.</string>
+    <string name="kavach_content_agree">Agree and turn on</string>
+    <string name="kavach_content_cancel">Cancel</string>
+    <string name="kavach_content_done">Done</string>
+    <string name="kavach_domain_label">Domain or website URL</string>
+    <string name="kavach_add_domain">Add domain</string>
+    <string name="kavach_add_instagram_domain">Add Instagram</string>
+    <string name="kavach_remove_domain">Remove %1$s</string>
+    <string name="kavach_reels_blocked">See you later, Reels!</string>
+    <string name="kavach_reels_block_body">You can still check your messages.</string>
+    <string name="kavach_leave_reels">Leave Reels</string>
+    <string name="kavach_website_blocked">%1$s is blocked</string>
+    <string name="kavach_website_block_body">This domain is on your Kavach blocklist.</string>
+    <string name="kavach_leave_site">Leave site</string>
+    <string name="kavach_content_return_to_safar">Return to Safar</string>
+    <string name="kavach_content_accessibility_description">Safar uses Accessibility to apply the YouTube, Instagram Reels, and Chrome website rules you choose.</string>
+    <string name="youtube_focus_turn_on_reminder">Please turn on the focus mode. Go back and turn on the focus mode.</string>
+</resources>

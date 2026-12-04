@@ -49,6 +49,8 @@ data class YoutubeV2Observation(
     val exactChannelId: String? = null,
     val fullscreen: Boolean = false,
     val fullscreenSidePanel: YoutubeFullscreenSidePanel = YoutubeFullscreenSidePanel.NONE,
+    val homeFeed: Boolean = false,
+    val windowId: Int? = null,
 ) {
     val hasOwnerEvidence: Boolean
         get() = exactChannelId != null || !exactHandle.isNullOrBlank() || !displayName.isNullOrBlank()
@@ -88,6 +90,16 @@ object YoutubeStudyV2Parser {
     private val ownerIds = listOf("video_owner", "owner_row", "channel_row", "channel_info")
     private val handleRegex = Regex("@[\\p{L}\\p{N}_.-]{3,30}")
     private val leadingHandleRegex = Regex("^\\s*(@[\\p{L}\\p{N}_.-]{3,30})(?=\\s|$)")
+
+    /**
+     * Recommendations, comments and chip shelves can hold thousands of nodes.
+     * Their subtrees carry no owner evidence, so a bounded read visits them
+     * last and spends its budget on the player and the owner row first.
+     */
+    internal fun isDeferredScanId(viewId: String?): Boolean {
+        val id = viewId?.substringAfterLast('/')?.lowercase() ?: return false
+        return METADATA_SECTION_IDS.any(id::contains)
+    }
 
     internal fun isMiniPlayerId(viewId: String?): Boolean =
         miniPlayerIds.any(viewId.orEmpty().lowercase()::contains)
@@ -149,7 +161,8 @@ object YoutubeStudyV2Parser {
             shortsWatchIds.any(id::contains)
         }.maxByOrNull { it.width * it.height }
 
-        val hasShortsControls = visible.any { index ->
+        // Wording that only the Shorts player uses.
+        val namedShortsControls = visible.any { index ->
             val node = nodes[index]
             val desc = node.contentDescription?.trim()?.lowercase().orEmpty()
             val text = node.text?.trim()?.lowercase().orEmpty()
@@ -160,18 +173,34 @@ object YoutubeStudyV2Parser {
                 desc == "shorts player" || desc == "शॉर्ट्स प्लेयर" ||
                 desc.contains("comments for short") ||
                 desc.contains("sound used in short") ||
-                text == "remix" ||
-                // Regain-inspired Shorts vertical action controls
-                ((desc == "like" || desc.startsWith("like this video") || desc.startsWith("like video") || desc == "पसंद करें") &&
-                    node.left > snapshot.screenWidth * 0.65f) ||
-                ((desc == "dislike" || desc.startsWith("dislike this video") || desc.startsWith("dislike video") || desc == "नापसंद करें") &&
-                    node.left > snapshot.screenWidth * 0.65f) ||
-                ((desc.startsWith("comments") || desc.startsWith("open comments") || desc.startsWith("view comments") || desc.startsWith("टिप्पणियां") || desc.startsWith("टिप्पणियाँ")) &&
-                    node.left > snapshot.screenWidth * 0.65f) ||
-                (desc.contains("sound") && node.bottom > snapshot.screenHeight * 0.70f)
+                text == "remix"
         }
 
+        // The vertical action rail. A regular watch page in fullscreen also puts
+        // Like and Dislike on the right, so one control proves nothing: require
+        // several of them, in portrait, over a tall playback surface.
+        val railControls = visible.mapNotNull { index ->
+            val node = nodes[index]
+            val desc = node.contentDescription?.trim()?.lowercase().orEmpty()
+            if (node.left <= snapshot.screenWidth * 0.65f) return@mapNotNull null
+            when {
+                desc == "like" || desc.startsWith("like this video") || desc.startsWith("like video") ||
+                    desc == "पसंद करें" -> "like"
+                desc == "dislike" || desc.startsWith("dislike this video") || desc.startsWith("dislike video") ||
+                    desc == "नापसंद करें" -> "dislike"
+                desc.startsWith("comments") || desc.startsWith("open comments") || desc.startsWith("view comments") ||
+                    desc.startsWith("टिप्पणियां") || desc.startsWith("टिप्पणियाँ") -> "comments"
+                desc.contains("sound") && node.bottom > snapshot.screenHeight * 0.70f -> "sound"
+                else -> null
+            }
+        }.toSet()
+
         val shortsPlaybackRegion = surface ?: shortsWatchMarker
+        val portrait = snapshot.screenHeight > snapshot.screenWidth
+        val tallPlayback = shortsPlaybackRegion != null &&
+            shortsPlaybackRegion.height >= snapshot.screenHeight * SHORTS_RAIL_MIN_HEIGHT_RATIO
+        val railShortsControls = portrait && tallPlayback && railControls.size >= MIN_SHORTS_RAIL_CONTROLS
+        val hasShortsControls = namedShortsControls || railShortsControls
         if ((shortsWatchMarker != null && hasShortsControls || !feedSelected && (shortsWatchMarker != null || hasShortsControls)) &&
             shortsPlaybackRegion != null &&
             shortsPlaybackRegion.width >= snapshot.screenWidth * MIN_SURFACE_WIDTH_RATIO &&
@@ -199,6 +228,15 @@ object YoutubeStudyV2Parser {
                 id.contains("watch_layout") ||
                 id.contains("movie_player")
         }
+        val hasCoveringWatchPlayer = visible.any { index ->
+            val node = nodes[index]
+            val id = node.viewId?.substringAfterLast('/')
+            (id == "watch_player" || id == "fullscreen_player") &&
+                node.width >= snapshot.screenWidth * 0.85f && node.height >= snapshot.screenHeight * 0.4f
+        }
+        if (!hasCoveringWatchPlayer && hasSelectedHomeFeed(nodes, visible)) {
+            return YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK, homeFeed = true)
+        }
 
         // Feed browsing markers: presence of feed recycler, filter chips, logo, or pivot bar
         val isFeedBrowsing = feedSelected || (!hasWatchPageMarkers && visible.any { index ->
@@ -217,7 +255,7 @@ object YoutubeStudyV2Parser {
                 id.contains("pivot_bar")
         })
 
-        if (isFeedBrowsing) {
+        if (isFeedBrowsing && !hasCoveringWatchPlayer) {
             return YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK)
         }
 
@@ -329,6 +367,24 @@ object YoutubeStudyV2Parser {
         }
 
         return YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK)
+    }
+
+    private fun hasSelectedHomeFeed(nodes: List<YoutubeV2Node>, visible: List<Int>): Boolean {
+        fun id(index: Int) = nodes[index].viewId?.substringAfterLast('/')
+        if (visible.any { id(it) in setOf(
+            "search_edit_text", "search_results", "results_recycler", "watch_list", "watch_panel_scrim",
+        ) }) return false
+        val selectedHome = visible.any { index ->
+            val node = nodes[index]
+            val parentSelected = node.parentIndex?.let(nodes::getOrNull)?.selected == true
+            if (!node.selected && !parentSelected) return@any false
+            if (id(index) == "pivot_home") return@any true
+            val homeLabel = (node.contentDescription ?: node.text)?.trim()?.lowercase() in setOf("home", "होम")
+            homeLabel && hasAncestorWithId(nodes, node, listOf("pivot_bar"))
+        }
+        return selectedHome && visible.any { id(it) in setOf(
+            "browse_fragment_layout_coordinator_layout", "rich_grid", "feed_filter_bar", "elements_recycler",
+        ) && nodes[it].width > 0 && nodes[it].height > 0 }
     }
 
     private data class WatchHeaderMetadata(val title: String?, val handle: String?)
@@ -923,6 +979,9 @@ object YoutubeStudyV2Parser {
 
     const val YOUTUBE_PACKAGE = "com.google.android.youtube"
     private const val MIN_SURFACE_WIDTH_RATIO = 0.35f
+    /** A Short fills the screen; a fullscreen landscape video does not. */
+    private const val SHORTS_RAIL_MIN_HEIGHT_RATIO = 0.60f
+    private const val MIN_SHORTS_RAIL_CONTROLS = 2
     private const val MIN_SURFACE_HEIGHT_RATIO = 0.10f
     private const val AVATAR_MIN_DP = 20f
     private const val AVATAR_MAX_DP = 88f

@@ -533,14 +533,15 @@ class MehfilSocketManager @Inject constructor(
         })
     }
 
-    fun emitNewThought(content: String, room: String, isAnonymous: Boolean = false) {
-        val s = socket ?: return
-        if (!s.connected()) return
+    fun emitNewThought(content: String, room: String, isAnonymous: Boolean = false): Boolean {
+        val s = socket ?: return false
+        if (!s.connected()) return false
         s.emit("newThought", JSONObject().apply {
             put("content", content)
             put("room", room)
             put("isAnonymous", isAnonymous)
         })
+        return true
     }
 
     fun emitToggleReaction(thoughtId: String) {

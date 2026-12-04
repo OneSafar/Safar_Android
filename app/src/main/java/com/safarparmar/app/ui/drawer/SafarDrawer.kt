@@ -91,6 +91,7 @@ val drawerPinnedTop = listOf(
     DrawerItem(R.string.nav_home, Icons.Default.Home, Routes.HOME),
     DrawerItem(R.string.nav_dashboard, Icons.Default.Dashboard, Routes.DASHBOARD),
     DrawerItem(R.string.nishtha_tab_analytics, Icons.Default.Analytics, Routes.nishthaAnalytics()),
+    DrawerItem(R.string.dhyan_courses_label, Icons.Default.School, Routes.COURSES),
 )
 
 val drawerSections = listOf(

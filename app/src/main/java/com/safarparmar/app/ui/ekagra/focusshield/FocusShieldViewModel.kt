@@ -119,6 +119,19 @@ class FocusShieldViewModel @Inject constructor(
     val youtubeFocusEnabled: StateFlow<Boolean> = repo.youtubeFocusEnabled
     val youtubeSelectionBusy: StateFlow<Boolean> = repo.youtubeSelectionBusy
     val youtubeSelectionError: StateFlow<String?> = repo.youtubeFocusActivationError
+    val contentRules = repo.contentRules.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), KavachContentRules())
+
+    fun setContentRule(feature: KavachContentFeature, enabled: Boolean, acceptDisclosure: Boolean = false) {
+        viewModelScope.launch { repo.setContentRule(feature, enabled, acceptDisclosure) }
+    }
+
+    fun addBlockedDomain(host: String) {
+        viewModelScope.launch { repo.addBlockedDomain(host) }
+    }
+
+    fun removeBlockedDomain(host: String) {
+        viewModelScope.launch { repo.removeBlockedDomain(host) }
+    }
 
     init {
         viewModelScope.launch {

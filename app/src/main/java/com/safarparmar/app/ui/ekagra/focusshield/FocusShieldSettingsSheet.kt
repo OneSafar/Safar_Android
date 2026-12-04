@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -144,6 +145,8 @@ fun FocusShieldSettingsContent(
     onMaybeLater: () -> Unit = {},
     onSave: () -> Unit = onMaybeLater,
     modifier: Modifier = Modifier,
+    onSkipSetup: (() -> Unit)? = null,
+    contentBlocking: @Composable () -> Unit = {},
 ) {
     com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
 
@@ -349,7 +352,8 @@ fun FocusShieldSettingsContent(
 
     var controlsHeight by remember { mutableIntStateOf(0) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPadding = (if (state.isEnabled) 100.dp else 24.dp) + navBarBottom
+    val showFooter = state.isEnabled
+    val contentBottomPadding = (if (showFooter) 100.dp else 24.dp) + navBarBottom
 
     Box(
         modifier = modifier
@@ -416,6 +420,18 @@ fun FocusShieldSettingsContent(
                 onToggle = onToggleYoutubeStudyMode,
                 onOpenSetup = onOpenYoutubeSetup.takeIf { youtubeEnabled },
             )
+
+            contentBlocking()
+
+            if (onSkipSetup != null) {
+                OutlinedButton(
+                    onClick = onSkipSetup,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(stringResource(R.string.kavach_onboarding_do_it_later))
+                }
+            }
 
             if (state.isEnabled) {
                 Spacer(Modifier.height(4.dp))
@@ -608,8 +624,7 @@ fun FocusShieldSettingsContent(
             }
         }
 
-        // Sticky Bottom CTAs: "Not Now" and "Save"
-        if (state.isEnabled) {
+        if (showFooter) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -637,23 +652,25 @@ fun FocusShieldSettingsContent(
                         color = KavachDesign.Primary,
                     )
                 }
-                Button(
-                    onClick = onSave,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = KavachDesign.Primary,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.common_save),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                if (state.isEnabled) {
+                    Button(
+                        onClick = onSave,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KavachDesign.Primary,
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_save),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
             }
         }

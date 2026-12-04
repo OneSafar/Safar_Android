@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shabdkosh_title">Shabdkosh</string>
+    <string name="shabdkosh_all_tools">All tools</string>
+    <string name="shabdkosh_habits">Habit Tracker</string>
+    <string name="shabdkosh_timetable">Timetable</string>
+    <string name="shabdkosh_words">Today’s 3 words</string>
+    <string name="shabdkosh_previous_words">Previously loaded words</string>
+    <string name="shabdkosh_yesterday">Yesterday’s top word</string>
+    <string name="shabdkosh_yesterday_tied">Yesterday’s top words (tie)</string>
+    <string name="shabdkosh_tally">%1$d of %2$d votes</string>
+    <string name="shabdkosh_pick_won">Your pick won!</string>
+    <string name="shabdkosh_vote_for">Vote for %1$s</string>
+    <string name="shabdkosh_choose_word">Pick your favorite</string>
+    <string name="shabdkosh_vote_recorded">You voted for %1$s</string>
+    <string name="shabdkosh_load_failed">Couldn’t refresh the words. Try again.</string>
+    <string name="shabdkosh_vote_failed">Couldn’t confirm your vote. Tap again to retry.</string>
+    <string name="shabdkosh_retry">Try again</string>
+    <string name="shabdkosh_listen">Hear %1$s</string>
+    <string name="shabdkosh_speech_unavailable">Pronunciation audio is unavailable on this device.</string>
+    <string name="shabdkosh_share_friend">Share with a friend</string>
+    <string name="shabdkosh_mehfil">Post in Mehfil</string>
+    <string name="shabdkosh_mehfil_hint">Review your post before publishing</string>
+    <string name="shabdkosh_share_story">Share story image</string>
+    <string name="shabdkosh_share_story_hint">For WhatsApp and Instagram</string>
+    <string name="safar_story_preview">Story preview</string>
+    <string name="safar_story_save">Save image</string>
+    <string name="safar_story_saved">Image saved</string>
+    <string name="safar_story_image_failed">Couldn’t prepare the image. Try again.</string>
+    <string name="safar_story_share_failed">Couldn’t open sharing. You can save the image instead.</string>
+    <string name="safar_story_save_failed">Couldn’t save the image. Try again.</string>
+    <string name="safar_share_progress">Share your progress</string>
+    <string name="safar_story_no_progress">There’s no measured app time to share for this day.</string>
+    <string name="safar_story_progress_title">Ekagra · Daily progress</string>
+    <string name="safar_story_today_so_far">Today so far</string>
+    <string name="safar_story_productive">Productive app time</string>
+    <string name="safar_story_less_distraction">%1$d%% less distracting app time</string>
+    <string name="safar_story_more_distraction">%1$d%% more distracting app time</string>
+    <string name="safar_story_vs_yesterday">vs previous day</string>
+    <string name="safar_story_duration">%1$dh %2$dm</string>
+    <string name="safar_story_seconds">%1$ds</string>
+</resources>

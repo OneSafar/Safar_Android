@@ -183,7 +183,7 @@ fun YoutubeStudyV2Screen(
 
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshPermission()
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.onScreenResumed()
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
@@ -243,6 +243,7 @@ fun YoutubeStudyV2FeatureContent(
         onNotNow = onNotNow,
         onSetEnabled = viewModel::setEnabled,
         onOpenAccessibility = {
+            viewModel.onAccessibilitySettingsOpened()
             if (!YoutubeFocusTutorialActivity.launch(context, isLight)) {
                 FocusShieldPermissionHelper.openAccessibilitySettings(context)
             }

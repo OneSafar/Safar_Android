@@ -89,6 +89,46 @@ class YoutubeStudyV2RepositoryTest {
         assertEquals(id, result.channelId)
     }
 
+    @Test fun `known distracting handle wins over a productive channel with the same name`() = runTest {
+        val distracting = "accessibility:handle:@otherteacher"
+        val productive = "accessibility:handle:@teacher"
+        coEvery { dao.channelIdsForHandle("@otherteacher") } returns listOf(distracting)
+        coEvery { dao.channelIdsForDisplay("teacher") } returns listOf(productive)
+        coEvery { dao.isAllowed(productive) } returns true
+        coEvery { dao.classificationForChannelId(distracting) } returns
+            YoutubeV2ClassificationEntity(distracting, "distracting", 1L)
+
+        val result = repository.evaluate("@otherteacher", "Teacher")
+
+        assertEquals(YoutubeV2RuntimeDecision.BLOCK, result.decision)
+        assertEquals(distracting, result.channelId)
+    }
+
+    @Test fun `an ambiguous display name cannot inherit a productive classification`() = runTest {
+        val productive = "accessibility:handle:@teacher"
+        coEvery { dao.channelIdsForDisplay("teacher") } returns listOf(productive, "accessibility:handle:@otherteacher")
+        coEvery { dao.isAllowed(productive) } returns true
+
+        assertEquals(YoutubeV2RuntimeDecision.BLOCK, repository.evaluate(null, "Teacher").decision)
+    }
+
+    @Test fun `a conflicting channel ID cannot receive a productive handle grant`() = runTest {
+        val productive = "UC-teacher"
+        coEvery { dao.channelIdsForHandle("@teacher") } returns listOf(productive)
+        coEvery { dao.isAllowed(productive) } returns true
+
+        assertEquals(YoutubeV2RuntimeDecision.BLOCK, repository.evaluate("@teacher", "Teacher", "UC-other").decision)
+    }
+
+    @Test fun `a manually allowed exact handle can identify a channel with no stored canonical rule`() = runTest {
+        val productive = "accessibility:handle:@teacher"
+        coEvery { dao.channelIdsForHandle("@teacher") } returns listOf(productive)
+        coEvery { dao.isAllowed(productive) } returns true
+        coEvery { dao.classificationForChannelId("UC-teacher") } returns null
+
+        assertEquals(productive, repository.evaluate("@teacher", "Teacher", "UC-teacher").channelId)
+    }
+
     @Test fun `handle candidate derived from display name matches allowed handle alias`() = runTest {
         val channelId = "accessibility:handle:@veritasium"
         coEvery { dao.channelIdForHandle("@veritasium") } returns channelId

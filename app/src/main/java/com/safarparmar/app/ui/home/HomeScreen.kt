@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,6 +111,7 @@ fun HomeScreen(
     onToggleDarkTheme: () -> Unit = {},
     onNavigateToAuth: () -> Unit = {},
     dataStore: SafarDataStore? = null,
+    onPostShabdkoshWord: (String) -> Unit = {},
     notificationBellViewModel: NotificationBellViewModel = hiltViewModel(),
     dashboardViewModel: com.safarparmar.app.ui.dashboard.DashboardViewModel = hiltViewModel(),
 ) {
@@ -118,6 +120,28 @@ fun HomeScreen(
         .collectAsStateWithLifecycle(initialValue = true)
     LaunchedEffect(isLoggedIn) {
         if (!isLoggedIn) onNavigateToAuth()
+    }
+
+    var showTools by rememberSaveable { mutableStateOf(false) }
+    var showShabdkosh by rememberSaveable { mutableStateOf(false) }
+    val navigateTool: (String) -> Unit = { route ->
+        if (route == com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL) showShabdkosh = true
+        else onNavigate(route)
+    }
+    if (isLoggedIn && com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
+        if (showTools) AllToolsSheet(
+            onDismiss = { showTools = false },
+            onNavigate = { route -> showTools = false; navigateTool(route) },
+        )
+        if (showShabdkosh) com.safarparmar.app.feature.shabdkosh.ShabdkoshSheet(
+            onDismiss = { showShabdkosh = false },
+            onPostInMehfil = { word ->
+                showShabdkosh = false
+                onPostShabdkoshWord(com.safarparmar.app.ui.mehfil.composeMehfilContent(
+                    word.word, "${word.meaning}\n\n${word.example}",
+                ))
+            },
+        )
     }
 
     val scope = rememberCoroutineScope()
@@ -213,7 +237,8 @@ fun HomeScreen(
                 HomeScreenTabletDashboard(
                     dashboardUiState = dashboardUiState,
                     isDarkTheme = isDarkTheme,
-                    onNavigate = onNavigate,
+                    onNavigate = navigateTool,
+                    onAllTools = { showTools = true },
                     onToggleGoal = dashboardViewModel::toggleGoal,
                     onRefresh = { dashboardViewModel.onEvent(com.safarparmar.app.ui.dashboard.DashboardEvent.Refresh) },
                     userName = userName,
@@ -226,7 +251,7 @@ fun HomeScreen(
             } else {
                 PlumPhoneHome(
                     isDarkTheme = isDarkTheme,
-                    onNavigate = onNavigate, onMenu = { openDrawerAction?.invoke() },
+                    onNavigate = navigateTool, onAllTools = { showTools = true }, onMenu = { openDrawerAction?.invoke() },
                     modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
                     actions = {
                         com.safarparmar.app.ui.tutorial.TitliGuideButton(artworkSize = 42.dp)

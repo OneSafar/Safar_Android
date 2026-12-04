@@ -135,6 +135,18 @@ fun KavachAnalyticsSection(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.isLightBackground()
     var activityDetail by remember { mutableStateOf<KavachActivityDetail?>(null) }
+    var progressPreview by remember { mutableStateOf<KavachStory?>(null) }
+    val progress = if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED && !state.isLoading &&
+        state.granularity == KavachGranularity.DAILY
+    ) {
+        val date = state.displayStartDate
+        date?.let { day ->
+            buildKavachStory(day, LocalDate.now(), state.report?.trend?.singleOrNull(), state.previousDailyUsage)
+        }
+    } else null
+    progressPreview?.let { snapshot ->
+        KavachStoryPreview(snapshot, onDismiss = { progressPreview = null })
+    }
 
     DisposableEffect(Unit) {
         viewModel.refresh()
@@ -172,6 +184,22 @@ fun KavachAnalyticsSection(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
     ) {
         GranularityTabs(state.granularity, isLight, viewModel::selectGranularity)
+        if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED && !state.isLoading &&
+            state.granularity == KavachGranularity.DAILY
+        ) {
+            if (progress != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = { progressPreview = progress },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) { Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.safar_share_progress)) }
+            } else {
+                Text(
+                    androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.safar_story_no_progress),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = secondaryText(isLight),
+                )
+            }
+        }
 
         val report = state.report
         when {

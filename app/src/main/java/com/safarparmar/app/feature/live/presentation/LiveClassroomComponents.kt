@@ -695,6 +695,7 @@ fun LiveHeroSessionCard(
     onShare: () -> Unit = {},
     isDarkTheme: Boolean = true,
     modifier: Modifier = Modifier,
+    artworkModifier: Modifier = Modifier,
 ) {
     val cardBg = LiveThemeColors.card(isDarkTheme)
     val cardBorder = LiveThemeColors.cardBorder(isDarkTheme)
@@ -713,6 +714,7 @@ fun LiveHeroSessionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
+                    .then(artworkModifier)
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .clickable(onClick = onPlay),
             ) {
@@ -858,6 +860,7 @@ fun CompletedSessionCatchUpCard(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
     isNowPlaying: Boolean = false,
+    artworkModifier: Modifier = Modifier,
 ) {
     val cardBg = LiveThemeColors.card(isDarkTheme)
     val cardBorder = LiveThemeColors.cardBorder(isDarkTheme)
@@ -887,6 +890,7 @@ fun CompletedSessionCatchUpCard(
             Box(
                 modifier = Modifier
                     .size(54.dp)
+                    .then(artworkModifier)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
                         if (!session.thumbnailUrl.isNullOrBlank()) {

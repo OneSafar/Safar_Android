@@ -77,6 +77,7 @@ fun HomeScreenTabletDashboard(
     onOpenAnnouncements: () -> Unit,
     dataStore: SafarDataStore?,
     modifier: Modifier = Modifier,
+    onAllTools: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val canvasBg = if (isDarkTheme) Color(0xFF131316) else Color(0xFFFAF7F2)
@@ -153,6 +154,7 @@ fun HomeScreenTabletDashboard(
             TabletModulesAndToolsSection(
                 isDarkTheme = isDarkTheme,
                 onNavigate = onNavigate,
+                onAllTools = onAllTools,
             )
         }
     }
@@ -183,15 +185,22 @@ private fun TabletTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Date (e.g. Mon, Oct 26)
-        androidx.compose.material3.Text(
-            text = dateText,
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = textColor,
-        )
+        Row(
+            Modifier.weight(1f).padding(end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            androidx.compose.material3.Text(
+                text = dateText,
+                modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+            )
+            HomePathLabel()
+        }
 
         // Right actions
         Row(
@@ -1220,7 +1229,9 @@ private data class TabletToolItem(
 private fun TabletModulesAndToolsSection(
     isDarkTheme: Boolean,
     onNavigate: (String) -> Unit,
+    onAllTools: () -> Unit,
 ) {
+    val shabdkoshEnabled = com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED
     val haptic = LocalHapticFeedback.current
     val textColor = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF0F172A)
     val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
@@ -1234,14 +1245,17 @@ private fun TabletModulesAndToolsSection(
         )
     }
 
-    val row2Tools = remember {
-        listOf(
-            TabletToolItem("Dhyan", "A calmer mind.\nA sharper you.", R.drawable.tool_dhyan, Routes.DHYAN),
+    val row2Tools = listOf(
+        TabletToolItem("Dhyan", "A calmer mind.\nA sharper you.", R.drawable.tool_dhyan, Routes.DHYAN),
+    ) + if (shabdkoshEnabled) listOf(
+        TabletToolItem(androidx.compose.ui.res.stringResource(R.string.shabdkosh_habits), "", R.drawable.home_royal_habit, Routes.HABIT_TRACKER),
+        TabletToolItem(androidx.compose.ui.res.stringResource(R.string.shabdkosh_timetable), "", R.drawable.home_royal_timetable, Routes.TIMETABLE),
+        TabletToolItem(androidx.compose.ui.res.stringResource(R.string.shabdkosh_title), "", R.drawable.home_royal_shabdkosh, com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL),
+    ) else listOf(
             TabletToolItem("Study Circle", "Discuss. Share.\nLearn together.", R.drawable.tool_circle, Routes.STUDY_CIRCLES),
             TabletToolItem("KAVACH", "Your safety.\nOur priority.", R.drawable.tool_kavach, Routes.FOCUS_SHIELD),
             TabletToolItem("Leaderboard", "Compete. Improve.\nMove ahead.", R.drawable.tool_leaderboard, Routes.LEADERBOARD),
-        )
-    }
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1282,13 +1296,13 @@ private fun TabletModulesAndToolsSection(
             Row(
                 modifier = Modifier.bounceClick(scaleDown = 0.95f) {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onNavigate(Routes.COURSES)
+                    if (shabdkoshEnabled) onAllTools() else onNavigate(Routes.COURSES)
                 },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 androidx.compose.material3.Text(
-                    text = "Explore All",
+                    text = if (shabdkoshEnabled) androidx.compose.ui.res.stringResource(R.string.shabdkosh_all_tools) else "Explore All",
                     color = Color(0xFF7C3AED),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 13.sp,
@@ -1308,7 +1322,8 @@ private fun TabletModulesAndToolsSection(
                 maxWidth >= 720.dp -> 3
                 else -> 2
             }
-            val tools = row1Tools + row2Tools
+            val featuredRoute = LocalHomePath.current?.featuredRoute
+            val tools = (row1Tools + row2Tools).sortedByDescending { it.route == featuredRoute }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 tools.chunked(columns).forEach { rowTools ->
                     Row(

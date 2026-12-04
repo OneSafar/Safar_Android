@@ -83,11 +83,12 @@ import com.composables.ui.components.IconButton as UiIconButton
 import com.composables.ui.components.Icon as UiIcon
 import com.composables.ui.components.ButtonStyle
 
-internal data class SidebarArea(val route: String, val title: Int, val description: Int, val icon: ImageVector, val items: List<DrawerItem>)
+internal data class SidebarArea(val route: String, val title: Int, val description: Int?, val icon: ImageVector, val items: List<DrawerItem>)
 
 internal fun sidebarAreas(): List<SidebarArea> {
     val study = drawerSections.first { it.id == DrawerSectionId.STUDY_PRODUCTIVITY }.items
     val other = drawerSections.first { it.id == DrawerSectionId.WELL_BEING_COMMUNITY }.items
+    val courses = drawerPinnedTop.first { it.route == Routes.COURSES }
     return listOf(
         SidebarArea(Routes.HOME, R.string.nav_home, R.string.sidebar_home_hint, Icons.Default.Home, emptyList()),
         SidebarArea(Routes.DASHBOARD, R.string.nav_dashboard, R.string.sidebar_dashboard_hint, Icons.Default.Dashboard, emptyList()),
@@ -99,6 +100,7 @@ internal fun sidebarAreas(): List<SidebarArea> {
             other.filter { it.route in setOf(Routes.MEHFIL, Routes.STUDY_CIRCLES) } + study.filter { it.route == Routes.LEADERBOARD }),
         SidebarArea(Routes.PROGRESS_HUB, R.string.sidebar_progress, R.string.sidebar_progress_hint, Icons.Default.BarChart,
             emptyList()),
+        SidebarArea(courses.route, courses.labelRes, null, courses.icon, emptyList()),
     )
 }
 
@@ -182,14 +184,13 @@ private fun SoftSidebarContent(currentRoute: String, dark: Boolean, compact: Boo
                         tint = c.ink, modifier = Modifier.size(24.dp))
                 }
             }
-            if (!compact) HorizontalDivider(Modifier.padding(bottom = 10.dp), color = c.line)
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            // Use spare height above the destinations, keeping the final row near the footer.
-            // Short windows still scroll the entire list rather than clipping destinations.
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .heightIn(min = maxHeight).padding(top = 16.dp),
+            if (!compact) HorizontalDivider(color = c.line)
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .verticalScroll(rememberScrollState()).padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom)) {
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 sidebarAreas().forEach { area ->
                     SidebarAreaDestination(area, currentRoute, active == area.route, compact, premium, c, onNavigate)
                 }
@@ -201,7 +202,6 @@ private fun SoftSidebarContent(currentRoute: String, dark: Boolean, compact: Boo
                 if (admin) SidebarDestination(stringResource(R.string.sidebar_admin), null, Icons.Default.AdminPanelSettings,
                     currentRoute.substringBefore('?') == Routes.ADMIN_NOTIFICATIONS, compact, c) { onNavigate(Routes.ADMIN_NOTIFICATIONS) }
                 Spacer(Modifier.height(8.dp))
-            }
             }
             HorizontalDivider(color = c.line)
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -246,15 +246,16 @@ private fun SidebarAreaDestination(
         (available.toDp() - 24.dp).coerceIn(1.dp, 560.dp)
     }
     val title = stringResource(area.title)
+    val description = area.description?.let { stringResource(it) }
     if (area.items.isEmpty()) {
-        SidebarDestination(title, stringResource(area.description), area.icon, active, compact, c) { onNavigate(if (area.route == Routes.PROGRESS_HUB) Routes.ANALYTICS else area.route) }
+        SidebarDestination(title, description, area.icon, active, compact, c) { onNavigate(if (area.route == Routes.PROGRESS_HUB) Routes.ANALYTICS else area.route) }
         return
     }
     Box(Modifier.fillMaxWidth().onGloballyPositioned {
         anchorSize = it.size
         anchorCenterY = it.boundsInWindow().center.y
     }) {
-        SidebarDestination(title, stringResource(area.description), area.icon, active || expanded, compact, c,
+        SidebarDestination(title, description, area.icon, active || expanded, compact, c,
             opensMenu = true, menuExpanded = expanded, menuOpensAbove = opensAbove) { expanded = !expanded }
         if (expanded) {
             val margin = with(density) { 16.dp.roundToPx() }

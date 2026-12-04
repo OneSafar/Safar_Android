@@ -62,4 +62,14 @@ class YoutubeServiceWatchWiringTest {
 
         verify(exactly = 1) { service["decide"](watch, 0L) }
     }
+
+    @Test fun `a pending decision cannot cross a YouTube window change with identical metadata`() {
+        val service = service()
+        every { service["readObservation"]() } returns watch.copy(windowId = 7)
+        every { service["scheduleRead"](any<Long>()) } answers { Unit }
+
+        confirm(service, watch.copy(windowId = 4))
+
+        verify(exactly = 0) { service["decide"](any<YoutubeV2Observation>(), any<Long>()) }
+    }
 }

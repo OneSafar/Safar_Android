@@ -1,6 +1,7 @@
 package com.safarparmar.app.ui.mehfil
 
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 
 import androidx.compose.ui.platform.LocalResources
 
@@ -31,6 +32,7 @@ fun MehfilScreen(
     onNavigate: (String) -> Unit = {},
     onToggleDarkTheme: () -> Unit = {},
     viewModel: MehfilViewModel = hiltViewModel(),
+    wordDraft: String? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -40,7 +42,8 @@ fun MehfilScreen(
     val selectedTab = tabBackStack.currentTab
     var showSandeshSheet by remember { mutableStateOf(false) }
     var sandeshTargetId by remember { mutableStateOf<String?>(null) }
-    var showCreatePostSheet by remember { mutableStateOf(false) }
+    var showCreatePostSheet by rememberSaveable(wordDraft) { mutableStateOf(wordDraft != null) }
+    var currentDraft by rememberSaveable(wordDraft) { mutableStateOf(wordDraft.orEmpty()) }
     var showGuidelinesSheet by remember { mutableStateOf(false) }
     var tourState by remember { mutableStateOf<ButterflyTourState?>(null) }
     var commentPost by remember { mutableStateOf<MehfilPost?>(null) }
@@ -62,6 +65,7 @@ fun MehfilScreen(
     LaunchedEffect(uiState.postSuccess) {
         if (uiState.postSuccess) {
             showCreatePostSheet = false
+            currentDraft = ""
             Toast.makeText(context, localizedResources.getString(com.safarparmar.app.R.string.mehfil_post_shared), Toast.LENGTH_SHORT).show()
             viewModel.clearPostSuccess()
         }
@@ -157,12 +161,18 @@ fun MehfilScreen(
 
     if (showCreatePostSheet) {
         CreatePostSheet(
-            selectedSpace = uiState.selectedSpace,
+            selectedSpace = if (currentDraft.isNotBlank()) "ACADEMIC" else uiState.selectedSpace,
             isPosting = uiState.isPosting,
+            initialContent = currentDraft,
             onPost = { content, space, isAnonymous ->
                 viewModel.createPost(content, space, isAnonymous)
             },
-            onDismiss = { showCreatePostSheet = false },
+            onDismiss = {
+                if (!uiState.isPosting) {
+                    showCreatePostSheet = false
+                    currentDraft = ""
+                }
+            },
         )
     }
 

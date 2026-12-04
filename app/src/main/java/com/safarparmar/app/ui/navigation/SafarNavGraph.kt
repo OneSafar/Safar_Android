@@ -2,13 +2,33 @@ package com.safarparmar.app.ui.navigation
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import com.safarparmar.app.performance.MotionPolicy
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
+import com.safarparmar.app.feature.live.presentation.LiveMotionReplayKey
+import com.safarparmar.app.feature.live.presentation.LiveMotionThumbnailKey
+import com.safarparmar.app.feature.live.presentation.LiveSessionArtwork
+import com.safarparmar.app.feature.live.presentation.LiveSessionMotion
+import com.safarparmar.app.feature.live.presentation.LiveSessionMotionMillis
+import com.safarparmar.app.feature.live.presentation.LocalLiveSessionMotion
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.safarparmar.app.MainActivity
 import androidx.navigation.compose.NavHost
@@ -30,6 +50,9 @@ import com.safarparmar.app.ui.dhyan.DhyanScreen
 import com.safarparmar.app.ui.dhyan.DhyanTab
 import com.safarparmar.app.ui.ekagra.EkagraScreen
 import com.safarparmar.app.ui.home.HomeScreen
+import com.safarparmar.app.ui.home.PathChoiceScreen
+import com.safarparmar.app.ui.home.HomePath
+import com.safarparmar.app.ui.home.LocalHomePath
 import com.safarparmar.app.ui.mehfil.DmChatScreen
 import com.safarparmar.app.ui.mehfil.MehfilScreen
 import com.safarparmar.app.ui.nishtha.NishthaScreen
@@ -73,6 +96,7 @@ private fun androidx.navigation.NavController.studyPlannerBackStackEntry() =
 private fun androidx.navigation.NavController.popToStudyPlanner(): Boolean =
     popBackStack(Routes.STUDY_PLANNER, false) || popBackStack(Routes.STUDY_PLANNER_ROUTE, false)
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SafarNavGraph(
     dataStore: SafarDataStore,
@@ -100,7 +124,7 @@ fun SafarNavGraph(
     // with single-top semantics. This guarantees:
     // 1. Tapping any drawer item opens that destination cleanly without jumbling.
     // 2. Pressing Back on any top-level screen returns straight to Home.
-    // 3. Pressing Back on Home triggers the exit confirmation.
+    // 3. Pressing Back on Home returns to the path chooser.
     // 4. Sub-screens and child flows (e.g. Premium, Circle Detail, DM Chat)
     //    push directly onto the current stack, so pressing Back returns the student
     //    directly to the exact screen they came from.
@@ -136,6 +160,9 @@ fun SafarNavGraph(
                 // Top-level drawer or home destination
                 routeBase in topLevelDestinations -> {
                     if (routeBase == Routes.HOME) {
+                        // The onboarding detour can have the chooser on its stack before Home exists.
+                        val hasHome = runCatching { navController.getBackStackEntry(Routes.HOME) }.isSuccess
+                        if (!hasHome && navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)) return
                         navController.navigate(Routes.HOME) {
                             popUpTo(Routes.HOME) { inclusive = false }
                             launchSingleTop = true
@@ -181,7 +208,7 @@ fun SafarNavGraph(
             val done = withContext(Dispatchers.IO) {
                 dataStore.launchUsageQuestionnaireCompleted.first()
             }
-            navigateAndClear(if (done) Routes.HOME else Routes.LAUNCH_USAGE_QUESTIONNAIRE)
+            navigateAndClear(if (done) Routes.PATH_CHOICE else Routes.LAUNCH_USAGE_QUESTIONNAIRE)
         }
     }
 
@@ -225,6 +252,25 @@ fun SafarNavGraph(
         onOpenCheckIn = { navigate(Routes.nishthaTab(0)) }, onOpenJournal = { navigate(Routes.nishthaTab(1)) },
         onOpenStreaks = { navigate(Routes.nishthaTab(3)) }, onOpenAnalytics = { navigate(Routes.ANALYTICS) },
         onOpenPlanner = { navigate(Routes.STUDY_PLANNER) }, onOpenQueries = { navigate(Routes.TITLI_QUERIES) }) {
+    val liveMotionDuration = if (motion.decorationsEnabled) LiveSessionMotionMillis else motion.navigationMillis
+    val openLiveSessionFromCard: (LiveSessionArtwork) -> Unit = { artwork ->
+        navigate(Routes.liveSession(artwork.sessionId))
+        if (motion.decorationsEnabled) {
+            navController.currentBackStackEntry?.takeIf {
+                it.destination.route == Routes.LIVE_SESSION && it.arguments?.getString("sessionId") == artwork.sessionId
+            }?.savedStateHandle?.apply {
+                set(LiveMotionThumbnailKey, artwork.thumbnailUrl)
+                set(LiveMotionReplayKey, artwork.replay)
+            }
+        }
+    }
+    val navSurface = if (currentRoute == Routes.PATH_CHOICE || currentRoute == Routes.HOME) {
+        Modifier.background(MaterialTheme.colorScheme.background)
+    } else {
+        Modifier
+    }
+    SharedTransitionLayout(Modifier.fillMaxSize().then(navSurface)) {
+    val liveSharedScope = this
     NavHost(
         navController = navController,
         startDestination = Routes.SPLASH,
@@ -232,10 +278,12 @@ fun SafarNavGraph(
             if (motion.constrained) fadeIn(tween(motion.navigationMillis)) else slideInHorizontally(tween(motion.navigationMillis)) { it / 12 } + fadeIn(tween(motion.navigationMillis))
         },
         exitTransition = {
-            if (motion.constrained) fadeOut(tween(motion.navigationMillis)) else slideOutHorizontally(tween(motion.navigationMillis)) { -it / 16 } + fadeOut(tween(motion.navigationMillis))
+            if (targetState.destination.route == Routes.LIVE_SESSION) fadeOut(tween(liveMotionDuration))
+            else if (motion.constrained) fadeOut(tween(motion.navigationMillis)) else slideOutHorizontally(tween(motion.navigationMillis)) { -it / 16 } + fadeOut(tween(motion.navigationMillis))
         },
         popEnterTransition = {
-            if (motion.constrained) fadeIn(tween(motion.navigationMillis)) else slideInHorizontally(tween(motion.navigationMillis)) { -it / 12 } + fadeIn(tween(motion.navigationMillis))
+            if (initialState.destination.route == Routes.LIVE_SESSION) fadeIn(tween(liveMotionDuration))
+            else if (motion.constrained) fadeIn(tween(motion.navigationMillis)) else slideInHorizontally(tween(motion.navigationMillis)) { -it / 12 } + fadeIn(tween(motion.navigationMillis))
         },
         popExitTransition = {
             if (motion.constrained) fadeOut(tween(motion.navigationMillis)) else slideOutHorizontally(tween(motion.navigationMillis)) { it / 16 } + fadeOut(tween(motion.navigationMillis))
@@ -260,37 +308,80 @@ fun SafarNavGraph(
             LaunchUsageQuestionnaireScreen(
                 dataStore = dataStore,
                 onNavigateHome = {
-                    navigateAndClear(Routes.HOME)
+                    navigateAndClear(Routes.PATH_CHOICE)
                     navigate(Routes.PREMIUM)
                 },
                 onNavigateKavach = {
-                    // Seed Home as the base first, then open Focus Shield, so the rest
-                    // of the session's popUpTo(HOME) navigation keeps working and Back
-                    // from Focus Shield returns to Home instead of exiting.
-                    navigateAndClear(Routes.HOME)
-                    navigate(Routes.FOCUS_SHIELD)
+                    navigateAndClear(Routes.PATH_CHOICE)
+                    navController.navigate(Routes.FOCUS_SHIELD_ONBOARDING)
                 },
                 onUnauthorized = { navigateAndClear(Routes.AUTH) },
             )
         }
 
-        // ── Home (start destination after login) ──────────────────────────────
+        // ── Home ──────────────────────────────
+
+        composable(
+            route = Routes.PATH_CHOICE,
+            exitTransition = {
+                if (targetState.destination.route == Routes.HOME) motion.exitPathTransition() else null
+            },
+            popEnterTransition = {
+                if (initialState.destination.route == Routes.HOME) motion.enterPathTransition() else null
+            },
+        ) { entry ->
+            if (currentRoute == Routes.PATH_CHOICE) {
+                ExitConfirmationHandler(onConfirmExit = { activity?.finish() })
+            }
+            PathChoiceScreen(
+                isDarkTheme = isDarkTheme,
+                onPathChosen = { path ->
+                    if (navController.currentBackStackEntry != entry) {
+                        false
+                    } else {
+                        navController.navigate(Routes.HOME) { launchSingleTop = true }
+                        navController.getBackStackEntry(Routes.HOME).savedStateHandle["homePath"] = path.name
+                        true
+                    }
+                },
+            )
+        }
 
         composable(
             route = Routes.HOME,
             deepLinks = listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/home" }),
-        ) {
-            // Home is the base destination — intercept Back here to confirm before
-            // exiting, instead of the app closing on a single stray Back press.
-            ExitConfirmationHandler(onConfirmExit = { activity?.finish() })
-            HomeScreen(
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-                onNavigateToAuth = { navigateAndClear(Routes.AUTH) },
-                dataStore = dataStore,
-            )
+            enterTransition = {
+                if (initialState.destination.route == Routes.PATH_CHOICE) motion.enterPathTransition(zoom = true) else null
+            },
+            popExitTransition = {
+                if (targetState.destination.route == Routes.PATH_CHOICE) motion.exitPathTransition(zoom = true) else null
+            },
+        ) { entry ->
+            val selectedPath by entry.savedStateHandle.getStateFlow<String?>("homePath", null).collectAsStateWithLifecycle()
+            // Normal launches can pop to the chooser. A direct Home entry needs a fresh chooser.
+            BackHandler(
+                enabled = currentRoute == Routes.HOME &&
+                    navController.previousBackStackEntry?.destination?.route != Routes.PATH_CHOICE,
+            ) {
+                navigateAndClear(Routes.PATH_CHOICE)
+            }
+            CompositionLocalProvider(
+                LocalHomePath provides HomePath.entries.firstOrNull { it.name == selectedPath },
+            ) {
+                HomeScreen(
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                    onNavigateToAuth = { navigateAndClear(Routes.AUTH) },
+                    dataStore = dataStore,
+                    onPostShabdkoshWord = { draft ->
+                        navController.getBackStackEntry(Routes.HOME).savedStateHandle["shabdkoshMehfilDraft"] = draft
+                        navigate(Routes.MEHFIL)
+                    },
+                )
+
+            }
         }
 
         // ── Dashboard ─────────────────────────────────────────────────────────
@@ -413,13 +504,21 @@ fun SafarNavGraph(
                 navDeepLink { uriPattern = "$DEEP_LINK_BASE/kavach" },
                 navDeepLink { uriPattern = "$DEEP_LINK_BASE/focus_shield" },
             ),
-        ) {
+        ) { entry ->
+            val skipSetup: (() -> Unit)? = if (entry.savedStateHandle.get<Boolean>("kavachSetupFromOnboarding") == true) {
+                {
+                    if (navController.currentBackStackEntry == entry) {
+                        navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)
+                    }
+                }
+            } else null
             FocusShieldStandaloneScreen(
                 currentRoute = currentRoute,
                 isDarkTheme = isDarkTheme,
                 initialTab = 0,
                 onNavigate = ::navigate,
                 onBack = ::safeBack,
+                onSkipSetup = skipSetup,
                 onToggleDarkTheme = onToggleDarkTheme,
             )
         }
@@ -428,6 +527,7 @@ fun SafarNavGraph(
             route = Routes.FOCUS_SHIELD_ROUTE,
             arguments = listOf(
                 navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                navArgument("fromOnboarding") { type = NavType.BoolType; defaultValue = false },
             ),
         ) { entry ->
             FocusShieldStandaloneScreen(
@@ -436,6 +536,13 @@ fun SafarNavGraph(
                 initialTab = entry.arguments?.getInt("tab") ?: 0,
                 onNavigate = ::navigate,
                 onBack = ::safeBack,
+                onSkipSetup = if (entry.arguments?.getBoolean("fromOnboarding") == true) {
+                    {
+                        if (navController.currentBackStackEntry == entry &&
+                            !navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)
+                        ) safeBack()
+                    }
+                } else null,
                 onToggleDarkTheme = onToggleDarkTheme,
             )
         }
@@ -587,7 +694,11 @@ fun SafarNavGraph(
         // ── Mehfil ───────────────────────────────────────────────────────────
 
         composable(Routes.MEHFIL) {
+            val wordDraft = rememberSaveable {
+                navController.previousBackStackEntry?.savedStateHandle?.remove<String>("shabdkoshMehfilDraft").orEmpty()
+            }
             MehfilScreen(
+                wordDraft = wordDraft.takeIf(String::isNotBlank),
                 currentRoute = currentRoute,
                 isDarkTheme = isDarkTheme,
                 onNavigate = ::navigate,
@@ -725,26 +836,34 @@ fun SafarNavGraph(
             route = Routes.DHYAN,
             deepLinks = listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/dhyan" }),
         ) {
-            DhyanScreen(
-                initialTab = DhyanTab.DHYAN,
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, openFromCard = openLiveSessionFromCard),
+            ) {
+                DhyanScreen(
+                    initialTab = DhyanTab.DHYAN,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         composable(
             route = Routes.CALM_CENTRE,
             deepLinks = listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/calm_centre" }),
         ) {
-            DhyanScreen(
-                initialTab = DhyanTab.CALM_CENTRE,
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, openFromCard = openLiveSessionFromCard),
+            ) {
+                DhyanScreen(
+                    initialTab = DhyanTab.CALM_CENTRE,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         composable(
@@ -758,22 +877,25 @@ fun SafarNavGraph(
             ),
         ) { backStackEntry ->
             val practice = backStackEntry.arguments?.getString("practice")
-            DhyanScreen(
-                initialTab = DhyanTab.CALM_CENTRE,
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                initialCalmPractice = practice,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, openFromCard = openLiveSessionFromCard),
+            ) {
+                DhyanScreen(
+                    initialTab = DhyanTab.CALM_CENTRE,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    initialCalmPractice = practice,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         composable(
             route = Routes.COURSES,
             deepLinks = listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/courses" }),
         ) {
-            DhyanScreen(
-                initialTab = DhyanTab.COURSES,
+            DhyanCoursesScreen(
                 currentRoute = currentRoute,
                 isDarkTheme = isDarkTheme,
                 onNavigate = ::navigate,
@@ -788,15 +910,19 @@ fun SafarNavGraph(
                 navDeepLink { uriPattern = "$DEEP_LINK_BASE/live_sessions" },
             ),
         ) {
-            DhyanScreen(
-                initialTab = DhyanTab.LIVE,
-                courseId = "",
-                initialLiveView = "live",
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, openFromCard = openLiveSessionFromCard),
+            ) {
+                DhyanScreen(
+                    initialTab = DhyanTab.LIVE,
+                    courseId = "",
+                    initialLiveView = "live",
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         composable(
@@ -815,30 +941,45 @@ fun SafarNavGraph(
         ) { entry ->
             val courseId = entry.arguments?.getString("courseId").orEmpty()
             val liveView = entry.arguments?.getString("view").orEmpty()
-            DhyanScreen(
-                initialTab = DhyanTab.LIVE,
-                courseId = courseId,
-                initialLiveView = liveView,
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, openFromCard = openLiveSessionFromCard),
+            ) {
+                DhyanScreen(
+                    initialTab = DhyanTab.LIVE,
+                    courseId = courseId,
+                    initialLiveView = liveView,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         composable(
             route = Routes.LIVE_SESSION,
-            arguments = listOf(navArgument("sessionId") { type = NavType.StringType })
+            arguments = listOf(navArgument("sessionId") { type = NavType.StringType }),
+            enterTransition = { fadeIn(tween(liveMotionDuration)) },
+            exitTransition = { fadeOut(tween(liveMotionDuration)) },
+            popEnterTransition = { fadeIn(tween(liveMotionDuration)) },
+            popExitTransition = { fadeOut(tween(liveMotionDuration)) },
         ) { entry ->
             val sessionId = entry.arguments?.getString("sessionId").orEmpty()
-            LiveSessionScreen(
-                sessionId = sessionId,
-                onBack = ::safeBack,
-                currentRoute = currentRoute,
-                isDarkTheme = isDarkTheme,
-                onNavigate = ::navigate,
-                onToggleDarkTheme = onToggleDarkTheme,
-            )
+            val artwork = entry.savedStateHandle.get<Boolean>(LiveMotionReplayKey)?.let { replay ->
+                LiveSessionArtwork(sessionId, entry.savedStateHandle.get<String>(LiveMotionThumbnailKey), replay)
+            }
+            CompositionLocalProvider(
+                LocalLiveSessionMotion provides LiveSessionMotion(liveSharedScope, this, artwork = artwork),
+            ) {
+                LiveSessionScreen(
+                    sessionId = sessionId,
+                    onBack = ::safeBack,
+                    currentRoute = currentRoute,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = ::navigate,
+                    onToggleDarkTheme = onToggleDarkTheme,
+                )
+            }
         }
 
         // ── Global / utility screens ─────────────────────────────────────────
@@ -938,6 +1079,26 @@ fun SafarNavGraph(
         }
     }
     }
+    }
+}
+
+private const val PathTransitionMillis = 260
+private const val PathZoomScale = .92f
+
+private fun MotionPolicy.enterPathTransition(zoom: Boolean = false): EnterTransition = when {
+    !animationsEnabled -> EnterTransition.None
+    constrained -> fadeIn(tween(navigationMillis))
+    zoom -> fadeIn(tween(PathTransitionMillis)) +
+        scaleIn(tween(PathTransitionMillis, easing = FastOutSlowInEasing), initialScale = PathZoomScale)
+    else -> fadeIn(tween(PathTransitionMillis))
+}
+
+private fun MotionPolicy.exitPathTransition(zoom: Boolean = false): ExitTransition = when {
+    !animationsEnabled -> ExitTransition.None
+    constrained -> fadeOut(tween(navigationMillis))
+    zoom -> fadeOut(tween(PathTransitionMillis)) +
+        scaleOut(tween(PathTransitionMillis, easing = FastOutSlowInEasing), targetScale = PathZoomScale)
+    else -> fadeOut(tween(PathTransitionMillis))
 }
 
 private tailrec fun Context.findMainActivity(): MainActivity? = when (this) {

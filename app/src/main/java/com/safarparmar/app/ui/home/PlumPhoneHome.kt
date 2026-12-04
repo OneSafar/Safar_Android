@@ -72,9 +72,13 @@ internal fun PlumPhoneHome(
     onMenu: () -> Unit,
     modifier: Modifier = Modifier,
     autoRotateCarousels: Boolean = true,
+    onAllTools: () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
-    var modulePage by rememberSaveable { mutableIntStateOf(0) }
+    val featuredRoute = LocalHomePath.current?.featuredRoute
+    var modulePage by rememberSaveable(featuredRoute) {
+        mutableIntStateOf(homeModuleSlides.indexOfFirst { it.route == featuredRoute }.coerceAtLeast(0))
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle, autoRotateCarousels) {
         if (autoRotateCarousels) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -87,16 +91,21 @@ internal fun PlumPhoneHome(
     val paper = if (isDarkTheme) BgDark else Color.White
     val ink = if (isDarkTheme) Color(0xFFF4EFFF) else RoyalPurpleInk
     val accent = if (isDarkTheme) RoyalPurpleDark else RoyalPurple
-    val tools = listOf(
+    val tools = (listOf(
         HomeImageTool(R.string.module_ekagra, Routes.EKAGRA, R.drawable.home_royal_ekagra),
         HomeImageTool(R.string.module_nishtha, Routes.nishthaRoot(), R.drawable.home_royal_nishtha),
         HomeImageTool(R.string.module_mehfil, Routes.MEHFIL, R.drawable.home_royal_mehfil),
         HomeImageTool(R.string.module_study_planner, Routes.STUDY_PLANNER, R.drawable.home_royal_planner),
         HomeImageTool(R.string.module_dhyan, Routes.DHYAN, R.drawable.home_royal_dhyan),
+    ) + if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) listOf(
+        HomeImageTool(R.string.shabdkosh_habits, Routes.HABIT_TRACKER, R.drawable.home_royal_habit),
+        HomeImageTool(R.string.shabdkosh_timetable, Routes.TIMETABLE, R.drawable.home_royal_timetable),
+        HomeImageTool(R.string.shabdkosh_title, com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL, R.drawable.home_royal_shabdkosh),
+    ) else listOf(
         HomeImageTool(R.string.nav_study_circle, Routes.STUDY_CIRCLES, R.drawable.home_royal_circle),
         HomeImageTool(R.string.nav_focus_shield, Routes.FOCUS_SHIELD, R.drawable.home_royal_kavach),
         HomeImageTool(R.string.nav_leaderboard, Routes.LEADERBOARD, R.drawable.home_royal_leaderboard),
-    )
+    )).sortedByDescending { it.route == featuredRoute }
     BoxWithConstraints(modifier.background(paper).navigationBarsPadding()) {
         val largeText = LocalDensity.current.fontScale > 1.2f
         val columns = if (maxWidth < 340.dp || largeText) 2 else 4
@@ -114,8 +123,11 @@ internal fun PlumPhoneHome(
                     Icon(Icons.Default.Menu, stringResource(R.string.nav_open_menu), tint = ink,
                         modifier = Modifier.size(28.dp))
                 }
-                Text(stringResource(R.string.nav_home), Modifier.weight(1f), color = ink,
-                    fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.nav_home), color = ink,
+                        fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 26.sp)
+                    HomePathLabel()
+                }
                 Row(content = actions, verticalAlignment = Alignment.CenterVertically)
             }
             Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())
@@ -124,8 +136,15 @@ internal fun PlumPhoneHome(
                 Spacer(Modifier.height(144.dp))
                 V5HomeFeatureBanners(onNavigate, autoRotate = autoRotateCarousels)
                 Spacer(Modifier.height(20.dp))
-                Text(stringResource(R.string.plum_home_tools), Modifier.fillMaxWidth(), color = ink,
-                    fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.plum_home_tools), Modifier.weight(1f), color = ink,
+                        fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
+                        TextButton(onClick = onAllTools) {
+                            Text(stringResource(R.string.shabdkosh_all_tools), color = accent)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 tools.chunked(columns).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -146,6 +165,7 @@ internal fun PlumPhoneHome(
                                     FittedHomeToolLabel(
                                         label = stringResource(tool.label), labels = toolLabels,
                                         baseFontSize = baseToolFontSize, color = ink,
+                                        wrap = com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED,
                                     )
                                 }
                             }
@@ -177,7 +197,20 @@ internal fun FittedHomeToolLabel(
     labels: List<String>,
     baseFontSize: androidx.compose.ui.unit.TextUnit,
     color: Color,
+    wrap: Boolean = false,
 ) {
+    if (wrap) {
+        Text(
+            label, Modifier.fillMaxWidth(), color = color,
+            style = LocalTextStyle.current.copy(
+                fontFamily = HomeMockupFont, fontWeight = FontWeight.SemiBold,
+                fontSize = baseFontSize, lineHeight = (baseFontSize.value + 3).sp,
+                textAlign = TextAlign.Center,
+            ),
+            minLines = 2,
+        )
+        return
+    }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val inheritedStyle = LocalTextStyle.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {

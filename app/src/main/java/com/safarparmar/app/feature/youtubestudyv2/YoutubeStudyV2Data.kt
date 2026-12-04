@@ -345,19 +345,38 @@ class YoutubeStudyV2Repository(
         val candidateDisplay = normHandle?.removePrefix("@")?.let(::normalizeDisplay)
         val candidateHandle = normDisplay?.replace(" ", "")?.let { "@$it" }?.takeIf(HANDLE::matches)
 
-        val handleCandidates = listOfNotNull(normHandle, candidateHandle).distinct()
-        val displayCandidates = listOfNotNull(normDisplay, candidateDisplay).distinct()
-
-        val handleIds = handleCandidates.flatMap { h ->
-            val list = dao.channelIdsForHandle(h)
-            if (list.isNotEmpty()) list else listOfNotNull(dao.channelIdForHandle(h))
-        }
-        val displayIds = displayCandidates.flatMap { d ->
-            dao.channelIdsForDisplay(d)
+        suspend fun matchingHandles(handle: String?): List<String> {
+            if (handle == null) return emptyList()
+            // A blank row is no identity. Keeping one would make a single real
+            // match look ambiguous and block an allowed channel.
+            return dao.channelIdsForHandle(handle)
+                .ifEmpty { listOfNotNull(dao.channelIdForHandle(handle)) }
+                .filter { it.isNotBlank() }
         }
 
-        val matchedIds = (listOfNotNull(exactChannelId) + handleIds + displayIds).distinct()
-        val allowedId = matchedIds.firstOrNull { dao.isAllowed(it) }
+        val exactHandleIds = matchingHandles(normHandle).distinct()
+        val matchedIds = when {
+            exactChannelId != null -> {
+                val localHandleId = exactHandleIds.singleOrNull()?.takeIf {
+                    it == "accessibility:handle:$normHandle"
+                }
+                if (localHandleId != null && !dao.isAllowed(exactChannelId) &&
+                    dao.classificationForChannelId(exactChannelId) == null
+                ) listOf(localHandleId) else listOf(exactChannelId)
+            }
+            exactHandleIds.isNotEmpty() -> exactHandleIds
+            else -> {
+                val legacyHandle = if (normHandle == null) matchingHandles(candidateHandle) else emptyList()
+                val displayIds = listOfNotNull(normDisplay, candidateDisplay).distinct()
+                    .flatMap { dao.channelIdsForDisplay(it) }
+                    .filter { it.isNotBlank() }
+                (legacyHandle + displayIds).distinct()
+            }
+        }
+
+        // Ambiguous aliases cannot grant playback. A verified channel ID or known
+        // handle takes precedence over any same-name or derived alias.
+        val allowedId = matchedIds.singleOrNull()?.takeIf { dao.isAllowed(it) }
         if (allowedId != null) {
             learnPairedAliases(allowedId, normHandle, normDisplay, exactDisplayName, exactChannelId)
         }

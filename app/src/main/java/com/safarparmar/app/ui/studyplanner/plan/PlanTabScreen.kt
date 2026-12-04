@@ -143,6 +143,9 @@ fun PlanTabScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    val examBounds = com.safarparmar.app.ui.studyplanner.screens.plannerExamBounds(
+        plan.id, sharedTransitionScope, animatedVisibilityScope,
+    )
     val today = remember { todayKey() }
     val subjectsKey = PlannerReferenceKey(plan.subjects)
     val refs = remember(subjectsKey) { plan.flattenTopics() }
@@ -769,7 +772,7 @@ fun PlanTabScreen(
                     { UnscheduledWarningBanner(unscheduledTopics.size) { showUnscheduledTopicsScreen = true } }
                 } else null,
                 agendaHeader = {
-                    PlanHomeHeader(plan.title, { showSettings = true }, onSelectExam = onSelectExam)
+                    PlanHomeHeader(plan.title, { showSettings = true }, modifier = examBounds, onSelectExam = onSelectExam)
                     PlanHomeTabs(activeTab, onTabSelected = { actions.setPlanTab(it) })
                 },
                 agendaItems = agendaItems,
@@ -790,6 +793,7 @@ fun PlanTabScreen(
                     item(key = "status", contentType = "status") {
                         PlanHomeHeader(
                             planTitle = plan.title,
+                            modifier = examBounds,
                             onSettingsClick = { showSettings = true },
                             onSelectExam = onSelectExam,
                         )

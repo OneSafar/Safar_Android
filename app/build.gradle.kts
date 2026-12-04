@@ -92,8 +92,8 @@ android {
         applicationId = "com.safarparmar.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 87
-        versionName = "1.6.87"
+        versionCode = 88
+        versionName = "1.6.88"
         val compactSummary = providers.gradleProperty("dashboardMonthlySummary").getOrElse("false")
         require(compactSummary in setOf("true", "false")) { "dashboardMonthlySummary must be true or false" }
         buildConfigField("boolean", "DASHBOARD_MONTHLY_SUMMARY_ENABLED", compactSummary)
@@ -101,6 +101,9 @@ android {
         val titliTutorialsEnabled = providers.gradleProperty("titliTutorialsEnabled").getOrElse("true")
         require(titliTutorialsEnabled in setOf("true", "false")) { "titliTutorialsEnabled must be true or false" }
         buildConfigField("boolean", "TITLI_TUTORIALS_ENABLED", titliTutorialsEnabled)
+        val shabdkoshEnabled = providers.gradleProperty("shabdkoshEnabled").getOrElse("false")
+        require(shabdkoshEnabled in setOf("true", "false")) { "shabdkoshEnabled must be true or false" }
+        buildConfigField("boolean", "SHABDKOSH_ENABLED", shabdkoshEnabled)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Compile-time override for manual comparison; normal builds select by device capabilities.
         val effects = providers.gradleProperty("safarEffects").getOrElse("auto")

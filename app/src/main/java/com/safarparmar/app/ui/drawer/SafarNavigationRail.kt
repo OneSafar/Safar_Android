@@ -608,6 +608,7 @@ private fun SafarLabeledRail(
                     val icon = when (item.route.substringBefore("?")) {
                         Routes.HOME -> if (active) Icons.Filled.Home else Icons.Outlined.Home
                         Routes.DASHBOARD -> Icons.Outlined.Dashboard
+                        Routes.COURSES -> Icons.Outlined.School
                         else -> Icons.Outlined.BarChart
                     }
                     Item(stringResource(item.labelRes), icon, active) { onNavigate(item.route) }

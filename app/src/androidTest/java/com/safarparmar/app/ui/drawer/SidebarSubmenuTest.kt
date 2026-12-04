@@ -6,11 +6,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.safarparmar.app.R
 import com.safarparmar.app.ui.navigation.Routes
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -21,6 +26,21 @@ class SidebarSubmenuTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun label(id: Int) = context.getString(id)
+
+    @Test fun homeStartsDirectlyBelowProfileHeader() {
+        val userName = "Safar Test User"
+        compose.setContent {
+            MaterialTheme {
+                SafarDrawer(Routes.HOME, false, false, false, userName = userName,
+                    onNavigate = {}, onToggleDarkTheme = {}, onCloseDrawer = {})
+            }
+        }
+
+        val profile = compose.onNodeWithText(userName).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val home = compose.onNodeWithText(label(R.string.nav_home)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val gap = with(compose.density) { (home.top - profile.bottom).toDp() }
+        assertTrue("Home should follow the profile header closely, was $gap", gap in 0.dp..36.dp)
+    }
 
     @Test fun studyOpensInPlaceAndFeatureSelectionNavigatesAndClosesDrawer() {
         val navigated = mutableListOf<String>()
@@ -76,6 +96,40 @@ class SidebarSubmenuTest {
         compose.runOnIdle {
             assertEquals(0, navigations)
             assertEquals(0, closed)
+        }
+    }
+
+    @Test fun coursesIsAStandaloneDestinationAfterAnalytics() {
+        val navigated = mutableListOf<String>()
+        var closed = 0
+        compose.setContent {
+            MaterialTheme {
+                SafarDrawer(Routes.HOME, false, false, false,
+                    onNavigate = { navigated += it }, onToggleDarkTheme = {}, onCloseDrawer = { closed++ })
+            }
+        }
+
+        val coursesLabel = label(R.string.dhyan_courses_label)
+        val wellbeingLabel = label(R.string.sidebar_section_wellbeing)
+        compose.onNodeWithText(wellbeingLabel).performScrollTo().performClick()
+        compose.onNodeWithText(coursesLabel).assertExists()
+        compose.onNode(hasText(coursesLabel) and hasAnyAncestor(isPopup()))
+            .assertDoesNotExist()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(
+            android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitForIdle()
+
+        val analytics = compose.onNodeWithText(label(R.string.sidebar_progress)).performScrollTo()
+        val courses = compose.onNodeWithText(coursesLabel).performScrollTo().assertIsDisplayed()
+        val settings = compose.onNodeWithText(label(R.string.profile_section_settings))
+        val coursesY = courses.fetchSemanticsNode().boundsInRoot.center.y
+        assertTrue(analytics.fetchSemanticsNode().boundsInRoot.center.y < coursesY)
+        assertTrue(settings.fetchSemanticsNode().boundsInRoot.center.y > coursesY)
+        courses.performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(Routes.COURSES), navigated)
+            assertEquals(1, closed)
+            assertEquals(Routes.COURSES, selectedSidebarArea(Routes.COURSES))
         }
     }
 

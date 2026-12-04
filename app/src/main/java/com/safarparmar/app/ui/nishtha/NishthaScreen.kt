@@ -4,6 +4,9 @@ import com.safarparmar.app.ui.theme.RoyalPurple
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
@@ -158,6 +161,7 @@ fun NishthaScreen(
         rootTab = NishthaTab.CHECK_IN,
     )
     val selectedTab = tabBackStack.currentTab
+    val motion = LocalMotionPolicy.current
     var tourState by remember { mutableStateOf<ButterflyTourState?>(null) }
     var analyticsSection by remember { mutableStateOf(analyticsInitialSection) }
 
@@ -247,7 +251,16 @@ fun NishthaScreen(
                     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
                             targetState = selectedTab,
-                            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                            transitionSpec = {
+                                if (motion.animationsEnabled) {
+                                    val duration = motion.navigationMillis
+                                    val fadeOutMillis = duration * 35 / 100
+                                    fadeIn(tween(duration - fadeOutMillis, delayMillis = fadeOutMillis))
+                                        .togetherWith(fadeOut(tween(fadeOutMillis)))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
                             label = "NishthaTabTransition",
                             modifier = Modifier.fillMaxSize(),
                         ) { targetTab ->

@@ -116,6 +116,7 @@ class MehfilViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(MehfilUiState())
     val uiState = _uiState.asStateFlow()
 
+    private var postTimeout: Job? = null
     private var savedLoadJob: Job? = null
     private var savedLoadRevision = 0L
     private val savedPages = sortedMapOf<Int, List<MehfilPost>>()
@@ -318,8 +319,14 @@ class MehfilViewModel @Inject constructor(
                         }
                         "room_closed" -> _uiState.update { it.copy(dmState = DmState.Idle, dmError = event.message) }
                         "peer_offline" -> _uiState.update { it.copy(dmPeerOnline = false) }
-                        "post_saved" -> _uiState.update { it.copy(isPosting = false, postSuccess = true, postError = null) }
-                        "post_error" -> _uiState.update { it.copy(isPosting = false, postError = event.message) }
+                        "post_saved" -> {
+                            postTimeout?.cancel()
+                            _uiState.update { it.copy(isPosting = false, postSuccess = true, postError = null) }
+                        }
+                        "post_error" -> {
+                            postTimeout?.cancel()
+                            _uiState.update { it.copy(isPosting = false, postError = event.message) }
+                        }
                     }
                 }
             }
@@ -546,11 +553,21 @@ class MehfilViewModel @Inject constructor(
     }
 
     fun createPost(content: String, space: String, isAnonymous: Boolean = false) {
-        if (socketManager.isConnected()) {
-            _uiState.update { it.copy(isPosting = true, postError = null) }
-            socketManager.emitNewThought(content, space, isAnonymous)
-        } else {
-            _uiState.update { it.copy(postError = "Could not share post. Check your internet and try again.") }
+        if (_uiState.value.isPosting) return
+        _uiState.update { it.copy(isPosting = true, postError = null) }
+        if (!socketManager.emitNewThought(content, space, isAnonymous)) {
+            _uiState.update { it.copy(isPosting = false, postError = "Could not share post. Check your internet and try again.") }
+            return
+        }
+        postTimeout?.cancel()
+        postTimeout = viewModelScope.launch {
+            delay(20_000)
+            _uiState.update {
+                if (it.isPosting) it.copy(
+                    isPosting = false,
+                    postError = "Could not confirm your post. Check Mehfil before posting again.",
+                ) else it
+            }
         }
     }
 

@@ -1030,11 +1030,10 @@
     <string name="youtube_focus_protection_active">Focus protection active hai.</string>
     <string name="youtube_focus_is_off">YouTube Focus band hai</string>
     <string name="youtube_focus_turn_on_accessibility">Accessibility settings mein SAFAR chalu karein.</string>
-    <string name="youtube_focus_channel_blocked">Channel block hai</string>
-    <string name="youtube_focus_channel_not_allowed_body">%1$s aapki productive list mein nahi hai. dekhate rehne ke liye ise abhi add karein.</string>
+    <string name="youtube_focus_channel_blocked">Padhai mein madad karne wala video dhoondhein</string>
+    <string name="youtube_focus_channel_not_allowed_body">Pichhli screen par laut jaayein, ya agar %1$s padhai mein madad karta hai, to use add kar lein.</string>
     <string name="youtube_focus_this_channel">yeh channel</string>
     <string name="youtube_focus_add_productive">Productive mein jodein</string>
-    <string name="youtube_focus_tap_home_to_finish">wapas jane ke liye YouTube Home tap karein.</string>
     <string name="common_options">Options</string>
     <string name="common_rename">naam badlein</string>
     <string name="common_complete_lower">poora</string>

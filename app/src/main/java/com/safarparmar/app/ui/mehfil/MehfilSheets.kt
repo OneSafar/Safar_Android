@@ -53,6 +53,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.ui.components.Switch
 import com.composables.ui.components.Text
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -501,10 +502,10 @@ internal fun CreatePostSheet(
     initialContent: String = "",
 ) {
     val initialParts = remember(initialContent) { splitMehfilContent(initialContent) }
-    var title by remember { mutableStateOf(initialParts.first.orEmpty()) }
-    var content by remember { mutableStateOf(initialParts.second) }
-    var space by remember { mutableStateOf(if (selectedSpace == "ALL") "REFLECTIVE" else selectedSpace) }
-    var isAnonymous by remember { mutableStateOf(false) }
+    var title by rememberSaveable(initialContent) { mutableStateOf(initialParts.first.orEmpty()) }
+    var content by rememberSaveable(initialContent) { mutableStateOf(initialParts.second) }
+    var space by rememberSaveable(initialContent) { mutableStateOf(if (selectedSpace == "ALL") "REFLECTIVE" else selectedSpace) }
+    var isAnonymous by rememberSaveable(initialContent) { mutableStateOf(false) }
     val canPost = title.isNotBlank() && content.isNotBlank() && !isPosting
 
     val form: @Composable () -> Unit = {

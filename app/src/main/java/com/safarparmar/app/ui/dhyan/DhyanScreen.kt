@@ -12,6 +12,12 @@ import android.media.MediaPlayer
 import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import com.composeunstyled.DialogPanel
+import com.composeunstyled.Scrim
+import com.composeunstyled.UnstyledDialog
+import com.safarparmar.app.performance.LocalMotionPolicy
+import com.safarparmar.app.ui.components.popups.LocalSafarPopupMaxWidth
+import com.safarparmar.app.ui.components.popups.SafarPopupEnvironment
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -70,6 +76,7 @@ import com.safarparmar.app.ui.theme.LoraFontFamily
 import com.safarparmar.app.ui.theme.isLightBackground
 import com.safarparmar.app.util.bounceClick
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safarparmar.app.feature.live.presentation.DhyanLiveLockOverlay
 import com.safarparmar.app.feature.live.presentation.LiveSessionsScreen
@@ -526,19 +533,32 @@ fun DhyanScreen(
     onNavigate: (String) -> Unit = {},
     onToggleDarkTheme: () -> Unit = {},
 ) {
-    val isLiveCentre = initialTab == DhyanTab.LIVE || initialTab == DhyanTab.COURSES
+    val isCoursesScreen = initialTab == DhyanTab.LIVE || initialTab == DhyanTab.COURSES
     // While Calm Centre is held back, any Calm entry (old deep link, saved state) lands on Dhyan.
     val entryTab = if (!com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED && initialTab == DhyanTab.CALM_CENTRE) DhyanTab.DHYAN else initialTab
-    var selectedTab by rememberSaveable { mutableStateOf(entryTab) }
-
-    LaunchedEffect(entryTab) {
-        selectedTab = entryTab
-    }
-    LaunchedEffect(selectedTab) { if (!com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED && selectedTab == DhyanTab.CALM_CENTRE) selectedTab = DhyanTab.DHYAN }
+    val tabs = remember(entryTab) { dhyanTabsFor(entryTab) }
+    var activeTab by rememberSaveable(entryTab) { mutableStateOf(entryTab) }
+    val selectedTab = if (activeTab in tabs) activeTab else entryTab
+    val tabStateHolder = rememberSaveableStateHolder()
 
     var showAudioLibraryPanel by remember { mutableStateOf(false) }
     var showTechniquesSheet   by remember { mutableStateOf(false) }
-    var previewTechnique      by remember { mutableStateOf<BreathingTechnique?>(null) }
+    var previewTechnique by remember { mutableStateOf<BreathingTechnique?>(null) }
+    var showTechniquePreview by remember { mutableStateOf(false) }
+    var reopenTechniquePicker by remember { mutableStateOf(false) }
+    val motion = LocalMotionPolicy.current
+    LaunchedEffect(showTechniquePreview, motion.animationsEnabled) {
+        if (!showTechniquePreview && previewTechnique != null) {
+            if (motion.animationsEnabled) {
+                Animatable(0f).animateTo(1f, tween(TechniquePreviewExitMillis))
+            }
+            previewTechnique = null
+            if (reopenTechniquePicker) {
+                reopenTechniquePicker = false
+                showTechniquesSheet = true
+            }
+        }
+    }
     var sessionActive by remember { mutableStateOf(false) }
     com.safarparmar.app.ui.tutorial.ScreenPracticeEntry(
         com.safarparmar.app.ui.tutorial.TitliFeature.DHYAN, isDarkTheme,
@@ -577,12 +597,12 @@ fun DhyanScreen(
     Box(Modifier.fillMaxSize()) {
         SafarDrawerScaffold(
             title = stringResource(
-                if (isLiveCentre) R.string.nav_live_sessions
+                if (isCoursesScreen) R.string.dhyan_courses_label
                 else if (selectedTab == DhyanTab.CALM_CENTRE) R.string.nav_calm_centre
                 else R.string.module_dhyan
             ),
-            subtitle = if (!isLiveCentre) stringResource(R.string.dhyan_mindfulness_subtitle) else null,
-            currentRoute      = if (isLiveCentre) Routes.LIVE_SESSIONS_ROOT else if (selectedTab == DhyanTab.CALM_CENTRE) Routes.CALM_CENTRE else currentRoute,
+            subtitle = if (!isCoursesScreen) stringResource(R.string.dhyan_mindfulness_subtitle) else null,
+            currentRoute      = if (selectedTab == DhyanTab.CALM_CENTRE) Routes.CALM_CENTRE else currentRoute,
             isDarkTheme       = isDarkTheme,
             onNavigate        = onNavigate,
             onToggleDarkTheme = onToggleDarkTheme,
@@ -623,12 +643,10 @@ fun DhyanScreen(
                         .padding(top = padding.calculateTopPadding())
                         .padding(bottom = padding.calculateBottomPadding()),
                 ) {
-                    // Top Navigation Capsule (shows Dhyan / Calm Centre in personal practice, Live / Courses in Live Centre)
-                    // A one-tab switcher is just noise: show it only when there is something to switch to.
-                    if (dhyanTabsFor(selectedTab).size > 1) DhyanTopNavigation(
+                    DhyanTopNavigation(
                         selectedTab = selectedTab,
-                        tabs = dhyanTabsFor(selectedTab),
-                        onTabSelected = { selectedTab = it },
+                        tabs = tabs,
+                        onTabSelected = { activeTab = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -640,59 +658,62 @@ fun DhyanScreen(
                             .fillMaxWidth()
                             .weight(1f),
                     ) {
-                        when (selectedTab) {
-                            DhyanTab.DHYAN -> {
-                                BreathingTab(
-                                    isDarkTheme       = isDarkTheme,
-                                    selectedTechnique = selectedTechnique,
-                                    selectedMusicTrack = selectedMusicTrack,
-                                    selectedBreathingSound = selectedBreathingSound,
-                                    activeAudioSource = activeAudioSource,
-                                    onActiveAudioSourceChange = { activeAudioSource = it },
-                                    onBreatheWithMe   = { showTechniquesSheet = true },
-                                    onOpenAudioLibrary = { showAudioLibraryPanel = true },
-                                    onViewTechniqueAnimation = { technique ->
-                                        previewTechnique = technique ?: selectedTechnique ?: techniques.first()
-                                    },
-                                    onSessionComplete = { minutes -> dhyanVm.trackCompletedSession(minutes) },
-                                    onSessionActiveChange = { sessionActive = it },
-                                )
-                            }
-                            DhyanTab.CALM_CENTRE -> {
-                                com.safarparmar.app.ui.calmcentre.CalmCentreFlow(
-                                    isDarkTheme = isDarkTheme,
-                                    modifier = Modifier.fillMaxSize(),
-                                    onExit = { selectedTab = DhyanTab.DHYAN },
-                                    initialPractice = com.safarparmar.app.ui.calmcentre.parseCalmArgs(initialCalmPractice, null)?.practice,
-                                    onSessionComplete = { minutes -> calmVm.trackCompleted(minutes, "calm_centre") },
-                                )
-                            }
-                            DhyanTab.COURSES -> {
-                                DhyanCoursesContent(
-                                    isDarkTheme = isDarkTheme,
-                                    isPremiumActive = hasCourseAccess,
-                                    onNavigate = onNavigate,
-                                    onGoToLive = { selectedTab = DhyanTab.LIVE },
-                                )
-                            }
-                            DhyanTab.LIVE -> {
-                                Box(Modifier.fillMaxSize()) {
-                                    LiveSessionsScreen(
-                                        courseId = courseId,
-                                        initialView = initialLiveView,
-                                        onBack = { selectedTab = DhyanTab.COURSES },
-                                        onOpenSession = { sessionId -> onNavigate(Routes.liveSession(sessionId)) },
-                                        onOpenCourses = { selectedTab = DhyanTab.COURSES },
-                                        showTopBar = false,
-                                        isDarkTheme = isDarkTheme,
+                        tabStateHolder.SaveableStateProvider(selectedTab.name) {
+                            when (selectedTab) {
+                                DhyanTab.DHYAN -> {
+                                    BreathingTab(
+                                        isDarkTheme       = isDarkTheme,
+                                        selectedTechnique = selectedTechnique,
+                                        selectedMusicTrack = selectedMusicTrack,
+                                        selectedBreathingSound = selectedBreathingSound,
+                                        activeAudioSource = activeAudioSource,
+                                        onActiveAudioSourceChange = { activeAudioSource = it },
+                                        onBreatheWithMe   = { showTechniquesSheet = true },
+                                        onOpenAudioLibrary = { showAudioLibraryPanel = true },
+                                        onViewTechniqueAnimation = { technique ->
+                                            previewTechnique = technique ?: selectedTechnique ?: techniques.first()
+                                            showTechniquePreview = true
+                                        },
+                                        onSessionComplete = { minutes -> dhyanVm.trackCompletedSession(minutes) },
+                                        onSessionActiveChange = { sessionActive = it },
                                     )
-                                    com.safarparmar.app.feature.live.presentation.DhyanLiveAccessOverlay(
-                                            accessState = if (hasCourseAccess) "ALLOWED" else liveAccess,
-                                            onRetry = premiumVm::refreshDhyanAccess,
-                                            modifier = Modifier.fillMaxSize(),
+                                }
+                                DhyanTab.CALM_CENTRE -> {
+                                    com.safarparmar.app.ui.calmcentre.CalmCentreFlow(
+                                        isDarkTheme = isDarkTheme,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onExit = { activeTab = DhyanTab.DHYAN },
+                                        initialPractice = com.safarparmar.app.ui.calmcentre.parseCalmArgs(initialCalmPractice, null)?.practice,
+                                        onSessionComplete = { minutes -> calmVm.trackCompleted(minutes, "calm_centre") },
+                                    )
+                                }
+                                DhyanTab.COURSES -> {
+                                    DhyanCoursesContent(
+                                        isDarkTheme = isDarkTheme,
+                                        isPremiumActive = hasCourseAccess,
+                                        onNavigate = onNavigate,
+                                        onGoToLive = { activeTab = DhyanTab.LIVE },
+                                    )
+                                }
+                                DhyanTab.LIVE -> {
+                                    Box(Modifier.fillMaxSize()) {
+                                        LiveSessionsScreen(
+                                            courseId = courseId,
+                                            initialView = initialLiveView,
+                                            onBack = { activeTab = DhyanTab.COURSES },
+                                            onOpenSession = { sessionId -> onNavigate(Routes.liveSession(sessionId)) },
+                                            onOpenCourses = { activeTab = DhyanTab.COURSES },
+                                            showTopBar = false,
                                             isDarkTheme = isDarkTheme,
-                                            onEnrollClick = { selectedTab = DhyanTab.COURSES },
                                         )
+                                        com.safarparmar.app.feature.live.presentation.DhyanLiveAccessOverlay(
+                                                accessState = if (hasCourseAccess) "ALLOWED" else liveAccess,
+                                                onRetry = premiumVm::refreshDhyanAccess,
+                                                modifier = Modifier.fillMaxSize(),
+                                                isDarkTheme = isDarkTheme,
+                                                onEnrollClick = { activeTab = DhyanTab.COURSES },
+                                            )
+                                    }
                                 }
                             }
                         }
@@ -712,27 +733,29 @@ fun DhyanScreen(
                 onPreviewTechnique = {
                     showTechniquesSheet = false
                     previewTechnique = it
+                    showTechniquePreview = true
                 },
                 onDismiss = { showTechniquesSheet = false },
             )
         }
 
-        if (previewTechnique != null) {
+        previewTechnique?.let { technique ->
             BreathingTechniqueOverlayPopup(
-                technique = previewTechnique!!,
+                technique = technique,
+                visible = showTechniquePreview,
                 selectedTechnique = selectedTechnique,
                 isDarkTheme = isDarkTheme,
                 allTechniques = techniques,
                 onSelectTechnique = {
                     selectedTechnique = it
                     activeAudioSource = DhyanAudioSource.BREATHING_SOUND
-                    previewTechnique = null
+                    showTechniquePreview = false
                 },
                 onOpenTechniquesSheet = {
-                    previewTechnique = null
-                    showTechniquesSheet = true
+                    showTechniquePreview = false
+                    reopenTechniquePicker = true
                 },
-                onDismiss = { previewTechnique = null },
+                onDismiss = { showTechniquePreview = false },
             )
         }
 
@@ -1308,9 +1331,12 @@ private fun BreathingOptionsSheet(
  * Overlay popup showing animated breathing techniques with real-time visualizers.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+private const val TechniquePreviewExitMillis = 120
+
 @Composable
 private fun BreathingTechniqueOverlayPopup(
     technique: BreathingTechnique,
+    visible: Boolean,
     selectedTechnique: BreathingTechnique?,
     isDarkTheme: Boolean,
     allTechniques: List<BreathingTechnique> = techniques,
@@ -1319,12 +1345,12 @@ private fun BreathingTechniqueOverlayPopup(
     onDismiss: () -> Unit,
 ) {
     var currentTechnique by remember(technique) { mutableStateOf(technique) }
-    var isPreviewActive by remember { mutableStateOf(true) }
+    var isPreviewActive by remember(visible) { mutableStateOf(true) }
     var previewPhase by remember(currentTechnique) { mutableStateOf(BreathPhase.INHALE) }
     var phaseSecondsLeft by remember(currentTechnique) { mutableIntStateOf(currentTechnique.inhale) }
 
-    LaunchedEffect(currentTechnique, isPreviewActive) {
-        if (!isPreviewActive) return@LaunchedEffect
+    LaunchedEffect(currentTechnique, visible, isPreviewActive) {
+        if (!visible || !isPreviewActive) return@LaunchedEffect
         previewPhase = BreathPhase.INHALE
         phaseSecondsLeft = currentTechnique.inhale
         while (isPreviewActive) {
@@ -1367,7 +1393,7 @@ private fun BreathingTechniqueOverlayPopup(
     )
     val sessionId = techniqueSessionId(currentTechnique)
 
-    DhyanSheet(onDismiss = onDismiss) {
+    TechniquePreviewDialog(visible, onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -1601,6 +1627,39 @@ private fun BreathingTechniqueOverlayPopup(
                             fontSize = 13.sp,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TechniquePreviewDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val motion = LocalMotionPolicy.current
+    val enter = if (motion.animationsEnabled) fadeIn(tween(180)) else EnterTransition.None
+    val exit = if (motion.animationsEnabled) fadeOut(tween(TechniquePreviewExitMillis)) else ExitTransition.None
+    val maxWidth = minOf(560.dp, LocalSafarPopupMaxWidth.current)
+    SafarPopupEnvironment {
+        UnstyledDialog(visible = visible, onDismissRequest = onDismiss, overlay = {
+            Scrim(scrimColor = Color.Black.copy(alpha = .45f), enter = enter, exit = exit)
+        }) {
+            Box(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                DialogPanel(
+                    modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp)).background(DhyanFlatColors.ComponentBackground)
+                        .padding(top = 20.dp),
+                    paneTitle = stringResource(R.string.dhyan_breathing_techniques),
+                    enter = enter,
+                    exit = exit,
+                ) {
+                    content()
                 }
             }
         }

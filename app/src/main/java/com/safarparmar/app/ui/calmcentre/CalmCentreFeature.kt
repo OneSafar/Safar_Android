@@ -6,5 +6,5 @@ package com.safarparmar.app.ui.calmcentre
  * calm_practice routes (which fall back to Dhyan). Flip to true to ship it; nothing else changes.
  */
 object CalmCentreFeature {
-    const val ENABLED = false
+    const val ENABLED = true
 }

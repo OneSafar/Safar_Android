@@ -4,8 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,20 +45,24 @@ enum class DhyanTab {
     LIVE,
 }
 
-/** Personal practice contains Breathing and Calm Centre; live centre owns live sessions and courses. */
+/** The entry tab identifies the screen and keeps its tab set stable when the selection changes. */
 internal fun dhyanTabsFor(entry: DhyanTab): List<DhyanTab> =
     when (entry) {
-        DhyanTab.DHYAN, DhyanTab.CALM_CENTRE ->
-            if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) listOf(DhyanTab.DHYAN, DhyanTab.CALM_CENTRE) else listOf(DhyanTab.DHYAN)
-        DhyanTab.LIVE, DhyanTab.COURSES -> listOf(DhyanTab.LIVE, DhyanTab.COURSES)
+        DhyanTab.DHYAN, DhyanTab.CALM_CENTRE -> buildList {
+            add(DhyanTab.DHYAN)
+            add(DhyanTab.LIVE)
+            add(DhyanTab.COURSES)
+            if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) add(DhyanTab.CALM_CENTRE)
+        }
+        DhyanTab.LIVE, DhyanTab.COURSES -> listOf(DhyanTab.COURSES, DhyanTab.LIVE)
     }
 
 @Composable
 fun DhyanTopNavigation(
     selectedTab: DhyanTab,
     onTabSelected: (DhyanTab) -> Unit,
+    tabs: List<DhyanTab>,
     modifier: Modifier = Modifier,
-    tabs: List<DhyanTab> = dhyanTabsFor(selectedTab),
 ) {
     val isLight = MaterialTheme.colorScheme.background.isLightBackground()
     val isDark = !isLight
@@ -70,6 +76,7 @@ fun DhyanTopNavigation(
     ) {
         Row(
             modifier = Modifier
+                .selectableGroup()
                 .clip(CircleShape)
                 .background(containerBg)
                 .border(width = 0.5.dp, color = borderColor, shape = CircleShape)
@@ -111,7 +118,7 @@ private fun DhyanTabItem(
         modifier = Modifier
             .clip(CircleShape)
             .background(bgColor)
-            .clickable(onClick = onClick)
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp)
             .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -131,10 +138,10 @@ private fun DhyanTabItem(
         Text(
             text = stringResource(
                 when (tab) {
-                    DhyanTab.DHYAN -> R.string.dhyan_deep_breaths
+                    DhyanTab.DHYAN -> R.string.module_dhyan
                     DhyanTab.CALM_CENTRE -> R.string.nav_calm_centre
                     DhyanTab.COURSES -> R.string.dhyan_courses_label
-                    DhyanTab.LIVE -> R.string.dhyan_live_sessions_label
+                    DhyanTab.LIVE -> R.string.nav_live_sessions
                 }
             ),
             fontSize = 14.sp,

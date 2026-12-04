@@ -4,6 +4,6 @@ package com.safarparmar.app.feature.youtubestudyv2
 internal class YoutubeBlockDismissal {
     var suppressFloatingSheet: Boolean = false
         private set
-    fun onReturnHome() { suppressFloatingSheet = true }
+    fun onBlockAcknowledged() { suppressFloatingSheet = true }
     fun onVideoEntered() { suppressFloatingSheet = false }
 }
