@@ -225,6 +225,9 @@ data class StudyPlan(
     val undoToken: String? = null,
     val restoreSnapshots: List<PlannerPlanSnapshot> = emptyList(),
     val closedStudyDays: List<String> = emptyList(),
+    val revisionPlan: Boolean? = null,
+    val revisionPreset: String? = null,
+    val status: String? = null,
 )
 
 @Immutable

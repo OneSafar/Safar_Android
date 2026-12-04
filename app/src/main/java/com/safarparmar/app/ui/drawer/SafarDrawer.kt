@@ -128,8 +128,7 @@ val drawerSections = listOf(
         icon = Icons.Default.VolunteerActivism,
         items = listOf(
             DrawerItem(R.string.module_nishtha, Icons.Default.SelfImprovement, Routes.NISHTHA),
-            // Calm Centre is held for a later update: label the entry just "Dhyan" until it ships.
-            DrawerItem(if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) R.string.nav_dhyan_calm_centre else R.string.module_dhyan, Icons.Default.Spa, Routes.DHYAN),
+            DrawerItem(R.string.module_dhyan, Icons.Default.Spa, Routes.DHYAN),
             DrawerItem(R.string.nav_live_sessions, Icons.Default.LiveTv, Routes.LIVE_SESSIONS_ROOT),
             DrawerItem(R.string.module_mehfil, Icons.Default.Groups, Routes.MEHFIL),
             DrawerItem(R.string.nav_study_circle, Icons.Default.GroupWork, Routes.STUDY_CIRCLES),

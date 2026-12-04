@@ -110,7 +110,6 @@ fun FocusShieldStandaloneScreen(
             onMaybeLater = onBack,
             onSave = onBack,
             onSkipSetup = onSkipSetup,
-            contentBlocking = { KavachContentSettings(viewModel) },
             modifier = Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()),
         )
     }

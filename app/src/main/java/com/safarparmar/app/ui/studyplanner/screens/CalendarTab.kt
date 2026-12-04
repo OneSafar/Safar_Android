@@ -256,6 +256,17 @@ import kotlin.math.max
 
 @Composable
 internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: PlannerActions) {
+    if (plan.revisionPlan == true) {
+        com.safarparmar.app.ui.studyplanner.revision.RevisionCalendarViews(plan, state.pendingOpenMissedTopics) {
+            CalendarTabContent(plan, state, actions)
+        }
+    } else {
+        CalendarTabContent(plan, state, actions)
+    }
+}
+
+@Composable
+private fun CalendarTabContent(plan: StudyPlan, state: StudyPlannerUiState, actions: PlannerActions) {
     val todayK = todayKey()
     var visibleMonthKey by rememberSaveable(plan.id) { mutableStateOf(YearMonth.now().toString()) }
     val visibleMonth = YearMonth.parse(visibleMonthKey)

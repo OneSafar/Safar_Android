@@ -2,19 +2,12 @@ package com.safarparmar.app.ui.navigation
 
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.activity.compose.BackHandler
 
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
-import com.safarparmar.app.performance.MotionPolicy
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import com.safarparmar.app.feature.live.presentation.LiveMotionReplayKey
@@ -50,9 +43,6 @@ import com.safarparmar.app.ui.dhyan.DhyanScreen
 import com.safarparmar.app.ui.dhyan.DhyanTab
 import com.safarparmar.app.ui.ekagra.EkagraScreen
 import com.safarparmar.app.ui.home.HomeScreen
-import com.safarparmar.app.ui.home.PathChoiceScreen
-import com.safarparmar.app.ui.home.HomePath
-import com.safarparmar.app.ui.home.LocalHomePath
 import com.safarparmar.app.ui.mehfil.DmChatScreen
 import com.safarparmar.app.ui.mehfil.MehfilScreen
 import com.safarparmar.app.ui.nishtha.NishthaScreen
@@ -160,9 +150,6 @@ fun SafarNavGraph(
                 // Top-level drawer or home destination
                 routeBase in topLevelDestinations -> {
                     if (routeBase == Routes.HOME) {
-                        // The onboarding detour can have the chooser on its stack before Home exists.
-                        val hasHome = runCatching { navController.getBackStackEntry(Routes.HOME) }.isSuccess
-                        if (!hasHome && navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)) return
                         navController.navigate(Routes.HOME) {
                             popUpTo(Routes.HOME) { inclusive = false }
                             launchSingleTop = true
@@ -208,7 +195,7 @@ fun SafarNavGraph(
             val done = withContext(Dispatchers.IO) {
                 dataStore.launchUsageQuestionnaireCompleted.first()
             }
-            navigateAndClear(if (done) Routes.PATH_CHOICE else Routes.LAUNCH_USAGE_QUESTIONNAIRE)
+            navigateAndClear(if (done) Routes.HOME else Routes.LAUNCH_USAGE_QUESTIONNAIRE)
         }
     }
 
@@ -264,7 +251,7 @@ fun SafarNavGraph(
             }
         }
     }
-    val navSurface = if (currentRoute == Routes.PATH_CHOICE || currentRoute == Routes.HOME) {
+    val navSurface = if (currentRoute == Routes.HOME) {
         Modifier.background(MaterialTheme.colorScheme.background)
     } else {
         Modifier
@@ -308,11 +295,11 @@ fun SafarNavGraph(
             LaunchUsageQuestionnaireScreen(
                 dataStore = dataStore,
                 onNavigateHome = {
-                    navigateAndClear(Routes.PATH_CHOICE)
+                    navigateAndClear(Routes.HOME)
                     navigate(Routes.PREMIUM)
                 },
                 onNavigateKavach = {
-                    navigateAndClear(Routes.PATH_CHOICE)
+                    navigateAndClear(Routes.HOME)
                     navController.navigate(Routes.FOCUS_SHIELD_ONBOARDING)
                 },
                 onUnauthorized = { navigateAndClear(Routes.AUTH) },
@@ -321,67 +308,29 @@ fun SafarNavGraph(
 
         // ── Home ──────────────────────────────
 
-        composable(
-            route = Routes.PATH_CHOICE,
-            exitTransition = {
-                if (targetState.destination.route == Routes.HOME) motion.exitPathTransition() else null
-            },
-            popEnterTransition = {
-                if (initialState.destination.route == Routes.HOME) motion.enterPathTransition() else null
-            },
-        ) { entry ->
-            if (currentRoute == Routes.PATH_CHOICE) {
-                ExitConfirmationHandler(onConfirmExit = { activity?.finish() })
-            }
-            PathChoiceScreen(
-                isDarkTheme = isDarkTheme,
-                onPathChosen = { path ->
-                    if (navController.currentBackStackEntry != entry) {
-                        false
-                    } else {
-                        navController.navigate(Routes.HOME) { launchSingleTop = true }
-                        navController.getBackStackEntry(Routes.HOME).savedStateHandle["homePath"] = path.name
-                        true
-                    }
-                },
-            )
+        composable(Routes.PATH_CHOICE) {
+            LaunchedEffect(Unit) { navigateAndClear(Routes.HOME) }
         }
 
         composable(
             route = Routes.HOME,
             deepLinks = listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/home" }),
-            enterTransition = {
-                if (initialState.destination.route == Routes.PATH_CHOICE) motion.enterPathTransition(zoom = true) else null
-            },
-            popExitTransition = {
-                if (targetState.destination.route == Routes.PATH_CHOICE) motion.exitPathTransition(zoom = true) else null
-            },
-        ) { entry ->
-            val selectedPath by entry.savedStateHandle.getStateFlow<String?>("homePath", null).collectAsStateWithLifecycle()
-            // Normal launches can pop to the chooser. A direct Home entry needs a fresh chooser.
-            BackHandler(
-                enabled = currentRoute == Routes.HOME &&
-                    navController.previousBackStackEntry?.destination?.route != Routes.PATH_CHOICE,
-            ) {
-                navigateAndClear(Routes.PATH_CHOICE)
+        ) {
+            if (currentRoute == Routes.HOME && navController.previousBackStackEntry == null) {
+                ExitConfirmationHandler(onConfirmExit = { activity?.finish() })
             }
-            CompositionLocalProvider(
-                LocalHomePath provides HomePath.entries.firstOrNull { it.name == selectedPath },
-            ) {
-                HomeScreen(
-                    currentRoute = currentRoute,
-                    isDarkTheme = isDarkTheme,
-                    onNavigate = ::navigate,
-                    onToggleDarkTheme = onToggleDarkTheme,
-                    onNavigateToAuth = { navigateAndClear(Routes.AUTH) },
-                    dataStore = dataStore,
-                    onPostShabdkoshWord = { draft ->
-                        navController.getBackStackEntry(Routes.HOME).savedStateHandle["shabdkoshMehfilDraft"] = draft
-                        navigate(Routes.MEHFIL)
-                    },
-                )
-
-            }
+            HomeScreen(
+                currentRoute = currentRoute,
+                isDarkTheme = isDarkTheme,
+                onNavigate = ::navigate,
+                onToggleDarkTheme = onToggleDarkTheme,
+                onNavigateToAuth = { navigateAndClear(Routes.AUTH) },
+                dataStore = dataStore,
+                onPostShabdkoshWord = { draft ->
+                    navController.getBackStackEntry(Routes.HOME).savedStateHandle["shabdkoshMehfilDraft"] = draft
+                    navigate(Routes.MEHFIL)
+                },
+            )
         }
 
         // ── Dashboard ─────────────────────────────────────────────────────────
@@ -508,7 +457,7 @@ fun SafarNavGraph(
             val skipSetup: (() -> Unit)? = if (entry.savedStateHandle.get<Boolean>("kavachSetupFromOnboarding") == true) {
                 {
                     if (navController.currentBackStackEntry == entry) {
-                        navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)
+                        navController.popBackStack(Routes.HOME, inclusive = false)
                     }
                 }
             } else null
@@ -539,7 +488,7 @@ fun SafarNavGraph(
                 onSkipSetup = if (entry.arguments?.getBoolean("fromOnboarding") == true) {
                     {
                         if (navController.currentBackStackEntry == entry &&
-                            !navController.popBackStack(Routes.PATH_CHOICE, inclusive = false)
+                            !navController.popBackStack(Routes.HOME, inclusive = false)
                         ) safeBack()
                     }
                 } else null,
@@ -651,6 +600,17 @@ fun SafarNavGraph(
                 onPlanConfirmed = { confirmedPlanId ->
                     navController.navigate("${Routes.STUDY_PLANNER}?planId=$confirmedPlanId&showDailyTodoSetup=false") {
                         popUpTo(Routes.CREATE_PLAN) { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable(Routes.CREATE_REVISION_PLAN) {
+            com.safarparmar.app.ui.studyplanner.revision.RevisionPlanScreen(
+                onBack = ::safeBack,
+                onSaved = { planId ->
+                    navController.navigate("${Routes.STUDY_PLANNER}?planId=$planId&showDailyTodoSetup=false") {
+                        popUpTo(Routes.CREATE_REVISION_PLAN) { inclusive = true }
                     }
                 },
             )
@@ -1080,25 +1040,6 @@ fun SafarNavGraph(
     }
     }
     }
-}
-
-private const val PathTransitionMillis = 260
-private const val PathZoomScale = .92f
-
-private fun MotionPolicy.enterPathTransition(zoom: Boolean = false): EnterTransition = when {
-    !animationsEnabled -> EnterTransition.None
-    constrained -> fadeIn(tween(navigationMillis))
-    zoom -> fadeIn(tween(PathTransitionMillis)) +
-        scaleIn(tween(PathTransitionMillis, easing = FastOutSlowInEasing), initialScale = PathZoomScale)
-    else -> fadeIn(tween(PathTransitionMillis))
-}
-
-private fun MotionPolicy.exitPathTransition(zoom: Boolean = false): ExitTransition = when {
-    !animationsEnabled -> ExitTransition.None
-    constrained -> fadeOut(tween(navigationMillis))
-    zoom -> fadeOut(tween(PathTransitionMillis)) +
-        scaleOut(tween(PathTransitionMillis, easing = FastOutSlowInEasing), targetScale = PathZoomScale)
-    else -> fadeOut(tween(PathTransitionMillis))
 }
 
 private tailrec fun Context.findMainActivity(): MainActivity? = when (this) {

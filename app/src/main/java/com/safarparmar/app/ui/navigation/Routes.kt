@@ -28,6 +28,7 @@ object Routes {
     const val TOPPERS_BATCH = "study_planner/toppers_batch"
     const val STUDY_PLANNER_ROUTE = "study_planner?planId={planId}&showDailyTodoSetup={showDailyTodoSetup}&openTab={openTab}"
     const val CREATE_PLAN = "study_planner/create"
+    const val CREATE_REVISION_PLAN = "study_planner/create_revision"
     const val MEHFIL = "mehfil"
     const val LEADERBOARD = "leaderboard"
     const val STUDY_CIRCLES = "study_circles"

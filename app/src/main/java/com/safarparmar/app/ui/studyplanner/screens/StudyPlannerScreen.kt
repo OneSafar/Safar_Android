@@ -975,6 +975,7 @@ private fun StudyPlansScreen(
                 activePlanId = activePlanAnchorId,
                 onRefresh = actions::refreshPlans,
                 onNewPlan = { onAdvanceTour(); onNavigate(Routes.CREATE_PLAN) },
+                onNewRevisionPlan = { onAdvanceTour(); onNavigate(Routes.CREATE_REVISION_PLAN) },
                 onDrafts = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
                 onTopperBatch = { onNavigate(Routes.TOPPERS_BATCH) },
                 onGkBatch = { onNavigate(Routes.GK5_BATCH) },
@@ -1007,6 +1008,15 @@ private fun StudyPlansScreen(
                                     Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.planner_warm_new_plan))
                                 }
                             }
+                        }
+
+                        item(key = "new_revision_plan") {
+                            PlannerEntryAction(
+                                title = stringResource(R.string.revision_plan_create),
+                                subtitle = stringResource(R.string.revision_plan_entry_summary),
+                                icon = Icons.Default.CalendarMonth,
+                                onClick = { onAdvanceTour(); onNavigate(Routes.CREATE_REVISION_PLAN) },
+                            )
                         }
 
                         // ── Loading skeletons ────────────────────────────────────
@@ -1568,7 +1578,10 @@ private fun PlannerHome(
                 } else {
                     // Keep first-time users in the planner flow: the Plan tab exposes
                     // the same target-exam setup screen shown in the product design.
-                    PlannerHomeEmptyState(onCreatePlan = { actions.setSection(PlannerSection.YOUR_EXAMS) })
+                    PlannerHomeEmptyState(
+                        onCreatePlan = { actions.setSection(PlannerSection.YOUR_EXAMS) },
+                        onCreateRevisionPlan = { onNavigate(Routes.CREATE_REVISION_PLAN) },
+                    )
                 }
             } else {
                 when (chromeState.section) {
@@ -1646,7 +1659,7 @@ private fun PlannerHome(
 }
 
 @Composable
-private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit) {
+private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit, onCreateRevisionPlan: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
@@ -1681,6 +1694,9 @@ private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.planner_create_exam_plan))
+            }
+            OutlinedButton(onClick = onCreateRevisionPlan) {
+                Text(stringResource(R.string.revision_plan_create))
             }
         }
     }

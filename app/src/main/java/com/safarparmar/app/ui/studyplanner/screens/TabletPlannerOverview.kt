@@ -57,7 +57,7 @@ internal fun TabletPlannerOverview(
     listState: androidx.compose.foundation.lazy.LazyListState,
     previewScrollState: androidx.compose.foundation.ScrollState,
     plans: List<StudyPlan>, draftCount: Int, loading: Boolean, activePlanId: String?,
-    onRefresh: () -> Unit, onNewPlan: () -> Unit, onDrafts: () -> Unit,
+    onRefresh: () -> Unit, onNewPlan: () -> Unit, onNewRevisionPlan: () -> Unit, onDrafts: () -> Unit,
     onTopperBatch: () -> Unit, onGkBatch: () -> Unit,
     onOpenPlan: (StudyPlan) -> Unit, onRename: (StudyPlan) -> Unit, onDelete: (StudyPlan) -> Unit,
     previewModifier: @Composable (String) -> Modifier,
@@ -86,6 +86,15 @@ internal fun TabletPlannerOverview(
             ) {
                 LazyColumn(Modifier.fillMaxSize().selectableGroup(), state = listState, contentPadding = PaddingValues(bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item(key = "new_revision_plan") {
+                        TabletPlannerShortcut(
+                            stringResource(R.string.revision_plan_create),
+                            stringResource(R.string.revision_plan_entry_summary),
+                            Icons.Default.CalendarMonth,
+                            MaterialTheme.colorScheme.primaryContainer,
+                            onNewRevisionPlan,
+                        )
+                    }
                     item(key = "batch_poster") { TabletBatchHero(onTopperBatch) }
                     item(key = "plan_shortcuts") {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

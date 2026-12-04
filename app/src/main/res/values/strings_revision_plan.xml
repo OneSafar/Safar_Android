@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="revision_plan_create">Create revision plan</string>
+    <string name="revision_plan_entry_summary">Pick topics and plan your revision days</string>
+    <string name="revision_plan_title">Revision plan</string>
+    <string name="revision_plan_exam_name">Exam name</string>
+    <string name="revision_plan_exam_date">Exam date</string>
+    <string name="revision_plan_use_date">Use date</string>
+    <string name="revision_plan_ntpc_title">RRB NTPC Graduate CBT-1</string>
+    <string name="revision_plan_ntpc_ug_title">RRB NTPC Undergraduate CBT-1</string>
+    <string name="revision_plan_use_preset">Use %1$s topics</string>
+    <string name="revision_plan_date_provisional">Tentative</string>
+    <string name="revision_plan_topics">Topics</string>
+    <string name="revision_plan_topic_count">%1$d/%2$d</string>
+    <string name="revision_plan_topic_count_description">%1$d of %2$d topics selected</string>
+    <string name="revision_plan_custom_subject">My topics</string>
+    <string name="revision_plan_add_topics">Add topics</string>
+    <string name="revision_plan_subject_optional">Subject (optional)</string>
+    <string name="revision_plan_paste_hint">One topic per line</string>
+    <string name="revision_plan_import">Import from a plan</string>
+    <string name="revision_plan_import_tip">Uses topics marked for revision when available.</string>
+    <string name="revision_plan_no_sources">Your saved plans will appear here.</string>
+    <string name="revision_plan_source_empty">That plan has no topics yet.</string>
+    <plurals name="revision_plan_pace_value">
+        <item quantity="one">%1$d topic/day</item>
+        <item quantity="other">%1$d topics/day</item>
+    </plurals>
+    <string name="revision_plan_pace_less">Decrease topics per day</string>
+    <string name="revision_plan_pace_more">Increase topics per day</string>
+    <string name="revision_plan_rest_days">Rest days</string>
+    <string name="revision_plan_rest_days_count">Rest days (%1$d)</string>
+    <string name="revision_plan_preview">Preview</string>
+    <string name="revision_plan_coverage">%1$d of %2$d topics scheduled</string>
+    <string name="revision_plan_unscheduled">%1$d topics don’t fit before your exam. Adjust your pace or topic selection.</string>
+    <string name="revision_plan_no_days">No topics fit with these settings. Change the date, pace, or rest days.</string>
+    <string name="revision_plan_before_exam">Ends before %1$s</string>
+    <string name="revision_plan_save">Save plan</string>
+    <string name="revision_plan_edit">Edit setup</string>
+    <string name="revision_plan_log">Revision log</string>
+    <string name="revision_plan_log_empty">Scheduled topics will appear here.</string>
+    <string name="revision_plan_log_pending">To do</string>
+    <string name="revision_plan_log_done">Done</string>
+    <string name="revision_plan_log_missed">Missed</string>
+    <string name="revision_plan_resource">Parmar SSC on YouTube</string>
+    <string name="revision_plan_link_unavailable">Couldn’t open YouTube.</string>
+    <string name="revision_plan_server_unavailable">Revision scheduling isn’t available on this server yet.</string>
+    <string name="revision_plan_retry">Retry</string>
+</resources>
