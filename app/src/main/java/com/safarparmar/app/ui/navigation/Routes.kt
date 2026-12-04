@@ -4,6 +4,11 @@ object Routes {
     const val TITLI_QUERIES = "titli/queries"
     const val SPLASH  = "splash"
     const val AUTH    = "auth"
+    const val STUDY_HUB = "study_hub"
+    const val WELLBEING_HUB = "wellbeing_hub"
+    const val COMMUNITY_HUB = "community_hub"
+    const val PROGRESS_HUB = "progress_hub"
+    const val PATH_CHOICE = "path_choice"
     const val HOME      = "home"
     const val DASHBOARD = "dashboard"
     const val PROFILE   = "profile"
@@ -31,6 +36,11 @@ object Routes {
     /** Full route pattern for DM_CHAT that accepts optional deep-link args. */
     const val DM_CHAT_ROUTE = "mehfil/dm_chat?targetUserId={targetUserId}&targetUserName={targetUserName}&contextPreview={contextPreview}&autoRequest={autoRequest}"
     const val DHYAN  = "dhyan"
+    const val CALM_CENTRE = "calm_centre"
+    const val CALM_CENTRE_ROUTE = "calm_centre?practice={practice}"
+    /** Child route used from the check-in: not top-level, so Back returns to the check-in. */
+    const val CALM_PRACTICE = "calm_practice"
+    const val CALM_PRACTICE_ROUTE = "calm_practice?practice={practice}&technique={technique}&source={source}&start={start}"
     const val COURSES = "dhyan_courses"
     const val APP_PICKER = "ekagra/app_picker"
     const val KAVACH_ABOUT = "kavach/about"
@@ -38,7 +48,8 @@ object Routes {
     const val KAVACH_APP_CATEGORIES = "kavach/app_categories"
     const val LAUNCH_USAGE_QUESTIONNAIRE = "launch_usage_questionnaire"
     const val FOCUS_SHIELD = "focus_shield"
-    const val FOCUS_SHIELD_ROUTE = "focus_shield?tab={tab}"
+    const val FOCUS_SHIELD_ROUTE = "focus_shield?tab={tab}&fromOnboarding={fromOnboarding}"
+    const val FOCUS_SHIELD_ONBOARDING = "focus_shield?tab=0&fromOnboarding=true"
     const val YOUTUBE_STUDY_MODE_V2 = "youtube_study_mode_v2"
     const val LIVE_SESSIONS_ROOT = "live/sessions"
     const val LIVE_SESSIONS = "live/sessions?courseId={courseId}&view={view}"
@@ -46,6 +57,7 @@ object Routes {
     const val ADMIN_NOTIFICATIONS = "admin/notifications"
     const val PREMIUM = "premium"
     const val HABIT_TRACKER = "habit_tracker"
+    const val TIMETABLE = "habit_timetable"
     const val HABIT_INSIGHTS = "habit_insights"
     const val SUPPORT = "support"
 
@@ -53,6 +65,17 @@ object Routes {
     const val ROUTE_SYLLABUS_SUBJECTS = "syllabus/subjects/{planId}"
 
     fun focusShieldTab(tab: Int = 0): String = "focus_shield?tab=$tab"
+
+    fun dhyanTab(tab: String = "DHYAN"): String = "$DHYAN?tab=$tab"
+
+    fun calmCentreWithPractice(practice: String? = null): String =
+        if (practice != null) "$CALM_CENTRE?practice=${encodeParam(practice)}" else CALM_CENTRE
+
+    /** [start] = "catalogue" shows the catalogue with the suggestion featured; "ready" opens the session paused. */
+    fun calmPractice(practice: String, technique: String? = null, source: String = "checkin", start: String = "catalogue"): String =
+        "$CALM_PRACTICE?practice=${encodeParam(practice)}" +
+            (technique?.let { "&technique=${encodeParam(it)}" } ?: "") +
+            "&source=${encodeParam(source)}&start=${encodeParam(start)}"
 
     fun nishthaTab(tab: Int, section: String = "overview"): String =
         "nishtha?tab=$tab&section=${encodeParam(section)}"

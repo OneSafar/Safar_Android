@@ -1,7 +1,12 @@
 package com.safarparmar.app.ui.nishtha
 
+import com.safarparmar.app.ui.theme.RoyalPurple
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
@@ -156,6 +161,7 @@ fun NishthaScreen(
         rootTab = NishthaTab.CHECK_IN,
     )
     val selectedTab = tabBackStack.currentTab
+    val motion = LocalMotionPolicy.current
     var tourState by remember { mutableStateOf<ButterflyTourState?>(null) }
     var analyticsSection by remember { mutableStateOf(analyticsInitialSection) }
 
@@ -202,20 +208,28 @@ fun NishthaScreen(
         }
     }
 
+    val journalTitleContent: (@Composable () -> Unit)? = if (selectedTab == NishthaTab.JOURNAL || selectedTab == NishthaTab.STREAKS) {
+        { Text(stringResource(R.string.module_nishtha),
+            fontFamily = com.safarparmar.app.ui.nishtha.journal.JournalMockupFont,
+            fontWeight = FontWeight.Bold, fontSize = 20.sp,
+            color = nishthaWarmColors(!isDarkTheme).ink) }
+    } else null
     SafarDrawerScaffold(
+        topBarTitleContent = journalTitleContent,
+        centerTopBarTitleContent = true,
         title = stringResource(R.string.module_nishtha),
         subtitle = stringResource(R.string.app_name),
         currentRoute = currentRoute,
         isDarkTheme = isDarkTheme,
         onNavigate = onNavigate,
         onToggleDarkTheme = onToggleDarkTheme,
-        containerColor = SafarSemanticColors.plannerBackground(),
+        containerColor = if (selectedTab == NishthaTab.JOURNAL || selectedTab == NishthaTab.STREAKS) nishthaWarmColors(!isDarkTheme).canvas else SafarSemanticColors.plannerBackground(),
     ) { padding ->
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 // Keep every Nishtha tab on the same warm canvas as Exam
                 // Planner Home. Cards and sheets remain elevated surfaces.
-                containerColor = SafarSemanticColors.plannerBackground(),
+                containerColor = if (selectedTab == NishthaTab.JOURNAL || selectedTab == NishthaTab.STREAKS) nishthaWarmColors(!isDarkTheme).canvas else SafarSemanticColors.plannerBackground(),
                 contentWindowInsets = WindowInsets.safeDrawing,
                 bottomBar = {
                     NishthaBottomBar(
@@ -237,12 +251,21 @@ fun NishthaScreen(
                     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
                             targetState = selectedTab,
-                            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                            transitionSpec = {
+                                if (motion.animationsEnabled) {
+                                    val duration = motion.navigationMillis
+                                    val fadeOutMillis = duration * 35 / 100
+                                    fadeIn(tween(duration - fadeOutMillis, delayMillis = fadeOutMillis))
+                                        .togetherWith(fadeOut(tween(fadeOutMillis)))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
                             label = "NishthaTabTransition",
                             modifier = Modifier.fillMaxSize(),
                         ) { targetTab ->
                             when (targetTab) {
-                                NishthaTab.CHECK_IN -> CheckInScreen()
+                                NishthaTab.CHECK_IN -> CheckInScreen(onNavigate = onNavigate)
                                 NishthaTab.JOURNAL -> JournalScreen()
                                 NishthaTab.GOALS -> GoalsScreen(onNavigate = nishthaNavigate)
                                 NishthaTab.STREAKS -> StreaksScreen()
@@ -268,117 +291,13 @@ fun NishthaScreen(
     }
 }
 
-/**
- * YouTube-style Bottom Navigation Bar with hairline top border,
- * outlined-to-filled icon state transitions, signature tab accents,
- * bouncy spring micro-interactions, and authentic circular ripple effect.
- */
+/** All four Nishtha destinations share the attached plum navigation surface. */
 @Composable
 internal fun NishthaBottomBar(
     selected: NishthaTab,
     onSelect: (NishthaTab) -> Unit,
 ) {
-    val tabs = remember { NishthaTab.entries.filter { it != NishthaTab.ANALYTICS } }
-    val scheme = MaterialTheme.colorScheme
-    val isLight = scheme.background.isLightBackground()
-    val isDark = !isLight
-    val haptic = LocalHapticFeedback.current
-
-    val topBorderColor = if (isDark) Color(0xFF272727) else Color(0xFFE5E5E5)
-    val barBackgroundColor = if (isDark) Color(0xFF0F0F0F) else Color.White
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = barBackgroundColor,
-        shadowElevation = 0.dp,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-        ) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = topBorderColor,
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                tabs.forEach { tab ->
-                    val isSelected = selected == tab
-                    val tabAccent = nishthaTabAccent(tab, isDark)
-                    val label = stringResource(tab.labelRes)
-
-                    val unselectedColor = if (isDark) Color(0xFFAAAAAA) else Color(0xFF606060)
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) tabAccent else unselectedColor,
-                        animationSpec = tween(180),
-                        label = "ytContentColor_${tab.name}",
-                    )
-
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "ytIconScale_${tab.name}",
-                    )
-
-                    val rippleColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(
-                                    bounded = false,
-                                    radius = 24.dp,
-                                    color = rippleColor,
-                                ),
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelect(tab)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                        ) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = label,
-                                tint = contentColor,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = contentColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    AttachedNishthaNavigation(selected, onSelect)
 }
 
 /** Per-tab accents — same role as PlannerTabAccent on Exam Planner. */
@@ -387,5 +306,5 @@ private fun nishthaTabAccent(tab: NishthaTab, isDark: Boolean): Color = when (ta
     NishthaTab.JOURNAL -> if (isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     NishthaTab.GOALS -> if (isDark) Color(0xFF34D399) else Color(0xFF059669)
     NishthaTab.STREAKS -> if (isDark) Color(0xFFFBBF24) else Color(0xFFD97706)
-    NishthaTab.ANALYTICS -> if (isDark) Color(0xFFC084FC) else Color(0xFF581C87)
+    NishthaTab.ANALYTICS -> if (isDark) Color(0xFFC084FC) else RoyalPurple
 }

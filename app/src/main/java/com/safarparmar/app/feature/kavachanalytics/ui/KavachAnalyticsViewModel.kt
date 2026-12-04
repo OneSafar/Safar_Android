@@ -98,6 +98,7 @@ data class KavachAnalyticsUiState(
     val report: KavachAnalyticsReport? = null,
     /** Same-length previous period, used only for the delta. */
     val previousTotalSeconds: Int? = null,
+    val previousDailyUsage: DailyTrendPoint? = null,
     val classifications: List<AppClassificationEntity> = emptyList(),
     val unclassifiedPrompts: List<AppUsageRow> = emptyList(),
     val hasUsageAccess: Boolean = true,
@@ -363,6 +364,7 @@ class KavachAnalyticsViewModel @Inject constructor(
                     isLoading = false,
                     report = report,
                     previousTotalSeconds = previousTotals?.secondsFor(current.categoryFilter),
+                    previousDailyUsage = previous?.trend?.singleOrNull(),
                     classifications = classifications,
                     unclassifiedPrompts = report?.apps
                         ?.filter {

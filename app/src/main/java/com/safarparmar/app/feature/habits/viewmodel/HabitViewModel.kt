@@ -35,8 +35,7 @@ internal fun weekOf(date: LocalDate): LocalDate = date.with(TemporalAdjusters.pr
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HabitViewModel @Inject constructor(private val repository: HabitRepository) : ViewModel() {
-    private val pending = MutableStateFlow<Set<Pair<Long, LocalDate>>>(emptySet())
-    val pendingCells: StateFlow<Set<Pair<Long, LocalDate>>> = pending.asStateFlow()
+    private val pendingTicks = MutableStateFlow<Map<Pair<Long, LocalDate>, Boolean>>(emptyMap())
     private val selectedTab = MutableStateFlow(HabitTab.TODAY)
     private val selectedDate = MutableStateFlow(LocalDate.now())
     private val weekStart = MutableStateFlow(weekOf(LocalDate.now()))
@@ -82,6 +81,10 @@ class HabitViewModel @Inject constructor(private val repository: HabitRepository
         catch (_: Exception) { /* Persistent error and retry action are shown in the screen. */ }
     }
 
+    fun habitsForDate(date: LocalDate) = combine(repository.observeForDate(date), pendingTicks) { habits, pending ->
+        habits.map { entry -> pending[entry.habit.id to date]?.let { entry.copy(completed = it) } ?: entry }
+    }
+
     fun selectTab(tab: HabitTab) { selectedTab.value = tab }
 
     fun refreshToday(now: LocalDate = LocalDate.now()) {
@@ -113,8 +116,8 @@ class HabitViewModel @Inject constructor(private val repository: HabitRepository
      */
     fun toggleHabit(habitId: Long, date: LocalDate, currentlyDone: Boolean) {
         val key = habitId to date
-        if (key in pending.value) return
-        pending.value = pending.value + key
+        if (key in pendingTicks.value) return
+        if (date <= LocalDate.now()) pendingTicks.update { it + (key to !currentlyDone) }
         viewModelScope.launch {
             try {
                 when (repository.toggle(habitId, date, currentlyDone)) {
@@ -132,7 +135,7 @@ class HabitViewModel @Inject constructor(private val repository: HabitRepository
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { errors.send(e.message ?: "Unable to update habit. Please try again.") }
-            finally { pending.value = pending.value - key }
+            finally { pendingTicks.update { it - key } }
         }
     }
 
@@ -145,7 +148,7 @@ class HabitViewModel @Inject constructor(private val repository: HabitRepository
         }
     }
 
-    suspend fun createHabit(name: String, targetDays: Set<DayOfWeek>, isEveryDay: Boolean, reminderTime: String? = null, operationId: String? = null) {
+    suspend fun createHabit(name: String, targetDays: Set<DayOfWeek>, isEveryDay: Boolean, reminderTime: String? = null, emoji: String? = null, operationId: String? = null) {
         val habits = repository.observeHabits().first()
         repository.createHabit(
             name = name,
@@ -153,13 +156,14 @@ class HabitViewModel @Inject constructor(private val repository: HabitRepository
             isEveryDay = isEveryDay,
             order = (habits.maxOfOrNull { it.order } ?: -1) + 1,
             reminderTime = reminderTime,
+            emoji = emoji,
             operationId = operationId
         )
     }
 
-    suspend fun editHabit(habit: HabitEntity) {
+    suspend fun editHabit(habit: HabitEntity, emoji: String? = null) {
         // The backend records a dated revision while retaining the original start date.
-        repository.editHabit(habit)
+        repository.editHabit(habit, emoji)
     }
 
     /** BUG-02: Archive (soft-delete) by default. History is preserved. */

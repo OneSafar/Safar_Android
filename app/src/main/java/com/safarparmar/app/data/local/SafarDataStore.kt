@@ -8,9 +8,13 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import com.safarparmar.app.ui.ekagra.focusshield.KavachContentFeature
+import com.safarparmar.app.ui.ekagra.focusshield.KavachContentRules
+import com.safarparmar.app.ui.ekagra.focusshield.KavachWebsiteHost
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -155,6 +159,11 @@ class SafarDataStore @Inject constructor(
         val FOCUS_SHIELD_ALWAYS_ON_MODE   = booleanPreferencesKey("focus_shield_always_on_mode")
         val FOCUS_SHIELD_EMERGENCY_UNLOCK = booleanPreferencesKey("focus_shield_allow_emergency_unlock")
         val FOCUS_SHIELD_BLOCKED_PACKAGES = stringPreferencesKey("focus_shield_blocked_packages")
+        val KAVACH_REELS_ENABLED = booleanPreferencesKey("kavach_reels_enabled")
+        val KAVACH_WEBSITES_ENABLED = booleanPreferencesKey("kavach_websites_enabled")
+        val KAVACH_REELS_CONSENT = booleanPreferencesKey("kavach_reels_disclosure_v1")
+        val KAVACH_WEBSITES_CONSENT = booleanPreferencesKey("kavach_websites_disclosure_v1")
+        val KAVACH_BLOCKED_DOMAINS = stringSetPreferencesKey("kavach_blocked_domains")
         val FOCUS_SHIELD_LAST_BLOCK_COUNT = intPreferencesKey("focus_shield_last_block_count")
         val FOCUS_SHIELD_EMERGENCY_UNLOCKS_PER_SESSION = intPreferencesKey("focus_shield_emergency_unlocks_per_session")
         val FOCUS_SHIELD_EMERGENCY_UNLOCK_SECONDS      = intPreferencesKey("focus_shield_emergency_unlock_seconds")
@@ -428,6 +437,38 @@ class SafarDataStore @Inject constructor(
             val raw = prefs[Keys.FOCUS_SHIELD_BLOCKED_PACKAGES] ?: ""
             if (raw.isBlank()) emptySet() else raw.split(",").toSet()
         }
+
+    val kavachContentRules: Flow<KavachContentRules> = context.dataStore.data
+        .catch { emit(emptyPreferences()) }
+        .map {
+            KavachContentRules(
+                reelsEnabled = it[Keys.KAVACH_REELS_ENABLED] == true,
+                websitesEnabled = it[Keys.KAVACH_WEBSITES_ENABLED] == true,
+                reelsConsent = it[Keys.KAVACH_REELS_CONSENT] == true,
+                websitesConsent = it[Keys.KAVACH_WEBSITES_CONSENT] == true,
+                domains = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty(),
+            )
+        }.distinctUntilChanged()
+
+    suspend fun setKavachContentRule(feature: KavachContentFeature, enabled: Boolean, acceptDisclosure: Boolean) {
+        val (enabledKey, consentKey) = when (feature) {
+            KavachContentFeature.INSTAGRAM_REELS -> Keys.KAVACH_REELS_ENABLED to Keys.KAVACH_REELS_CONSENT
+            KavachContentFeature.WEBSITES -> Keys.KAVACH_WEBSITES_ENABLED to Keys.KAVACH_WEBSITES_CONSENT
+        }
+        context.dataStore.edit {
+            if (enabled && acceptDisclosure) it[consentKey] = true
+            it[enabledKey] = enabled && it[consentKey] == true
+        }
+    }
+
+    suspend fun addKavachBlockedDomain(input: String) {
+        val host = KavachWebsiteHost.parse(input) ?: return
+        context.dataStore.edit { it[Keys.KAVACH_BLOCKED_DOMAINS] = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty() + host }
+    }
+
+    suspend fun removeKavachBlockedDomain(host: String) {
+        context.dataStore.edit { it[Keys.KAVACH_BLOCKED_DOMAINS] = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty() - host }
+    }
 
     val focusShieldScheduleEnabled: Flow<Boolean> = context.dataStore.data
         .catch { emit(emptyPreferences()) }
@@ -955,6 +996,9 @@ class SafarDataStore @Inject constructor(
             it.remove(Keys.PREMIUM_FEATURE_FOCUS_ANALYTICS)
             it.remove(Keys.PREMIUM_FEATURE_LIVE_SESSIONS)
         }
+        com.safarparmar.app.widget.SafarWidgetStore.clear(context)
+        com.safarparmar.app.widget.SafarTodayWidget.render(context, null)
+        com.safarparmar.app.widget.SafarBentoWidget.render(context, null)
     }
 
     private suspend fun migratePlainAuthTokensToEncryptedStorage() {

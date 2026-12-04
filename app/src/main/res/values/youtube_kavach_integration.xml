@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="youtube_focus_kavach_priority">Use both together: Kavach blocks your other selected apps. YouTube Focus manages channels and Shorts, so YouTube stays out of Kavach’s block list.</string>
-    <string name="youtube_focus_enable_accessibility_first">Turn on the YouTube Focus accessibility permission before enabling protection.</string>
+    <string name="youtube_focus_enable_accessibility_first">Allow YouTube Focus access to turn on protection.</string>
     <string name="youtube_focus_connection_failed">YouTube Focus could not connect. Check its accessibility permission and try again.</string>
     <string name="youtube_focus_activation_failed">Could not enable YouTube Focus. Please try again.</string>
     <string name="youtube_focus_kavach_selection_failed">Could not update YouTube’s blocking setting. Your previous choice has been kept. Try again.</string>

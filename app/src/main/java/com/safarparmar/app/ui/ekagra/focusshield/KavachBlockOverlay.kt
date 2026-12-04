@@ -20,18 +20,19 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.content.res.Configuration
 import android.text.TextUtils
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.TextViewCompat
+import com.safarparmar.app.ui.theme.RoyalPurple
+import com.safarparmar.app.ui.theme.RoyalPurpleInk
+import com.safarparmar.app.ui.theme.RoyalPurpleMid
 
 /**
  * Draws a **bottom-sheet-style** overlay on top of any blocked app using
  * [WindowManager.addView] with [WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY].
  *
- * Visually identical to [FocusShieldBlockedBottomSheet] (blue card anchored to
- * the bottom of the screen, rounded top corners, dark scrim behind it), but
- * rendered via [WindowManager] instead of a Compose ModalBottomSheet inside
- * [com.safarparmar.app.MainActivity].
+ * Uses Safar’s Royal Purple palette for the sheet and its controls.
  *
  * This completely bypasses Android's Background Activity Launch (BAL)
  * restrictions which prevent [KavachAlwaysOnService] from calling
@@ -124,19 +125,25 @@ class KavachBlockOverlay(
         classificationOptions: List<ClassificationOption> = emptyList(),
         onQuickUnlock: ((Int) -> Unit)? = null,
         onDismiss: (() -> Unit)? = null,
+        /** Fully hide what is behind the overlay (e.g. a playing Reel) instead of a see-through scrim. */
+        opaqueBackground: Boolean = false,
+        /** Show a spinner: the sheet is reporting work in progress, not a final verdict. */
+        showProgress: Boolean = false,
     ) {
         val alreadyShowing: Boolean
         synchronized(stateLock) {
             alreadyShowing = isShowing
             if (!alreadyShowing && !accessibilityOverlay && !FocusShieldPermissionHelper.hasOverlayPermission(context)) return
             content = OverlayContent(
-                title, subtitle, buttonText, onAction, quickUnlockMinutes, classificationOptions, onQuickUnlock, onDismiss
+                title, subtitle, buttonText, onAction, quickUnlockMinutes, classificationOptions, onQuickUnlock,
+                onDismiss, opaqueBackground, showProgress
             )
             currentBlockedPackage = blockedPackage
             currentQuickUnlockOrigin = quickUnlockOrigin
             isShowing = true
         }
         mainHandler.post {
+            if (!isShowing) return@post
             if (alreadyShowing && overlayView != null) {
                 updateInternal()
             } else {
@@ -200,6 +207,7 @@ class KavachBlockOverlay(
             return
         }
         root.removeAllViews()
+        root.setBackgroundColor(scrimColor())
         val baseConfig = root.context.resources.configuration
         val uiContext = if (baseConfig.fontScale > 1.15f || baseConfig.fontScale < 0.85f) {
             val clampedConfig = Configuration(baseConfig).apply {
@@ -227,7 +235,7 @@ class KavachBlockOverlay(
 
         // ── Root: full-screen dark scrim ──
         val root = FrameLayout(uiContext).apply {
-            setBackgroundColor(Color.argb(153, 0, 0, 0))   // 60% black scrim
+            setBackgroundColor(scrimColor())
             isClickable = true      // swallow touches on the scrim
             isFocusable = true
         }
@@ -240,12 +248,13 @@ class KavachBlockOverlay(
         val density = uiContext.resources.displayMetrics.density
         val dp = { value: Int -> (value * density + 0.5f).toInt() }
 
+
         // ── Bottom sheet card ──
         val sheet = LinearLayout(uiContext).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
-                setColor(ROYAL_PURPLE)
+                setColor(RoyalPurple.toArgb())
                 cornerRadii = floatArrayOf(
                     dp(24).toFloat(), dp(24).toFloat(),   // top-left
                     dp(24).toFloat(), dp(24).toFloat(),   // top-right
@@ -319,6 +328,21 @@ class KavachBlockOverlay(
             setPadding(dp(8), 0, dp(8), if (content.classificationOptions.isNotEmpty()) dp(14) else dp(22))
         }
         sheet.addView(subtitle)
+
+        // ── Indeterminate spinner while a decision is still being made ──
+        if (content.showProgress) {
+            val spinner = android.widget.ProgressBar(uiContext).apply {
+                isIndeterminate = true
+                indeterminateTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            }
+            sheet.addView(
+                spinner,
+                LinearLayout.LayoutParams(dp(28), dp(28)).also {
+                    it.gravity = Gravity.CENTER_HORIZONTAL
+                    it.bottomMargin = dp(20)
+                },
+            )
+        }
 
         // ── Classification Chips (if present) ──
         if (content.classificationOptions.isNotEmpty()) {
@@ -451,7 +475,7 @@ class KavachBlockOverlay(
                     )
                     setPadding(dp(4), dp(4), dp(4), dp(4))
                     background = GradientDrawable().apply {
-                        setColor(QUICK_UNLOCK_PURPLE)
+                        setColor(RoyalPurpleMid.toArgb())
                         cornerRadius = dp(999).toFloat()
                     }
                     isClickable = true
@@ -519,6 +543,10 @@ class KavachBlockOverlay(
         )
     }
 
+    /** Opaque blocks hide the content behind them completely; otherwise a 60% black scrim. */
+    private fun scrimColor(): Int =
+        if (content.opaqueBackground) RoyalPurpleInk.toArgb() else Color.argb(153, 0, 0, 0)
+
     private fun isGestureNavigation(ctx: Context): Boolean = runCatching {
         Settings.Secure.getInt(ctx.contentResolver, "navigation_mode", 0) == 2
     }.getOrDefault(false)
@@ -539,13 +567,6 @@ class KavachBlockOverlay(
         runCatching { context.startActivity(homeIntent) }
     }
 
-    companion object {
-        /** Rich Deep Royal Purple (Purple 900) - Hex Code: #581C87 */
-        private val ROYAL_PURPLE = Color.parseColor("#581C87")
-        /** Slightly lighter purple for Quick Unlock buttons (Purple 700: #7E22CE) */
-        private val QUICK_UNLOCK_PURPLE = Color.parseColor("#7E22CE")
-    }
-
     private data class OverlayContent(
         val title: String,
         val subtitle: String,
@@ -555,5 +576,7 @@ class KavachBlockOverlay(
         val classificationOptions: List<ClassificationOption> = emptyList(),
         val onQuickUnlock: ((Int) -> Unit)? = null,
         val onDismiss: (() -> Unit)? = null,
+        val opaqueBackground: Boolean = false,
+        val showProgress: Boolean = false,
     )
 }

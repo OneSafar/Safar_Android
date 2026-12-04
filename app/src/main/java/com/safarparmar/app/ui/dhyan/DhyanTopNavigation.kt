@@ -4,8 +4,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import com.composables.ui.components.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,14 +40,28 @@ import com.safarparmar.app.ui.theme.isLightBackground
 
 enum class DhyanTab {
     DHYAN,
+    CALM_CENTRE,
     COURSES,
     LIVE,
 }
+
+/** The entry tab identifies the screen and keeps its tab set stable when the selection changes. */
+internal fun dhyanTabsFor(entry: DhyanTab): List<DhyanTab> =
+    when (entry) {
+        DhyanTab.DHYAN, DhyanTab.CALM_CENTRE -> buildList {
+            add(DhyanTab.DHYAN)
+            add(DhyanTab.LIVE)
+            add(DhyanTab.COURSES)
+            if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) add(DhyanTab.CALM_CENTRE)
+        }
+        DhyanTab.LIVE, DhyanTab.COURSES -> listOf(DhyanTab.COURSES, DhyanTab.LIVE)
+    }
 
 @Composable
 fun DhyanTopNavigation(
     selectedTab: DhyanTab,
     onTabSelected: (DhyanTab) -> Unit,
+    tabs: List<DhyanTab>,
     modifier: Modifier = Modifier,
 ) {
     val isLight = MaterialTheme.colorScheme.background.isLightBackground()
@@ -53,6 +76,7 @@ fun DhyanTopNavigation(
     ) {
         Row(
             modifier = Modifier
+                .selectableGroup()
                 .clip(CircleShape)
                 .background(containerBg)
                 .border(width = 0.5.dp, color = borderColor, shape = CircleShape)
@@ -60,24 +84,10 @@ fun DhyanTopNavigation(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            DhyanTabItem(
-                tab = DhyanTab.DHYAN,
-                isSelected = selectedTab == DhyanTab.DHYAN,
-                isDark = isDark,
-                onClick = { onTabSelected(DhyanTab.DHYAN) },
-            )
-            DhyanTabItem(
-                tab = DhyanTab.COURSES,
-                isSelected = selectedTab == DhyanTab.COURSES,
-                isDark = isDark,
-                onClick = { onTabSelected(DhyanTab.COURSES) },
-            )
-            DhyanTabItem(
-                tab = DhyanTab.LIVE,
-                isSelected = selectedTab == DhyanTab.LIVE,
-                isDark = isDark,
-                onClick = { onTabSelected(DhyanTab.LIVE) },
-            )
+            tabs.forEach { tab ->
+                DhyanTabItem(tab = tab, isSelected = selectedTab == tab, isDark = isDark,
+                    onClick = { onTabSelected(tab) })
+            }
         }
     }
 }
@@ -108,18 +118,30 @@ private fun DhyanTabItem(
         modifier = Modifier
             .clip(CircleShape)
             .background(bgColor)
-            .clickable(onClick = onClick)
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Icon(
+            imageVector = when (tab) {
+                DhyanTab.DHYAN -> Icons.Default.Spa
+                DhyanTab.CALM_CENTRE -> Icons.Default.Air
+                DhyanTab.COURSES -> Icons.Default.School
+                DhyanTab.LIVE -> Icons.Default.LiveTv
+            },
+            contentDescription = null,
+            tint = textColor,
+            modifier = Modifier.size(16.dp),
+        )
         Text(
             text = stringResource(
                 when (tab) {
-                    DhyanTab.DHYAN -> R.string.dhyan_deep_breaths
+                    DhyanTab.DHYAN -> R.string.module_dhyan
+                    DhyanTab.CALM_CENTRE -> R.string.nav_calm_centre
                     DhyanTab.COURSES -> R.string.dhyan_courses_label
-                    DhyanTab.LIVE -> R.string.dhyan_live_sessions_label
+                    DhyanTab.LIVE -> R.string.nav_live_sessions
                 }
             ),
             fontSize = 14.sp,

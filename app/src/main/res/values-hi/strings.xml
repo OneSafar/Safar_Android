@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sidebar_section_wellbeing">स्वास्थ्य और मन</string>
+    <string name="sidebar_section_community_resources">समुदाय और संसाधन</string>
     <!-- App -->
     <string name="app_name">SAFAR</string>
     <string name="material3_outlined_button_label">मटीरियल 3 आउटलाइन बटन</string>
@@ -67,6 +69,14 @@
     <string name="focus_shield_notification_listener_label">नोटिफिकेशन कवच</string>
     <string name="nav_live_classes">लाइव क्लासेस</string>
     <string name="nav_live_sessions">ध्यान लाइव</string>
+    <string name="nav_calm_centre">शांत केंद्र</string>
+    <string name="calm_centre_subtitle">माइंडफुल ब्रीदिंग, शांत आकाश और एम्बिएंट विजुअलाइजर्स</string>
+    <string name="nav_dhyan_calm_centre">ध्यान और शांत केंद्र</string>
+    <string name="dhyan_mindfulness_subtitle">माइंडफुलनेस, प्राणायाम और आंतरिक शांति</string>
+    <string name="dhyan_switch_to_calm_centre">शांत केंद्र पर जाएं</string>
+    <string name="dhyan_switch_to_breathing">प्राणायाम पर जाएं</string>
+    <string name="checkin_calm_recommendation_title">आपके लिए शांति का एक पल</string>
+    <string name="checkin_calm_recommendation_action">शांत केंद्र में 2 मिनट लें →</string>
     <string name="courses_live_sessions_description">लाइव क्लास में जुड़ें, आने वाले सेशन देखें और तय पढ़ाई पर वापस जाएं।</string>
     <string name="courses_live_sessions_open">खोलें →</string>
     <string name="nav_study_circle">स्टडी सर्कल</string>
@@ -232,6 +242,18 @@
     <string name="profile_save_content_description">प्रोफाइल सेव करें</string>
     <string name="profile_saved_success">प्रोफाइल सेव हो गई!</string>
     <string name="profile_photo_updated">प्रोफाइल फोटो अपडेट हो गई!</string>
+    <string name="avatar_picker_title">अपना अवतार चुनें</string>
+    <string name="avatar_picker_subtitle">70 खूबसूरत कैरेक्टर्स और मैस्कॉट्स में से चुनें</string>
+    <string name="avatar_picker_search_placeholder">नाम से अवतार खोजें…</string>
+    <string name="avatar_picker_category_all">सभी</string>
+    <string name="avatar_picker_category_characters">कैरेक्टर्स</string>
+    <string name="avatar_picker_category_animals">जानवर और मैस्कॉट</string>
+    <string name="avatar_picker_upload_custom">कस्टम फोटो लगाएं</string>
+    <string name="avatar_picker_apply">अवतार लगाएं</string>
+    <string name="avatar_picker_select_prompt">लगाने के लिए कोई अवतार चुनें</string>
+    <string name="avatar_picker_empty_title">कोई अवतार नहीं मिला</string>
+    <string name="avatar_picker_empty_desc">कोई दूसरा नाम या श्रेणी खोजकर देखें।</string>
+    <string name="avatar_picker_loading">अवतार लोड हो रहे हैं…</string>
 
     <!-- Nishtha tour overlay -->
     <string name="tour_ask_title">नमस्ते, मैं हूँ तितली</string>
@@ -710,8 +732,8 @@
     <string name="study_circle_focus_one_session">%1$s · %2$d session</string>
     <string name="study_circle_focus_sessions">%1$s · %2$d sessions</string>
     <string name="study_circle_not_focused_today">0m · आज focus नहीं किया</string>
-    <string name="study_circle_connect">Connect करें</string>
-    <string name="study_circle_connect_premium">Connect करें (Premium)</string>
+    <string name="study_circle_connect">Connect</string>
+    <string name="study_circle_connect_premium">Connect</string>
     <string name="study_circle_remove_person">%1$s को हटाएं</string>
     <string name="study_circle_one_student_connect">%1$d student connect करना चाहता है</string>
     <string name="study_circle_students_connect">%1$d students connect करना चाहते हैं</string>
@@ -899,6 +921,7 @@
     <string name="launch_choose_all">जो भी चाहिए, सब चुनें।</string>
     <string name="launch_set_up_kavach">Kavach set up करें</string>
     <string name="launch_change_later">इसे बाद में बदल सकते हैं।</string>
+    <string name="kavach_onboarding_do_it_later">मैं इसे बाद में करूँगा</string>
     <string name="launch_when_does_it_work">यह कब काम करे?</string>
     <string name="launch_protection_level">Protection level</string>
     <string name="launch_finish_setup">Setup पूरा करें</string>
@@ -943,7 +966,7 @@
     <string name="leaderboard_podium_pending">हफ़्ते का साइकल पूरा होते ही पोडियम विनर्स यहाँ दिखेंगे।</string>
     <string name="leaderboard_your_position">आपकी position</string>
     <string name="leaderboard_not_ranked">अभी rank नहीं मिला</string>
-    <string name="leaderboard_focused_this_week">इस हफ्ते %1$s focus किया</string>
+    <string name="leaderboard_focused_this_week">इस सप्ताह %1$s फ़ोकस किया</string>
     <string name="leaderboard_enter_rankings_help">Rankings में आने के लिए एक Ekagra session पूरा करें</string>
     <string name="leaderboard_live_rankings">Live rankings</string>
     <string name="leaderboard_ekagra_focus_time">Ekagra focus time</string>
@@ -1055,6 +1078,10 @@
     <string name="dhyan_phase_exhale">साँस छोड़ें</string>
     <string name="dhyan_phase_rest">आराम</string>
     <string name="dhyan_technique_pattern">%1$s · %2$s</string>
+    <string name="dhyan_technique_selected">चयनित</string>
+    <string name="dhyan_use_technique">यह तकनीक चुनें</string>
+    <string name="dhyan_view_animation">एनीमेशन देखें</string>
+    <string name="dhyan_view_animation_badge">%1$s · एनीमेशन देखें ↗</string>
     <string name="dhyan_session_length">Session length</string>
     <string name="dhyan_minutes_short">%1$d min</string>
     <string name="dhyan_breathing_techniques">Breathing techniques</string>
@@ -1631,6 +1658,9 @@
     <string name="youtube_focus_shorts">Shorts</string>
     <string name="youtube_focus_channels_allowed">Allowed channels</string>
     <string name="youtube_focus_add_channel_title">Channel को ठीक वैसे जोड़ें जैसे YouTube दिखाता है</string>
+    <string name="youtube_focus_channel_handle_placeholder">@handle या channel link</string>
+    <string name="youtube_focus_channel_name_placeholder">Channel name (optional, जैसा videos के नीचे दिखता है)</string>
+    <string name="youtube_focus_add_channel_hint">सबसे अच्छे match के लिए दोनों भरें। सबसे आसान तरीका: जब कोई video block हो, “Productive में जोड़ें” दबाएँ, दोनों अपने-आप save हो जाते हैं। Shorts हर channel के लिए blocked रहते हैं।</string>
     <string name="youtube_focus_add_channel">Channel जोड़ें</string>
     <string name="youtube_focus_no_productive_channels">अभी कोई productive channel नहीं है</string>
     <string name="youtube_focus_exact_channel_help">इस phone पर YouTube जो exact name या @handle दिखाता है, वही जोड़ें।</string>
@@ -1666,16 +1696,14 @@
     <string name="youtube_focus_protection_active">Focus protection active है।</string>
     <string name="youtube_focus_is_off">YouTube Focus बंद है</string>
     <string name="youtube_focus_turn_on_accessibility">Accessibility settings में SAFAR चालू करें।</string>
-    <string name="youtube_focus_channel_unidentified">यह channel पहचान नहीं पाए</string>
-    <string name="youtube_focus_channel_blocked">Channel block है</string>
-    <string name="youtube_focus_channel_unidentified_body">SAFAR channel name या handle नहीं पढ़ पाया। Player expand करके फिर try करें।</string>
-    <string name="youtube_focus_channel_not_allowed_body">%1$s आपकी productive list में नहीं है। देखते रहने के लिए इसे अभी add करें।</string>
+    <string name="youtube_focus_channel_unidentified">चलें, फिर से कोशिश करें</string>
+    <string name="youtube_focus_channel_blocked">पढ़ाई में मदद करने वाला वीडियो ढूँढें</string>
+    <string name="youtube_focus_channel_unidentified_body">हम इस चैनल को पहचान नहीं पाए। पीछे जाएँ और वीडियो फिर से खोलें।</string>
+    <string name="youtube_focus_channel_not_allowed_body">पिछली स्क्रीन पर लौटें, या अगर %1$s पढ़ाई में मदद करता है, तो उसे जोड़ लें।</string>
     <string name="youtube_focus_this_channel">यह channel</string>
-    <string name="youtube_focus_return_home">YouTube Home पर जाएँ</string>
     <string name="youtube_focus_add_productive">Productive में जोड़ें</string>
-    <string name="youtube_focus_shorts_blocked">YouTube Shorts block हैं</string>
-    <string name="youtube_focus_shorts_blocked_body">YouTube Focus में Shorts block रहते हैं। छोटा break चाहिए?</string>
-    <string name="youtube_focus_tap_home_to_finish">वापस जाने के लिए YouTube Home tap करें।</string>
+    <string name="youtube_focus_shorts_blocked">जहाँ थे, वहीं से शुरू करें</string>
+    <string name="youtube_focus_shorts_blocked_body">पीछे जाकर अपना काम जारी रखें। थोड़ा आराम चाहिए? छोटा सा ब्रेक लें।</string>
     <string name="common_options">Options</string>
     <string name="common_rename">नाम बदलें</string>
     <string name="common_export">Export करें</string>
@@ -1910,7 +1938,7 @@
     <string name="planner_make_new_dates">नई study dates बनाएँ</string>
     <string name="planner_change_order_size">Order या topic size बदलें</string>
     <string name="planner_what_change">आप क्या बदलना चाहते हैं?</string>
-    <string name="planner_change_option_body">एक option चुनें। Save करने तक आपका plan नहीं बदलेगा।</string>
+    <string name="planner_change_option_body">चुनें कि आप क्या बदलना चाहते हैं।</string>
     <string name="planner_change_plan_details">Plan details बदलें</string>
     <string name="common_move_up">ऊपर करें</string>
     <string name="common_move_down">नीचे करें</string>

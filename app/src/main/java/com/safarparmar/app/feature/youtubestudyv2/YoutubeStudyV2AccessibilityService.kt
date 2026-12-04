@@ -6,6 +6,7 @@ import android.accessibilityservice.GestureDescription
 import android.graphics.Path
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.media.AudioManager
@@ -17,9 +18,20 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.accessibility.AccessibilityNodeInfo
 import com.safarparmar.app.BuildConfig
+import com.safarparmar.app.MainActivity
 import com.safarparmar.app.feature.youtubeinsights.YoutubeInsightsRepository
+import com.safarparmar.app.notifications.NotificationDeepLinkHandler
 import com.safarparmar.app.ui.ekagra.focusshield.KavachBlockOverlay
+import com.safarparmar.app.ui.ekagra.focusshield.KavachContentFeature
+import com.safarparmar.app.ui.ekagra.focusshield.KavachContentMonitor
+import com.safarparmar.app.ui.ekagra.focusshield.KavachContentRules
 import com.safarparmar.app.ui.ekagra.focusshield.FocusShieldRepository
+import com.safarparmar.app.ui.ekagra.focusshield.afterContentOverlayRemoved
+import com.safarparmar.app.ui.ekagra.focusshield.foregroundContentRoot
+import com.safarparmar.app.ui.navigation.Routes
+import androidx.compose.ui.graphics.toArgb
+import com.safarparmar.app.ui.theme.RoyalPurpleDark
+import com.safarparmar.app.ui.theme.RoyalPurpleDeep
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +42,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 /**
  * Channel decisions follow a video tap or a restored, identified watch page.
@@ -48,14 +63,25 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     private val session = YoutubeStudyV2Session()
     private var classificationObserver: Job? = null
     private var enabledObserver: Job? = null
+    private var contentObserver: Job? = null
+    private val contentMonitor by lazy {
+        KavachContentMonitor(
+            service = this,
+            handler = handler,
+            screenAvailable = { screenIsInteractive() && !blockOverlayVisible },
+            wholeAppBlocked = { focusShieldRepository.isWholeAppBlocked(it) },
+            returnToSafar = { openSafar(Routes.FOCUS_SHIELD) },
+        )
+    }
     private val overlay by lazy { KavachBlockOverlay(this, accessibilityOverlay = true) }
+    private val blockedAudio by lazy { com.safarparmar.app.ui.ekagra.focusshield.BlockedContentAudio(this) }
     private var latestDetectionReport: YoutubeDetectionReport? = null
     private var firstStableRead: YoutubeV2Observation? = null
     @Volatile private var lastEvaluatedKey: String? = null
     @Volatile private var evaluationGeneration = 0L
-    private var returningHome = false
+    private var navigatingFromBlock = false
     private val blockDismissal = YoutubeBlockDismissal()
-    private var verifiedVideoTitle: String? = null
+    private var verifiedVideo: YoutubeVerifiedVideo? = null
     private val fullscreenTransition = YoutubeFullscreenTransition()
     private var fullscreenMissingSinceMs: Long? = null
     private var fullscreenHudRevealAtMs = 0L
@@ -64,9 +90,18 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     private var fullscreenSidePanelDismissAtMs = 0L
     private var fullscreenSidePanelDismissAttempts = 0
     private var fullscreenSidePanelDismissInFlight = false
+    // Next was tapped inside fullscreen while a productive video was verified.
+    private var fullscreenCarryFromNextTap = false
+    // One exit-fullscreen attempt per unidentified fullscreen episode.
+    private var fullscreenExitAttempted = false
+    // Owner seen on the watch page but not yet evaluated. Lets a floating
+    // player that appears in the meantime wait for the result.
+    private var floatingCandidate: YoutubeV2Observation? = null
+    private var floatingCandidateAtMs = 0L
+    private var floatingEvaluationJob: Job? = null
     private var ignoreHudRevealClickUntilMs = 0L
     private var pausedForFullscreenIdentity = false
-    private var homeNavigationGeneration = 0L
+    private var blockNavigationGeneration = 0L
     private var pendingEvaluationKey: String? = null
     private var evaluationJob: Job? = null
     private var savingAllowlistEntry = false
@@ -80,6 +115,10 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             "t=${SystemClock.elapsedRealtime()} tapAgeMs=${if (lastYoutubeTapMs > 0) SystemClock.elapsedRealtime() - lastYoutubeTapMs else -1} $message")
     }
     private var blockOverlayVisible = false
+    private var youtubeBlockWindowId: Int? = null
+    private var blockShownAtMs = 0L
+    private var blockMisses = 0
+    private var lastWatchWindowId: Int? = null
     private var ownerMissingSinceMs: Long? = null
     private var ownerRecoveryAttempts = 0
     private var pendingYoutubeClickAtMs: Long? = null
@@ -109,8 +148,14 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                     youtubeForeground = isYoutubeOverlayHostVisible(),
                 )
             ) {
-                dismissBlockOverlaySilently()
+                // Window bookkeeping lags behind our own overlay, so a single
+                // miss is usually transient. Dismissing on it makes the block
+                // screen blink and shows the video again.
+                if (blockOverlayMissConfirmed(blockMisses.also { blockMisses = it + 1 })) {
+                    dismissBlockOverlaySilently()
+                }
             } else if (preferences.enabled.value) {
+                blockMisses = 0
                 // Window lookup is cheap. The in-app mini-player needs a full
                 // node-tree traversal and is handled from parsed observations.
                 enforceYoutubePip()
@@ -135,15 +180,18 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     private val analyticsHeartbeat = object : Runnable {
         override fun run() {
             handler.postDelayed(this, ANALYTICS_HEARTBEAT_MS)
+            contentMonitor.scan()
             if (!preferences.enabled.value) {
                 stopAnalytics()
                 return
             }
-            if (returningHome || blockOverlayVisible) return
-            if (!isYoutubeVisible()) {
-                stopAnalytics()
-                return
+            if (blockOverlayVisible && screenIsInteractive()) {
+                youtubeWindowRoot()?.takeIf { it.windowId == youtubeBlockWindowId }?.let {
+                    blockedAudio.silence(it)
+                    pauseMedia()
+                }
             }
+            if (navigatingFromBlock || blockOverlayVisible) return
             // YouTube occasionally changes the watch page without sending a
             // useful accessibility event. Process the watchdog snapshot now;
             // scheduling another debounced read added several seconds on some
@@ -155,6 +203,17 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         isConnected = true
+        _connection.value = true
+        contentObserver?.cancel()
+        contentObserver = scope.launch(Dispatchers.Main.immediate) {
+            combine(preferences.enabled, focusShieldRepository.contentRules) { enabled, content ->
+                enabled to content
+            }.collect { (enabled, content) ->
+                updateContentEventScope(enabled, content)
+                contentMonitor.setRules(content)
+                if (enabled) scheduleRead(0L)
+            }
+        }
         enabledObserver?.cancel()
         enabledObserver = scope.launch(Dispatchers.Main.immediate) {
             preferences.enabled.collect { enabled ->
@@ -188,7 +247,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                 }
                 lastWatchedClassification = currentClassification
                 if (currentClassification != YoutubeChannelClassification.PRODUCTIVE) {
-                    verifiedVideoTitle = null
+                    verifiedVideo = null
                 }
                 // Invalidate both cached and in-flight decisions after a saved rule
                 // change. The next stable read uses the updated local allowlist.
@@ -202,6 +261,9 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         if (preferences.enabled.value) {
             preferences.recordAccessibilityHeartbeat()
             YoutubeStudyV2GuardService.start(this)
+            // A restore at app start may have given up before Android connected
+            // this service. Finish it now and clear the "connection" error.
+            focusShieldRepository.onYoutubeMonitorConnected()
         }
         handler.removeCallbacks(pipMonitor)
         handler.post(pipMonitor)
@@ -212,9 +274,8 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        contentMonitor.requestScan()
         if (!preferences.enabled.value) {
-            stopAnalytics()
-            YoutubeStudyV2GuardService.stop(this)
             return
         }
         if (event?.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE &&
@@ -226,15 +287,14 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                 evaluationGeneration++
                 evaluationJob?.cancel()
                 pendingEvaluationKey = null
-                homeNavigationGeneration++
-                returningHome = false
-                blockOverlayVisible = false
-                overlay.dismiss()
+                blockNavigationGeneration++
+                navigatingFromBlock = false
+                dismissBlockOverlaySilently()
                 beginShortsTap()
                 return
             }
         }
-        if (returningHome || blockOverlayVisible) return
+        if (navigatingFromBlock || blockOverlayVisible) return
         // PiP belongs to a separate window even while another app has focus.
         // Avoid a full mini-player tree scan on every accessibility event.
         if (enforceYoutubePip()) return
@@ -272,7 +332,11 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             } else if (isVideoCardClick(event) ||
                 isFullscreenPlaybackChangeControl(sourceId, sourceLabel)
             ) {
+                val carryProductive = isFullscreenPlaybackChangeControl(sourceId, sourceLabel) &&
+                    lastWatchedClassification == YoutubeChannelClassification.PRODUCTIVE &&
+                    verifiedVideo != null
                 beginVideoTap(clickAtMs)
+                fullscreenCarryFromNextTap = carryProductive
                 scheduleRead(CLICK_TRANSITION_MS)
             } else {
                 // YouTube does not consistently label video-card clicks across
@@ -304,8 +368,8 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         // Android interrupts accessibility feedback without unbinding this service.
         // Retain the verified owner and connection, and resume monitoring afterward.
-        homeNavigationGeneration++
-        returningHome = false
+        blockNavigationGeneration++
+        navigatingFromBlock = false
         evaluationGeneration++
         evaluationJob?.cancel()
         pendingEvaluationKey = null
@@ -314,6 +378,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         confirmationKey = null
         lastEvaluatedKey = null
         dismissBlockOverlaySilently()
+        contentMonitor.clear()
         stopAnalytics()
         if (preferences.enabled.value) scheduleRead(0L)
     }
@@ -333,6 +398,10 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
 
     private fun stopRuntime() {
         isConnected = false
+        _connection.value = false
+        contentObserver?.cancel()
+        contentObserver = null
+        contentMonitor.setRules(KavachContentRules())
         YoutubeStudyV2GuardService.stop(this)
         enabledObserver?.cancel()
         enabledObserver = null
@@ -344,13 +413,23 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         clearPlaybackState()
     }
 
+    private fun updateContentEventScope(youtubeEnabled: Boolean, rules: KavachContentRules) {
+        val targets = buildList {
+            if (youtubeEnabled) add(YoutubeStudyV2Parser.YOUTUBE_PACKAGE)
+            KavachContentFeature.entries.filter(rules::canInspect).forEach { add(it.targetPackage) }
+        }
+        val config = serviceInfo
+        config.packageNames = targets.ifEmpty { listOf(packageName) }.toTypedArray()
+        setServiceInfo(config)
+    }
+
     /** Disabling Focus clears its overlay and pending decisions without unbinding accessibility. */
     private fun clearPlaybackState() {
-        homeNavigationGeneration++
+        blockNavigationGeneration++
         evaluationJob?.cancel()
         confirmation?.let(handler::removeCallbacks)
         confirmationKey = null
-        returningHome = false
+        navigatingFromBlock = false
         handler.removeCallbacks(debounce)
         scheduledReadAtMs = Long.MAX_VALUE
         evaluationGeneration++
@@ -359,12 +438,13 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         ownerMissingSinceMs = null
         pendingYoutubeClickAtMs = null
         fullscreenTransition.clear()
-        verifiedVideoTitle = null
+        verifiedVideo = null
         lastWatchedChannelId = null
         lastWatchedDisplayName = null
         lastWatchedExactHandle = null
         lastWatchedClassification = null
         pendingEvaluationKey = null
+        lastWatchWindowId = null
         fullscreenMissingSinceMs = null
         fullscreenHudRevealAttempts = 0
         fullscreenHudRevealInFlight = false
@@ -373,9 +453,11 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         fullscreenSidePanelDismissInFlight = false
         pausedForFullscreenIdentity = false
         savingAllowlistEntry = false
-        blockOverlayVisible = false
+        fullscreenCarryFromNextTap = false
+        fullscreenExitAttempted = false
+        clearFloatingCandidate()
         session.onBrowsing()
-        overlay.dismiss()
+        dismissBlockOverlaySilently()
         stopAnalytics()
     }
 
@@ -394,12 +476,17 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     }
 
     private fun captureFirstRead() {
-        if (returningHome || blockOverlayVisible) return
+        if (navigatingFromBlock || blockOverlayVisible) return
         if (!preferences.enabled.value) return stopAnalytics()
-        if (!isYoutubeVisible()) return stopAnalytics()
+        if (!screenIsInteractive()) return stopAnalytics()
         // Android PiP is discoverable without walking YouTube's node tree.
         if (enforceYoutubePip()) return
-        val observation = readObservation()
+        val window = youtubeWindowRoot() ?: return stopAnalytics()
+        if (lastWatchWindowId != null && lastWatchWindowId != window.windowId &&
+            !fullscreenTransition.isLayoutTransitionPending(SystemClock.elapsedRealtime())
+        ) clearPlaybackState()
+        lastWatchWindowId = window.windowId
+        val observation = readObservation(window)
         if (observation.kind == YoutubeV2ContentKind.NON_PLAYBACK &&
             fullscreenTransition.isLayoutTransitionPending(SystemClock.elapsedRealtime())) {
             scheduleRead(CLICK_TRANSITION_MS)
@@ -414,12 +501,15 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             return
         }
         if (observation.fullscreen && !observation.hasOwnerEvidence &&
-            canRetainFullscreenPermission(verifiedVideoTitle, observation.title, lastWatchedClassification)) {
+            canRetainFullscreenPermission(verifiedVideo?.title, observation.title, lastWatchedClassification)) {
             heartbeatAnalytics()
             return
         }
+        val carryOver = canCarryFullscreenPermission(
+            observation, verifiedVideo, lastWatchedClassification, fullscreenCarryFromNextTap,
+        )
         if (observation.kind == YoutubeV2ContentKind.VIDEO && !observation.adPlaying &&
-            !observation.hasOwnerEvidence && recoverHiddenOwner(observation)) return
+            !observation.hasOwnerEvidence && recoverHiddenOwner(observation, keepPlaying = carryOver)) return
         if (observation.hasOwnerEvidence) ownerRecoveryAttempts = 0
         if (observation.fullscreen && !observation.hasOwnerEvidence) {
             val now = SystemClock.elapsedRealtime()
@@ -431,7 +521,9 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                 scheduleRead(150L)
                 return
             }
-            if (!pausedForFullscreenIdentity) {
+            // A video that follows a verified productive one keeps playing
+            // while it is identified. Anything else waits paused.
+            if (!carryOver && !pausedForFullscreenIdentity) {
                 pauseMedia()
                 pausedForFullscreenIdentity = true
             }
@@ -454,8 +546,12 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                 fullscreenHudRevealAttempts >= MAX_FULLSCREEN_HUD_REVEALS &&
                 !fullscreenHudRevealInFlight
             ) {
+                // Leaving fullscreen shows the portrait owner row. That gets a
+                // normal evaluation, and a block from there has an Allow button.
+                if (!fullscreenExitAttempted && exitFullscreenToIdentify()) return
                 lastWatchedClassification = null
-                verifiedVideoTitle = null
+                verifiedVideo = null
+                fullscreenCarryFromNextTap = false
                 block("This channel")
                 return
             }
@@ -468,7 +564,11 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         fullscreenSidePanelDismissAtMs = 0L
         fullscreenSidePanelDismissAttempts = 0
         fullscreenSidePanelDismissInFlight = false
-        if (observation.watchScreenConfirmed && lastEvaluatedKey != observation.stableKey) {
+        fullscreenExitAttempted = false
+        fullscreenCarryFromNextTap = false
+        if (observation.watchScreenConfirmed && lastEvaluatedKey != observation.stableKey &&
+            !retainsVerifiedPermission(verifiedVideo, observation, lastWatchedClassification)
+        ) {
             // Autoplay can change the video without a tap. Until the new owner
             // is evaluated, do not carry a productive decision into PiP.
             lastWatchedClassification = null
@@ -483,10 +583,11 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             observation.kind == YoutubeV2ContentKind.VIDEO &&
             observation.watchScreenConfirmed &&
             session.state == YoutubeStudyV2Session.State.BROWSING &&
-            pendingClick != null &&
-            now - pendingClick <= GENERIC_CLICK_TRANSITION_WINDOW_MS
+            // Without a tap, only a watch page that can be restored starts a
+            // session. A feed surface that merely parses as a player must not.
+            (pendingClick != null || observation.canResumeWatchSession)
         ) {
-            beginVideoTap(pendingClick)
+            beginVideoTap(pendingClick ?: now)
         }
         if (!observation.watchScreenConfirmed) {
             recordAnalytics(null, YoutubeInsightsRepository.CATEGORY_UNIDENTIFIED, false)
@@ -501,7 +602,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             }
             return
         }
-        if (observation.kind == YoutubeV2ContentKind.VIDEO && observation.adPlaying) {
+        if (observation.kind == YoutubeV2ContentKind.VIDEO && observation.adPlaying && !observation.hasOwnerEvidence) {
             // An ad can replace the title/owner nodes while a decision for the
             // underlying video is waiting for confirmation. Cancel that work so
             // advertiser metadata can never produce a channel-block sheet.
@@ -516,6 +617,26 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             ownerMissingSinceMs = null
             firstStableRead = null
             scheduleRead(OWNER_EVIDENCE_RETRY_MS)
+            return
+        }
+        if (retainsVerifiedPermission(verifiedVideo, observation, lastWatchedClassification)) {
+            // Same allowed video. Only part of its owner evidence is visible
+            // now (scrolling, header re-render). Keep the decision instead of
+            // re-checking with weaker evidence.
+            verifiedVideo = verifiedVideo?.mergedWith(observation)
+            confirmation?.let(handler::removeCallbacks)
+            confirmation = null
+            confirmationKey = null
+            ownerMissingSinceMs = null
+            firstStableRead = null
+            lastEvaluatedKey = observation.stableKey
+            if (pausedForFullscreenIdentity) {
+                resumeMedia()
+                pausedForFullscreenIdentity = false
+            }
+            if (!analyticsOpen) {
+                recordAnalytics(lastWatchedChannelId, YoutubeInsightsRepository.CATEGORY_PRODUCTIVE, false)
+            }
             return
         }
         if (observation.kind == YoutubeV2ContentKind.VIDEO && !observation.hasOwnerEvidence) {
@@ -533,8 +654,14 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
 
         // Fast-path evaluation: owner evidence is confirmed
         firstStableRead = observation
+        if (observation.kind == YoutubeV2ContentKind.VIDEO && observation.hasOwnerEvidence &&
+            !observation.adPlaying && lastEvaluatedKey != observation.stableKey
+        ) {
+            if (floatingCandidate?.stableKey != observation.stableKey) floatingCandidateAtMs = now
+            floatingCandidate = observation
+        }
         val generation = evaluationGeneration
-        val candidateKey = "$generation:${observation.stableKey}"
+        val candidateKey = "$generation:${observation.windowId}:${observation.stableKey}"
         if (confirmationKey == candidateKey) return
         confirmation?.let(handler::removeCallbacks)
         confirmationKey = candidateKey
@@ -546,14 +673,19 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     }
 
     private fun captureConfirmation(first: YoutubeV2Observation, generation: Long) {
-        if (generation != evaluationGeneration || !preferences.enabled.value || blockOverlayVisible || returningHome) return
+        if (generation != evaluationGeneration || !preferences.enabled.value || blockOverlayVisible || navigatingFromBlock) return
         val second = readObservation()
-        if (second.stableKey != first.stableKey || !second.watchScreenConfirmed) {
+        if (second.windowId != first.windowId || second.stableKey != first.stableKey || !second.watchScreenConfirmed) {
             firstStableRead = null
             scheduleRead(DEBOUNCE_MS)
             return
         }
-        session.acceptStable(second, SystemClock.elapsedRealtime())
+        if (!session.acceptStable(second, SystemClock.elapsedRealtime()) &&
+            session.state != YoutubeStudyV2Session.State.MONITORING
+        ) {
+            firstStableRead = null
+            return
+        }
         if (session.isAlreadyEvaluated(second.stableKey, lastEvaluatedKey)) {
             if (pausedForFullscreenIdentity && lastWatchedClassification == YoutubeChannelClassification.PRODUCTIVE) {
                 resumeMedia()
@@ -564,18 +696,22 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             }
             return
         }
-        if (pendingEvaluationKey == "$generation:${second.stableKey}") return
+        if (pendingEvaluationKey == "$generation:${second.windowId}:${second.stableKey}") return
         lastEvaluatedKey = second.stableKey
         decide(second, generation)
     }
 
     private fun decide(observation: YoutubeV2Observation, generation: Long) {
+        if (!observation.hasOwnerEvidence && !observation.fullscreen) {
+            firstStableRead = null
+            scheduleRead(OWNER_EVIDENCE_RETRY_MS)
+            return
+        }
         blockDismissal.onVideoEntered()
-        val requestKey = "$generation:${observation.stableKey}"
+        val requestKey = "$generation:${observation.windowId}:${observation.stableKey}"
         pendingEvaluationKey = requestKey
         val handle = observation.exactHandle
         val displayName = observation.displayName ?: handle ?: "This channel"
-        android.util.Log.d("YTV2_DEBUG", "allowlist check: title='${observation.title}' handle='$handle' display='$displayName'")
         evaluationJob?.cancel()
         evaluationJob = scope.launch {
             val evaluationStartedAtMs = SystemClock.elapsedRealtime()
@@ -587,17 +723,22 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                         (SystemClock.elapsedRealtime() - evaluationStartedAtMs),
                 )
                 withContext(Dispatchers.Main) {
-                    if (!preferences.enabled.value || !isYoutubeVisible() || returningHome ||
-                        generation != evaluationGeneration || readObservation().stableKey != observation.stableKey) return@withContext
+                    if (!preferences.enabled.value || !screenIsInteractive() || navigatingFromBlock ||
+                        generation != evaluationGeneration) return@withContext
+                    val current = readObservation()
+                    if (current.windowId != observation.windowId || current.stableKey != observation.stableKey) return@withContext
                     applied = true
+                    clearFloatingCandidate()
                     lastWatchedChannelId = evaluation.channelId
                     lastWatchedDisplayName = displayName
                     lastWatchedExactHandle = handle
                     lastWatchedClassification = evaluation.classification
-                    verifiedVideoTitle = observation.title.takeIf { evaluation.decision == YoutubeV2RuntimeDecision.ALLOW }
+                    verifiedVideo = YoutubeVerifiedVideo.from(observation)
+                        .takeIf { evaluation.decision == YoutubeV2RuntimeDecision.ALLOW }
                     lastEvaluatedKey = observation.stableKey
                     if (evaluation.decision == YoutubeV2RuntimeDecision.ALLOW) {
                         fullscreenTransition.markVerified(observation)
+                        blockedAudio.release()
                         blockOverlayVisible = false
                         overlay.dismiss()
                         if (pausedForFullscreenIdentity) resumeMedia()
@@ -619,7 +760,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                         if (!applied && lastEvaluatedKey == observation.stableKey) {
                             lastEvaluatedKey = null
                             trace("EVALUATION discarded; scheduling fresh read")
-                            if (preferences.enabled.value && !returningHome && !blockOverlayVisible) scheduleRead(0L)
+                            if (preferences.enabled.value && !navigatingFromBlock && !blockOverlayVisible) scheduleRead(0L)
                         }
                     }
                 }
@@ -627,30 +768,182 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun dismissToHome() {
-        trace("ACTION return_home")
-        if (!blockOverlayVisible) return
-        blockOverlayVisible = false
-        blockDismissal.onReturnHome()
-        navigateToYoutubeHome()
+    private fun leaveBlockedPlayback(windowId: Int, shorts: Boolean = false) {
+        if (navigatingFromBlock || !preferences.enabled.value) return
+        blockDismissal.onBlockAcknowledged()
+        lastEvaluatedKey = null
+        navigatingFromBlock = true
+        val generation = ++blockNavigationGeneration
+
+        val pip = youtubePipWindow()?.takeIf { it.id == windowId }
+        if (pip != null) {
+            handler.post {
+                if (generation != blockNavigationGeneration) return@post
+                val foreground = foregroundContentRoot(allowOwnOverlay = true)?.packageName?.toString()
+                if (preferences.enabled.value && screenIsInteractive() &&
+                    launcherPackageName != null && foreground == launcherPackageName
+                ) {
+                    youtubePipWindow()?.takeIf { it.id == windowId }?.root
+                        ?.performAction(AccessibilityNodeInfo.ACTION_DISMISS)
+                }
+                finishYoutubeNavigation(generation)
+            }
+            return
+        }
+
+        afterContentOverlayRemoved(handler, YoutubeStudyV2Parser.YOUTUBE_PACKAGE, windowId,
+            stillCurrent = { generation == blockNavigationGeneration }) { root ->
+            if (root != null && preferences.enabled.value && screenIsInteractive()) {
+                exitYoutubeSurface(root, shorts)
+                verifyBlockedSurfaceLeft(generation, windowId, shorts, attempt = 1)
+            } else {
+                finishYoutubeNavigation(generation)
+            }
+        }
     }
+
+    /**
+     * The Shorts player is a top-level destination: Back keeps the viewer on
+     * Shorts, so the sheet comes straight back. YouTube's own Home tab leaves
+     * it. Back stays right for a watch page, which has somewhere to go back to.
+     */
+    private fun exitYoutubeSurface(root: AccessibilityNodeInfo, shorts: Boolean) {
+        if (shorts && tapYoutubeHomeTab(root)) return
+        performGlobalAction(GLOBAL_ACTION_BACK)
+    }
+
+    /** YouTube renames its pivot ids between releases, so labels are the fallback. */
+    private fun tapYoutubeHomeTab(root: AccessibilityNodeInfo): Boolean {
+        val byId = root
+            .findAccessibilityNodeInfosByViewId("${YoutubeStudyV2Parser.YOUTUBE_PACKAGE}:id/pivot_home")
+            .firstOrNull { it.isVisibleToUser }
+        if (clickSelfOrParent(byId)) return true
+        val window = Rect().also(root::getBoundsInScreen)
+        if (window.isEmpty) return false
+        val strip = window.bottom - window.height() * 0.14f
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var inspected = 0
+        while (queue.isNotEmpty() && inspected++ < MAX_NODES) {
+            val node = queue.removeFirst()
+            val bounds = Rect().also(node::getBoundsInScreen)
+            if (node.isVisibleToUser && bounds.centerY() >= strip) {
+                val label = (node.contentDescription ?: node.text)?.toString()
+                    ?.trim()?.lowercase()?.substringBefore(',')?.trim()
+                if (label in HOME_TAB_LABELS && clickSelfOrParent(node)) return true
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
+        }
+        return false
+    }
+
+    private fun clickSelfOrParent(node: AccessibilityNodeInfo?): Boolean {
+        var candidate = node ?: return false
+        repeat(4) {
+            if (candidate.isClickable) return candidate.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            candidate = candidate.parent ?: return false
+        }
+        return false
+    }
+
+    /**
+     * Without this check the sheet is dismissed, the same screen is detected
+     * again and the block returns. Retry, then leave YouTube rather than loop.
+     */
+    private fun verifyBlockedSurfaceLeft(generation: Long, windowId: Int, shorts: Boolean, attempt: Int) {
+        handler.postDelayed({
+            if (generation != blockNavigationGeneration) return@postDelayed
+            if (!preferences.enabled.value || !screenIsInteractive() ||
+                !stillOnBlockedSurface(windowId, shorts)
+            ) {
+                finishYoutubeNavigation(generation)
+                return@postDelayed
+            }
+            if (attempt < MAX_LEAVE_ATTEMPTS) {
+                youtubeWindowRoot(allowOwnOverlay = false)?.let { exitYoutubeSurface(it, shorts) }
+                verifyBlockedSurfaceLeft(generation, windowId, shorts, attempt + 1)
+            } else {
+                trace("LEAVE exhausted shorts=$shorts; going home")
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                finishYoutubeNavigation(generation)
+            }
+        }, LEAVE_VERIFY_DELAY_MS)
+    }
+
+    private fun stillOnBlockedSurface(windowId: Int, shorts: Boolean): Boolean {
+        val root = youtubeWindowRoot(allowOwnOverlay = false) ?: return false
+        if (root.windowId != windowId) return false
+        val observation = readObservation(root)
+        return if (shorts) {
+            observation.kind == YoutubeV2ContentKind.SHORTS
+        } else {
+            observation.kind == YoutubeV2ContentKind.VIDEO && observation.watchScreenConfirmed
+        }
+    }
+
+    private fun finishYoutubeNavigation(generation: Long) {
+        handler.postDelayed({
+            if (generation == blockNavigationGeneration) {
+                navigatingFromBlock = false
+                scheduleRead(0L)
+            }
+        }, CLICK_TRANSITION_MS)
+    }
+
+    /** Record when a block sheet went up so it cannot be torn down a frame later. */
+    private fun markBlockOverlayShown() {
+        if (!blockOverlayVisible || !overlay.isShowing) blockShownAtMs = SystemClock.uptimeMillis()
+        blockMisses = 0
+    }
+
+    /**
+     * True once the block sheet has really outlived its target: the sheet has
+     * been up long enough and several consecutive checks agree it should go.
+     */
+    private fun blockOverlayMissConfirmed(previousMisses: Int): Boolean =
+        SystemClock.uptimeMillis() - blockShownAtMs >= MIN_BLOCK_VISIBLE_MS &&
+            previousMisses + 1 >= BLOCK_MISSES_BEFORE_DISMISS
 
     private fun dismissBlockOverlaySilently() {
         if (!blockOverlayVisible && !overlay.isShowing) return
+        blockMisses = 0
+        // The sheet is being taken down without a verdict of its own (app switch,
+        // screen off). The same video must be judged again when it comes back,
+        // otherwise it resumes unblocked.
+        lastEvaluatedKey = null
         blockOverlayVisible = false
+        youtubeBlockWindowId = null
+        blockedAudio.release()
         overlay.dismiss()
     }
 
+    private fun openSafar(route: String) {
+        runCatching {
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(NotificationDeepLinkHandler.EXTRA_ROUTE, route))
+        }
+    }
+
+    
+    
+    
+    
     private fun block(
         displayName: String? = null,
         allowReference: String? = null,
         expectedVideoKey: String? = null,
+        pipWindowId: Int? = null,
     ) {
-        if (returningHome) return
+        if (navigatingFromBlock || !preferences.enabled.value) return
+        val windowId = pipWindowId ?: youtubeWindowRoot()?.windowId ?: return
+        youtubeBlockWindowId = windowId
         stopAnalytics()
         pauseMedia()
         focusShieldRepository.recordBlockedHit(YoutubeStudyV2Parser.YOUTUBE_PACKAGE)
+        markBlockOverlayShown()
         blockOverlayVisible = true
+        pauseMedia()
         trace("SHEET not_allowlisted")
         val identifiedReference = allowReference?.takeIf { it.isNotBlank() }
         val detectionReport = latestDetectionReport
@@ -661,14 +954,14 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             } else {
                 getString(R.string.youtube_focus_channel_not_allowed_body, displayName ?: getString(R.string.youtube_focus_this_channel))
             },
-            buttonText = getString(R.string.youtube_focus_return_home),
-            onAction = { overlay.dismiss() },
+            buttonText = getString(R.string.common_back),
+            onAction = { leaveBlockedPlayback(windowId) },
             classificationOptions = identifiedReference?.let { reference ->
                 listOf(
                     KavachBlockOverlay.ClassificationOption(
                         label = getString(R.string.youtube_focus_add_productive),
-                        backgroundColor = Color.argb(210, 46, 90, 39),
-                        strokeColor = Color.parseColor("#65A30D"),
+                        backgroundColor = RoyalPurpleDeep.toArgb(),
+                        strokeColor = RoyalPurpleDark.toArgb(),
                         textColor = Color.WHITE,
                         onSelected = { addBlockedChannelToAllowlist(reference, displayName, expectedVideoKey) },
                         dismissOnSelect = false,
@@ -684,7 +977,8 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                     dismissOnSelect = false,
                 ))
             }.orEmpty(),
-            onDismiss = { dismissToHome() },
+            onDismiss = ::clearBlockedPlaybackOverlay,
+            opaqueBackground = true,
         )
     }
 
@@ -727,9 +1021,10 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         expectedVideoKey: String?,
     ) {
         if (savingAllowlistEntry) return
+        val windowId = youtubeBlockWindowId
         savingAllowlistEntry = true
         scope.launch {
-            val result = repository.resolveAndAllow(reference)
+            val result = repository.resolveAndAllow(reference, displayName)
             withContext(Dispatchers.Main) {
                 savingAllowlistEntry = false
                 if (result.isFailure) {
@@ -740,31 +1035,41 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                     ).show()
                     return@withContext
                 }
-                if (!blockOverlayVisible || returningHome) return@withContext
+                if (!blockOverlayVisible || navigatingFromBlock || youtubeBlockWindowId != windowId ||
+                    !isYoutubeOverlayHostVisible()) return@withContext
                 evaluationGeneration++
                 evaluationJob?.cancel()
                 pendingEvaluationKey = null
                 val current = readObservation()
+                val sameFloatingPlayback = expectedVideoKey == null &&
+                    reference == (lastWatchedExactHandle ?: lastWatchedDisplayName) &&
+                    (youtubePipWindow()?.id == windowId ||
+                        (current.windowId == windowId && current.kind == YoutubeV2ContentKind.MINI_PLAYER))
+                dismissBlockOverlaySilently()
+                val sameWatchPlayback = expectedVideoKey != null && current.windowId == windowId &&
+                    current.stableKey == expectedVideoKey && current.watchScreenConfirmed && !current.adPlaying
+                if (!sameWatchPlayback && !sameFloatingPlayback) {
+                    lastEvaluatedKey = null
+                    scheduleRead(0L)
+                    return@withContext
+                }
                 val channel = result.getOrThrow().channel
                 lastWatchedChannelId = channel.channelId
                 lastWatchedDisplayName = displayName ?: channel.displayName
                 lastWatchedExactHandle = reference.takeIf { it.startsWith('@') }
                 lastWatchedClassification = YoutubeChannelClassification.PRODUCTIVE
-                blockOverlayVisible = false
-                overlay.dismiss()
-                if (isYoutubeVisible() && expectedVideoKey != null && current.stableKey == expectedVideoKey) {
-                    verifiedVideoTitle = current.title
-                    fullscreenTransition.markVerified(current)
-                    val now = SystemClock.elapsedRealtime()
-                    session.onVideoTap(now)
-                    session.acceptStable(current, now)
-                    resumeMedia()
-                    recordAnalytics(channel.channelId, YoutubeInsightsRepository.CATEGORY_PRODUCTIVE, false)
-                    lastEvaluatedKey = current.stableKey
-                } else {
-                    lastEvaluatedKey = null
+                if (sameFloatingPlayback) {
                     scheduleRead(0L)
+                    return@withContext
                 }
+                verifiedVideo = YoutubeVerifiedVideo.from(current)
+                fullscreenTransition.markVerified(current)
+                val now = SystemClock.elapsedRealtime()
+                session.onVideoTap(now)
+                session.acceptStable(current, now)
+                resumeMedia()
+                recordAnalytics(channel.channelId, YoutubeInsightsRepository.CATEGORY_PRODUCTIVE, false)
+                lastEvaluatedKey = current.stableKey
             }
         }
     }
@@ -773,6 +1078,41 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         val manager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
         manager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
         manager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY))
+    }
+
+    /**
+     * Leave fullscreen so the portrait owner row can identify the channel.
+     * Uses YouTube's own exit control when one is exposed, otherwise Back,
+     * which YouTube handles as "exit fullscreen". Runs once per episode.
+     */
+    private fun exitFullscreenToIdentify(): Boolean {
+        fullscreenExitAttempted = true
+        val root = youtubeWindowRoot() ?: return false
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var inspected = 0
+        var exitControl: AccessibilityNodeInfo? = null
+        while (queue.isNotEmpty() && inspected++ < MAX_NODES && exitControl == null) {
+            val node = queue.removeFirst()
+            val label = (node.contentDescription ?: node.text)?.toString()?.trim()?.lowercase().orEmpty()
+            if (node.isVisibleToUser && node.isClickable && label in setOf("exit fullscreen", "exit full screen")) {
+                exitControl = node
+            }
+            for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
+        }
+        val now = SystemClock.elapsedRealtime()
+        ignoreHudRevealClickUntilMs = now + HUD_REVEAL_CLICK_GUARD_MS
+        val accepted = exitControl?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            ?: (youtubeWindowRoot(allowOwnOverlay = false, allowKeyboard = false)?.windowId == root.windowId &&
+                performGlobalAction(GLOBAL_ACTION_BACK))
+        trace("ACTION exit_fullscreen_to_identify control=${exitControl != null} accepted=$accepted")
+        if (!accepted) return false
+        fullscreenTransition.beginLayoutTransition(now)
+        fullscreenMissingSinceMs = null
+        ownerMissingSinceMs = null
+        firstStableRead = null
+        scheduleRead(CLICK_TRANSITION_MS)
+        return true
     }
 
     private fun revealFullscreenHud() {
@@ -814,7 +1154,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     /** Reveal the real watch header before showing an unidentified-channel sheet.
      * Use only semantic controls; never infer a channel from the covering panel.
      */
-    private fun recoverHiddenOwner(observation: YoutubeV2Observation): Boolean {
+    private fun recoverHiddenOwner(observation: YoutubeV2Observation, keepPlaying: Boolean = false): Boolean {
         if (ownerRecoveryAttempts >= 3) return false
         val root = youtubeWindowRoot() ?: return false
         val queue = ArrayDeque<AccessibilityNodeInfo>()
@@ -847,8 +1187,9 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         } else null
         val target = close ?: exit ?: watchList ?: return false
         ownerRecoveryAttempts++
+        if (target === exit) fullscreenExitAttempted = true
         ignoreHudRevealClickUntilMs = SystemClock.elapsedRealtime() + HUD_REVEAL_CLICK_GUARD_MS
-        if (!pausedForFullscreenIdentity) {
+        if (!keepPlaying && !pausedForFullscreenIdentity) {
             pauseMedia()
             pausedForFullscreenIdentity = true
         }
@@ -933,6 +1274,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
 
     private fun blockShorts() {
         if (blockOverlayVisible || overlay.isShowing) return
+        val windowId = youtubeWindowRoot()?.windowId ?: return
         if (isShortsQuickUnlockActive()) {
             lastWatchedChannelId = null
             lastWatchedDisplayName = "Shorts"
@@ -947,11 +1289,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         lastWatchedClassification = YoutubeChannelClassification.DISTRACTING
         focusShieldRepository.recordBlockedHit(YoutubeStudyV2Parser.YOUTUBE_PACKAGE)
 
-        // 1. Display the bottom sheet immediately that YouTube Shorts is blocked
-        showShortsBlockedSheet()
-
-        // 2. Close Shorts and reload the home screen in the background
-        closeShortsAndReloadHome()
+        showShortsBlockedSheet(windowId)
     }
 
     private fun isShortsQuickUnlockActive(): Boolean =
@@ -959,78 +1297,28 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             FocusShieldRepository.ShieldPrefs.quickUnlockOrigin(this) ==
                 FocusShieldRepository.ShieldPrefs.QUICK_UNLOCK_ORIGIN_YOUTUBE_STUDY
 
-    private fun showShortsBlockedSheet() {
+    private fun showShortsBlockedSheet(windowId: Int) {
         if (!preferences.enabled.value || isShortsQuickUnlockActive()) return
+        youtubeBlockWindowId = windowId
+        markBlockOverlayShown()
         blockOverlayVisible = true
+        pauseMedia()
         trace("SHEET shorts")
         overlay.showContent(
             title = getString(R.string.youtube_focus_shorts_blocked),
             subtitle = getString(R.string.youtube_focus_shorts_blocked_body),
-            buttonText = getString(R.string.youtube_focus_return_home),
-            onAction = {
-                blockOverlayVisible = false
-                overlay.dismiss()
-                navigateToYoutubeHome()
-            },
-            // Focus owns YouTube even when Kavach uses strict blocking for other apps.
-            quickUnlockMinutes = listOf(5, 10, 15, 20),
-            blockedPackage = YoutubeStudyV2Parser.YOUTUBE_PACKAGE,
-            quickUnlockOrigin = FocusShieldRepository.ShieldPrefs.QUICK_UNLOCK_ORIGIN_YOUTUBE_STUDY,
-            onQuickUnlock = { minutes ->
-                blockOverlayVisible = false
-                overlay.dismiss()
-                handler.postDelayed({
-                    if (preferences.enabled.value && !isShortsQuickUnlockActive()) scheduleRead(0L)
-                }, minutes * 60_000L + 100L)
-            },
-            onDismiss = { blockOverlayVisible = false },
+            buttonText = getString(R.string.common_back),
+            onAction = { leaveBlockedPlayback(windowId, shorts = true) },
+            // Shorts have no quick unlock: Focus blocks them outright.
+            onDismiss = ::clearBlockedPlaybackOverlay,
+            opaqueBackground = true,
         )
     }
 
-    private fun closeShortsAndReloadHome() {
-        // Immediately pause media to cut off Shorts audio
-        pauseMedia()
-        // Send Back to immediately dismiss the Shorts viewer container
-        performGlobalAction(GLOBAL_ACTION_BACK)
-
-        // Switch to Home tab and reload Home feed in the background
-        handler.postDelayed({
-            if (!preferences.enabled.value || !screenIsInteractive()) return@postDelayed
-            val root = youtubeWindowRoot() ?: rootInActiveWindow
-            if (root != null && root.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE) {
-                val nodes = mutableListOf<AccessibilityNodeInfo>()
-                val queue = ArrayDeque<AccessibilityNodeInfo>()
-                queue.add(root)
-                while (queue.isNotEmpty() && nodes.size < MAX_NODES) {
-                    val node = queue.removeFirst()
-                    if (node.isVisibleToUser) nodes.add(node)
-                    for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
-                }
-                val homeNode = nodes.firstOrNull { node ->
-                    val id = node.viewIdResourceName.orEmpty().lowercase()
-                    val label = (node.contentDescription ?: node.text)?.toString()?.trim()?.lowercase().orEmpty()
-                    node.isClickable && (id.contains("pivot_home") || label == "home" || label == "होम")
-                }
-                if (homeNode != null) {
-                    // Clicking Home selects Home tab; clicking it when already on Home reloads/refreshes Home feed!
-                    homeNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    handler.postDelayed({
-                        homeNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    }, 200L)
-                    return@postDelayed
-                }
-            }
-            // Fallback: direct Home intent to ensure YouTube is on the Home route
-            runCatching {
-                startActivity(
-                    android.content.Intent(
-                        android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://www.youtube.com/"),
-                    ).setPackage(YoutubeStudyV2Parser.YOUTUBE_PACKAGE)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        }, 150L)
+    private fun clearBlockedPlaybackOverlay() {
+        blockedAudio.release()
+        blockOverlayVisible = false
+        youtubeBlockWindowId = null
     }
 
     private fun recordAnalytics(channelId: String?, category: String, shorts: Boolean) {
@@ -1071,32 +1359,23 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
      * visible. Read the highest real application window underneath it instead.
      */
     private fun isYoutubeOverlayHostVisible(): Boolean {
-        val activePackage = rootInActiveWindow?.packageName?.toString()
-        if (activePackage == YoutubeStudyV2Parser.YOUTUBE_PACKAGE) return true
-        val foregroundApplication = windows.asSequence()
-            .filter { window ->
-                window.type == AccessibilityWindowInfo.TYPE_APPLICATION &&
-                    !window.isInPictureInPictureMode &&
-                    window.root?.packageName != null
-            }
-            .maxByOrNull(AccessibilityWindowInfo::getLayer)
-            ?.root?.packageName?.toString()
-        return foregroundApplication == YoutubeStudyV2Parser.YOUTUBE_PACKAGE ||
-            (youtubePipWindow() != null && foregroundApplication == launcherPackageName)
+        val root = foregroundContentRoot(allowOwnOverlay = true)
+        val foregroundApplication = root?.packageName?.toString()
+        return (foregroundApplication == YoutubeStudyV2Parser.YOUTUBE_PACKAGE &&
+                (youtubeBlockWindowId == null || root.windowId == youtubeBlockWindowId)) ||
+            (launcherPackageName != null && foregroundApplication == launcherPackageName &&
+                youtubePipWindow()?.let { youtubeBlockWindowId == null || it.id == youtubeBlockWindowId } == true)
     }
 
-    private fun youtubeWindowRoot(): AccessibilityNodeInfo? {
-        val active = rootInActiveWindow
-        if (active?.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE) return active
-        return windows.firstOrNull { window ->
-            window.root?.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE
-        }?.root
-    }
+    private fun youtubeWindowRoot(
+        allowOwnOverlay: Boolean = blockOverlayVisible,
+        allowKeyboard: Boolean = true,
+    ): AccessibilityNodeInfo? = if (!screenIsInteractive()) null else
+        foregroundContentRoot(allowOwnOverlay, allowKeyboard)
+            ?.takeIf { it.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE }
 
     private fun enforceYoutubeMiniPlayer(): Boolean {
-        if (!screenIsInteractive()) return false
-        val root = rootInActiveWindow ?: return false
-        if (root.packageName?.toString() != YoutubeStudyV2Parser.YOUTUBE_PACKAGE) return false
+        val root = youtubeWindowRoot() ?: return false
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         val miniNodes = mutableListOf<AccessibilityNodeInfo>()
         queue.add(root)
@@ -1113,6 +1392,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         }
         if (miniNodes.isEmpty()) return false
         val classification = floatingPlaybackClassification()
+        if (awaitFloatingIdentity(classification, root.windowId, pip = false)) return true
         if (!(analyticsShorts && isShortsQuickUnlockActive()) && shouldBlockYoutubePip(false, classification)) {
             stopAnalytics()
             pauseMedia()
@@ -1131,25 +1411,6 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         return true
     }
 
-    private fun closeMiniPlayer(container: AccessibilityNodeInfo): Boolean {
-        // Search only inside the mini-player; never click a feed item's close
-        // button or send Back/Home to whatever app the student is working in.
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.add(container)
-        var inspected = 0
-        while (queue.isNotEmpty() && inspected++ < MAX_NODES) {
-            val node = queue.removeFirst()
-            if (node.isVisibleToUser && node.isClickable &&
-                YoutubeStudyV2Parser.isMiniPlayerCloseControl(
-                    node.viewIdResourceName,
-                    (node.contentDescription ?: node.text)?.toString(),
-                ) && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            ) return true
-            for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
-        }
-        return container.performAction(AccessibilityNodeInfo.ACTION_DISMISS)
-    }
-
     private fun recordFloatingPlayback() {
         val now = SystemClock.elapsedRealtime()
         if (!analyticsOpen || now - lastPipAnalyticsAtMs >= ANALYTICS_HEARTBEAT_MS) {
@@ -1165,21 +1426,72 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * True while a floating player should keep playing because its owner,
+     * seen just before minimising, is still being evaluated.
+     */
+    private fun awaitFloatingIdentity(classification: YoutubeChannelClassification?, windowId: Int, pip: Boolean): Boolean {
+        val candidate = floatingCandidate ?: return false
+        val ageMs = SystemClock.elapsedRealtime() - floatingCandidateAtMs
+        if (floatingPlaybackDecision(classification, ageMs) != FloatingPlaybackDecision.WAIT) return false
+        evaluateFloatingCandidate(candidate, windowId, pip)
+        // PiP is polled by pipMonitor. The in-app mini-player needs a read once the grace ends.
+        scheduleRead((FLOATING_IDENTITY_GRACE_MS - ageMs).coerceAtLeast(0L) + DEBOUNCE_MS)
+        return true
+    }
+
+    /** Evaluates the owner seen on the watch page. No second watch-page read is possible once minimised. */
+    private fun evaluateFloatingCandidate(candidate: YoutubeV2Observation, windowId: Int, pip: Boolean) {
+        if (floatingEvaluationJob?.isActive == true) return
+        val generation = evaluationGeneration
+        floatingEvaluationJob = scope.launch {
+            val evaluation = repository.evaluate(candidate.exactHandle, candidate.displayName, candidate.exactChannelId)
+            withContext(Dispatchers.Main) {
+                if (generation != evaluationGeneration || floatingCandidate !== candidate ||
+                    lastWatchedClassification != null || !preferences.enabled.value || !screenIsInteractive()
+                ) return@withContext
+                val current = if (pip) youtubePipWindow()?.id else
+                    readObservation().takeIf { it.kind == YoutubeV2ContentKind.MINI_PLAYER }?.windowId
+                if (current != windowId) return@withContext
+                clearFloatingCandidate()
+                lastWatchedChannelId = evaluation.channelId
+                lastWatchedDisplayName = candidate.displayName ?: candidate.exactHandle ?: "This channel"
+                lastWatchedExactHandle = candidate.exactHandle
+                lastWatchedClassification = evaluation.classification
+                if (evaluation.decision == YoutubeV2RuntimeDecision.ALLOW) {
+                    verifiedVideo = YoutubeVerifiedVideo.from(candidate)
+                    lastEvaluatedKey = candidate.stableKey
+                }
+                trace("FLOATING_EVALUATION result=${evaluation.classification}")
+                if (preferences.enabled.value && !navigatingFromBlock && !blockOverlayVisible) scheduleRead(0L)
+            }
+        }
+    }
+
+    private fun clearFloatingCandidate() {
+        floatingCandidate = null
+        floatingCandidateAtMs = 0L
+    }
+
     /** Returns true while PiP owns playback, so the normal watch parser stays idle. */
     private fun enforceYoutubePip(): Boolean {
         if (!screenIsInteractive()) return false
         val pip = youtubePipWindow() ?: return false
         val classification = floatingPlaybackClassification()
+        if (awaitFloatingIdentity(classification, pip.id, pip = true)) return true
         if (!(analyticsShorts && isShortsQuickUnlockActive()) && shouldBlockYoutubePip(false, classification)) {
             stopAnalytics()
             pauseMedia()
-            if (blockDismissal.suppressFloatingSheet) return true
+            if (blockDismissal.suppressFloatingSheet || blockOverlayVisible) return true
+            val foreground = foregroundContentRoot()?.packageName?.toString()
+            if (launcherPackageName == null || foreground != launcherPackageName) return true
             val pipChannelId = lastWatchedChannelId
             val pipDisplayName = lastWatchedDisplayName ?: "This channel"
             if (!pipChannelId.isNullOrBlank() || classification != YoutubeChannelClassification.PRODUCTIVE) {
                 block(
                     displayName = pipDisplayName,
                     allowReference = lastWatchedExactHandle ?: lastWatchedDisplayName,
+                    pipWindowId = pip.id,
                 )
             }
         } else {
@@ -1192,174 +1504,13 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         lastWatchedChannelId?.let(classificationsByChannelId::get) ?: lastWatchedClassification
 
     private fun isYoutubeVisible(): Boolean =
-        screenIsInteractive() &&
-            (rootInActiveWindow?.packageName?.toString() == YoutubeStudyV2Parser.YOUTUBE_PACKAGE ||
-                youtubePipWindow() != null)
+        youtubeWindowRoot() != null || (screenIsInteractive() && youtubePipWindow() != null)
 
-    /** Navigate only inside YouTube, re-reading after every action. */
-    private fun navigateToYoutubeHome(refresh: Boolean = false, onHomeReady: (() -> Unit)? = null) {
-        if (returningHome) return
-        returningHome = true
-        fullscreenTransition.clear()
-        fullscreenMissingSinceMs = null
-        fullscreenHudRevealAttempts = 0
-        fullscreenHudRevealInFlight = false
-        fullscreenSidePanelDismissAtMs = 0L
-        fullscreenSidePanelDismissAttempts = 0
-        fullscreenSidePanelDismissInFlight = false
-        pausedForFullscreenIdentity = false
-        val navigation = ++homeNavigationGeneration
-        evaluationGeneration++
-        handler.removeCallbacks(debounce)
-        scheduledReadAtMs = Long.MAX_VALUE
-        pendingYoutubeClickAtMs = null
-        firstStableRead = null
-        session.onBrowsing()
-        stopAnalytics()
-        pauseMedia()
-        val policy = YoutubeHomeReturnPolicy()
-        var scrolls = 0
-        fun finish(homeReady: Boolean = false) {
-            if (navigation != homeNavigationGeneration || !returningHome) return
-            returningHome = false
-            lastEvaluatedKey = null
-            if (homeReady && isYoutubeVisible() && !readObservation().watchScreenConfirmed) onHomeReady?.invoke()
-        }
-        fun step() {
-            if (navigation != homeNavigationGeneration) return
-            // Returning Home can briefly move the blocked player into a PiP window.
-            youtubePipWindow()?.root?.performAction(AccessibilityNodeInfo.ACTION_DISMISS)
-            val root = youtubeWindowRoot() ?: rootInActiveWindow
-            if (!preferences.enabled.value || !screenIsInteractive() ||
-                root?.packageName?.toString() != YoutubeStudyV2Parser.YOUTUBE_PACKAGE) {
-                finish()
-                return
-            }
-            val nodes = mutableListOf<AccessibilityNodeInfo>()
-            val queue = ArrayDeque<AccessibilityNodeInfo>()
-            queue.add(root)
-            while (queue.isNotEmpty() && nodes.size < MAX_NODES) {
-                val node = queue.removeFirst()
-                if (node.isVisibleToUser) nodes.add(node)
-                for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
-            }
-            val home = nodes.firstOrNull { node ->
-                val id = node.viewIdResourceName.orEmpty()
-                val label = (node.contentDescription ?: node.text)?.toString()?.trim()?.lowercase()
-                node.isClickable && (id.contains("pivot_home") || label == "home" || label == "होम")
-            }
-            val observation = readObservation()
-            val action = policy.next(true, observation.watchScreenConfirmed, home != null, home?.isSelected == true)
-            when (action) {
-                YoutubeHomeReturnPolicy.Action.ABORT -> {
-                    finish()
-                    android.widget.Toast.makeText(this, getString(R.string.youtube_focus_tap_home_to_finish), android.widget.Toast.LENGTH_SHORT).show()
-                    return
-                }
-                YoutubeHomeReturnPolicy.Action.SELECT_HOME -> home?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                YoutubeHomeReturnPolicy.Action.HOME_READY -> {
-                    if (!refresh) {
-                        // YouTube usually attaches its in-app mini-player shortly
-                        // after Home becomes selected. Wait briefly for that late
-                        // node and close it before completing Return to home.
-                        closeMiniPlayerAfterHome(navigation) {
-                            finish(homeReady = true)
-                        }
-                        return
-                    } else {
-                        // Reach the top of the Home feed before pull-to-refresh.
-                        val scroller = nodes.firstOrNull { it.isScrollable && it.actionList.any { action ->
-                            action.id == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-                        } }
-                        if (scrolls++ < 5 && scroller?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true) {
-                            handler.postDelayed({ step() }, 250L)
-                            return
-                        }
-                        val metrics = resources.displayMetrics
-                        val path = Path().apply {
-                            moveTo(metrics.widthPixels * 0.5f, metrics.heightPixels * 0.25f)
-                            lineTo(metrics.widthPixels * 0.5f, metrics.heightPixels * 0.7f)
-                        }
-                        val gesture = GestureDescription.Builder()
-                            .addStroke(GestureDescription.StrokeDescription(path, 0, 400)).build()
-                        val accepted = dispatchGesture(gesture, object : GestureResultCallback() {
-                            override fun onCompleted(gestureDescription: GestureDescription?) {
-                                handler.postDelayed({ if (navigation == homeNavigationGeneration) finish(homeReady = true) }, 500L)
-                            }
-                            override fun onCancelled(gestureDescription: GestureDescription?) { finish(homeReady = true) }
-                        }, handler)
-                        if (!accepted) finish(homeReady = true)
-                        return
-                    }
-                }
-                YoutubeHomeReturnPolicy.Action.OPEN_HOME -> {
-                    // A direct-linked player may have no Home tab. Open YouTube's
-                    // own Home route; system Back could finish that activity.
-                    runCatching {
-                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://www.youtube.com/"))
-                            .setPackage(YoutubeStudyV2Parser.YOUTUBE_PACKAGE)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }
-                YoutubeHomeReturnPolicy.Action.WAIT -> Unit
-            }
-            handler.postDelayed({ step() }, 250L)
-        }
-        // Allow an accessibility overlay to be removed before reading YouTube.
-        handler.postDelayed({ step() }, 150L)
-    }
+    private fun readObservation(): YoutubeV2Observation =
+        youtubeWindowRoot()?.let(::readObservation) ?: YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK)
 
-    private fun closeMiniPlayerAfterHome(
-        navigation: Long,
-        attempt: Int = 0,
-        onFinished: () -> Unit,
-    ) {
-        if (navigation != homeNavigationGeneration || !returningHome) return
-        val root = youtubeWindowRoot()
-        if (root != null && closeVisibleMiniPlayer(root)) {
-            trace("ACTION close_miniplayer_after_home attempt=${attempt + 1}")
-            handler.postDelayed(onFinished, MINI_PLAYER_CLOSE_SETTLE_MS)
-            return
-        }
-        if (attempt + 1 >= MINI_PLAYER_CLOSE_MAX_ATTEMPTS) {
-            trace("ACTION close_miniplayer_after_home unavailable")
-            onFinished()
-            return
-        }
-        handler.postDelayed(
-            { closeMiniPlayerAfterHome(navigation, attempt + 1, onFinished) },
-            MINI_PLAYER_CLOSE_RETRY_MS,
-        )
-    }
-
-    private fun closeVisibleMiniPlayer(root: AccessibilityNodeInfo): Boolean {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        val containers = mutableListOf<AccessibilityNodeInfo>()
-        queue.add(root)
-        var inspected = 0
-        while (queue.isNotEmpty() && inspected++ < MAX_NODES) {
-            val node = queue.removeFirst()
-            if (node.isVisibleToUser) {
-                if (node.isClickable && YoutubeStudyV2Parser.isMiniPlayerCloseControl(
-                        node.viewIdResourceName,
-                        (node.contentDescription ?: node.text)?.toString(),
-                    ) && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                ) return true
-                if (YoutubeStudyV2Parser.isMiniPlayerId(node.viewIdResourceName)) containers += node
-            }
-            for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
-        }
-        return containers.any(::closeMiniPlayer)
-    }
-
-    private fun readObservation(): YoutubeV2Observation {
+    private fun readObservation(root: AccessibilityNodeInfo): YoutubeV2Observation {
         val observationStartedNs = SystemClock.elapsedRealtimeNanos()
-        val root = youtubeWindowRoot() ?: rootInActiveWindow
-            ?: return YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK)
-        if (root.packageName?.toString() != YoutubeStudyV2Parser.YOUTUBE_PACKAGE) {
-            return YoutubeV2Observation(YoutubeV2ContentKind.NON_PLAYBACK)
-        }
         val metrics = resources.displayMetrics
         // Service display metrics can remain portrait during YouTube rotation.
         val windowBounds = Rect().also(root::getBoundsInScreen)
@@ -1372,7 +1523,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
             screenHeight = windowBounds.height().takeIf { it > 0 } ?: metrics.heightPixels,
             nodes = nodes,
         )
-        val observation = YoutubeStudyV2Parser.parse(snapshot)
+        val observation = YoutubeStudyV2Parser.parse(snapshot).copy(windowId = root.windowId)
         if (BuildConfig.DEBUG && lastLoggedKey != observation.stableKey) {
             val finishedNs = SystemClock.elapsedRealtimeNanos()
             val treeReadMs = (parseStartedNs - observationStartedNs) / 1_000_000.0
@@ -1406,9 +1557,13 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     private fun readNodes(root: AccessibilityNodeInfo): List<YoutubeV2Node> {
         val result = ArrayList<YoutubeV2Node>()
         val queue = ArrayDeque<Pair<AccessibilityNodeInfo, Int?>>()
+        // Recommendation and comment subtrees are read only after everything
+        // else, so a busy watch page cannot spend the node budget before the
+        // owner row is reached.
+        val deferred = ArrayDeque<Pair<AccessibilityNodeInfo, Int?>>()
         queue.add(root to null)
-        while (queue.isNotEmpty() && result.size < MAX_NODES) {
-            val (node, parentIndex) = queue.removeFirst()
+        while ((queue.isNotEmpty() || deferred.isNotEmpty()) && result.size < MAX_NODES) {
+            val (node, parentIndex) = if (queue.isNotEmpty()) queue.removeFirst() else deferred.removeFirst()
             val bounds = Rect().also(node::getBoundsInScreen)
             val nodeIndex = result.size
             result += YoutubeV2Node(
@@ -1425,7 +1580,8 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
                 right = bounds.right,
                 bottom = bounds.bottom,
             )
-            for (index in 0 until node.childCount) node.getChild(index)?.let { queue.addLast(it to nodeIndex) }
+            val childQueue = if (YoutubeStudyV2Parser.isDeferredScanId(node.viewIdResourceName)) deferred else queue
+            for (index in 0 until node.childCount) node.getChild(index)?.let { childQueue.addLast(it to nodeIndex) }
         }
         return result
     }
@@ -1475,6 +1631,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     private fun isShortsRelatedId(id: String): Boolean {
         if (id.isEmpty()) return false
         return id.contains("pivot_shorts") ||
+            id.contains("tab_shorts") ||
             id.contains("reel_") ||
             id.contains("shorts_") ||
             id.contains("short_shelf") ||
@@ -1486,7 +1643,8 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         val label = value?.toString()?.trim()?.lowercase().orEmpty()
         if (label.isEmpty()) return false
         if (label == "shorts" || label == "शॉर्ट्स" || label == "short" || label == "शॉर्ट") return true
-        if (label.startsWith("play short") || label.contains("short video") || label.startsWith("shorts -") ||
+        if (label.startsWith("shorts") || label.startsWith("शॉर्ट्स") ||
+            label.startsWith("play short") || label.contains("short video") || label.startsWith("shorts -") ||
             label.contains("short •") || label.contains("short ·")
         ) return true
         return false
@@ -1499,6 +1657,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         val desc = event.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
         val text = event.text.joinToString(" ").lowercase()
         return desc == "shorts player" || desc == "शॉर्ट्स प्लेयर" ||
+            desc.startsWith("shorts") || text.startsWith("shorts") ||
             desc.contains("short") || text.contains("short") ||
             desc.contains("शॉर्ट") || text.contains("शॉर्ट") ||
             desc.contains("dislike this short") || desc.contains("like this short") ||
@@ -1513,7 +1672,12 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun pauseMedia() = stopMediaPlayback()
+    private fun pauseMedia() {
+        stopMediaPlayback()
+        if (blockOverlayVisible) {
+            youtubeWindowRoot()?.takeIf { it.windowId == youtubeBlockWindowId }?.let(blockedAudio::silence)
+        }
+    }
 
     private fun beginVideoTap(clickAtMs: Long) {
         ownerRecoveryAttempts = 0
@@ -1529,8 +1693,11 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         fullscreenSidePanelDismissAttempts = 0
         fullscreenSidePanelDismissInFlight = false
         pausedForFullscreenIdentity = false
+        fullscreenCarryFromNextTap = false
+        fullscreenExitAttempted = false
+        clearFloatingCandidate()
         blockDismissal.onVideoEntered()
-        verifiedVideoTitle = null
+        verifiedVideo = null
         // An earlier productive video cannot authorize a new, unidentified PiP.
         lastWatchedChannelId = null
         lastWatchedDisplayName = null
@@ -1543,6 +1710,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         firstStableRead = null
         lastEvaluatedKey = null
         ownerMissingSinceMs = null
+        blockedAudio.release()
         blockOverlayVisible = false
         overlay.dismiss()
     }
@@ -1552,17 +1720,20 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         @Volatile
         var isConnected: Boolean = false
             private set
+        private val _connection = MutableStateFlow(false)
+        val connection = _connection.asStateFlow()
 
         // Retain diagnostics for future investigations, with no visible share action.
         private const val SHOW_DETECTION_REPORT_BUTTON = false
         private const val PIP_CHECK_MS = 250L
+        /** Keep a freshly shown block sheet up at least this long so it cannot flicker. */
+        private const val MIN_BLOCK_VISIBLE_MS = 600L
+        /** Consecutive checks that agree the block sheet should go before it is removed. */
+        private const val BLOCK_MISSES_BEFORE_DISMISS = 3
         private const val DEBOUNCE_MS = 120L
         private const val STABILITY_GAP_MS = 120L
         private const val CLICK_TRANSITION_MS = 120L
         private const val SHORTS_PROBE_MS = 80L
-        private const val MINI_PLAYER_CLOSE_RETRY_MS = 150L
-        private const val MINI_PLAYER_CLOSE_SETTLE_MS = 100L
-        private const val MINI_PLAYER_CLOSE_MAX_ATTEMPTS = 8
         private const val OWNER_EVIDENCE_RETRY_MS = 150L
         private const val OWNER_EVIDENCE_WAIT_MS = 3_500L
         private const val FULLSCREEN_METADATA_GRACE_MS = 500L
@@ -1589,5 +1760,12 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
         private const val ANALYTICS_HEARTBEAT_MS = 1_000L
         private const val CLICK_PARENT_DEPTH = 5
         private const val MAX_NODES = 900
+        /** Settle time before checking that the exit actually left the blocked screen. */
+        private const val LEAVE_VERIFY_DELAY_MS = 450L
+        private const val MAX_LEAVE_ATTEMPTS = 3
+        private val HOME_TAB_LABELS = setOf("home", "होम")
+        /** How long a video may stay paused for identification before the generic sheet. */
+        private const val SCAN_TIMEOUT_MS = 4_000L
+        /** Settle time before checking that Back actually left the blocked screen. */
     }
 }

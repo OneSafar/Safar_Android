@@ -24,10 +24,16 @@ class ThemeViewModel @Inject constructor(
         }
     }
 
+    internal var onBeforeThemeToggle: ((Boolean, () -> Unit) -> Unit)? = null
+
     fun toggleDarkTheme() {
         val newValue = !_isDarkTheme.value
-        _isDarkTheme.value = newValue
-        viewModelScope.launch { dataStore.setDarkTheme(newValue) }
+        val commit = {
+            _isDarkTheme.value = newValue
+            viewModelScope.launch { dataStore.setDarkTheme(newValue) }
+            Unit
+        }
+        val transition = onBeforeThemeToggle
+        if (transition != null) transition(newValue, commit) else commit()
     }
-
 }

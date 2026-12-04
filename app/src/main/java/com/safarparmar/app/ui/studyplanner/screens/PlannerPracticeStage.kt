@@ -6,6 +6,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import com.safarparmar.app.ui.adaptive.usePlannerTopNavigation
+import com.safarparmar.app.ui.adaptive.plannerPanesFit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,7 +21,7 @@ import com.safarparmar.app.ui.studyplanner.logic.*
 import com.safarparmar.app.ui.tutorial.*
 import java.time.LocalDate
 
-/** Five bottom-tab overviews using native presentation controls and an isolated sample plan. */
+/** Five planner-tab overviews using native presentation controls and an isolated sample plan. */
 @Composable
 internal fun PlannerPracticeStage(scene: PracticeScene, dark: Boolean) {
     com.safarparmar.app.ui.studyplanner.components.PlannerWarmClarityTheme(dark) { PlannerPracticeContent(scene, dark) }
@@ -42,7 +44,12 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
         PracticeScene.PLANNER_PROGRESS -> PlannerSection.INSIGHTS
         else -> PlannerSection.PLAN
     }
+    val adaptive = com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState()
+    val useTopNavigation = adaptive.usePlannerTopNavigation
     Column(Modifier.fillMaxSize().background(if (scene == PracticeScene.PLANNER_HOME) PlannerFlatColors.BgCream else com.safarparmar.app.ui.theme.SafarSemanticColors.plannerBackground())) {
+        if (useTopNavigation) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { PlannerTopNavigation(selected, {}) }
+        }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             when (scene) {
                 PracticeScene.PLANNER_EXAMS -> Column( verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -60,7 +67,9 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
                     }
                 }
                 PracticeScene.PLANNER_SYLLABUS -> {
-                    SyllabusMagazineHeader(plan.title, 25, 1, 1, 4, 30, 1, {})
+                    com.safarparmar.app.ui.studyplanner.plan.PlanExamSettingsRow(plan.title, {}, onSelectExam = {})
+                    SyllabusReadinessCard(25, 1, 4, 30,
+                        com.safarparmar.app.ui.studyplanner.logic.SyllabusReadinessStatus.OnTrack(null), false, SyllabusReadinessActions())
                     Column(Modifier.tutorialTarget(scene.target)) {
                         SyllabusMagazineListHeader(stringResource(R.string.practice_next_sample_subject), {})
                         SyllabusMagazineSubjectRow(subject, {}, {}, {}, {}, {}, false, {}, {}, {})
@@ -81,6 +90,6 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
                 else -> Unit
             }
         }
-        PlannerBottomBar(selected, {})
+        if (!useTopNavigation) PlannerBottomBar(selected, {})
     }
 }

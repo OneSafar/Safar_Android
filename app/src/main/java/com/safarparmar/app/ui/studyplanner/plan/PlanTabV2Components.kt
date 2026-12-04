@@ -188,7 +188,7 @@ fun StudyStyleOption(
         color = if (selected) scheme.primaryContainer.copy(alpha = 0.5f) else scheme.surfaceContainerLow,
         border = BorderStroke(
             width = if (selected) 2.dp else 1.dp,
-            color = if (selected) scheme.primary else scheme.outlineVariant.copy(alpha = 0.45f),
+            color = if (selected) scheme.primary else PlannerFlatColors.BorderSoft,
         ),
     ) {
         Row(
@@ -271,12 +271,18 @@ fun PlanSettingsSheet(
     onExamDateChanged: (String) -> Unit = {},
     focusDailyGoal: Boolean = false,
     focusExamDate: Boolean = false,
+    /** The student's saved study style ("interleaved" / "sequential"), used by
+     *  "Create new study dates" so it matches every other rebuild entry point. */
+    preferredStrategy: String = "interleaved",
 ) {
     var title by remember(plan.id) { mutableStateOf(plan.title) }
     var examType by remember(plan.id) { mutableStateOf(plan.examType.orEmpty()) }
     var examDate by remember(plan.id) { mutableStateOf(plan.examDate?.take(10).orEmpty()) }
     var dailyGoal by remember(plan.id) { mutableStateOf((plan.dailyGoal ?: 3).toString()) }
     var offDays by remember(plan.id) { mutableStateOf(plan.offDays.toSet()) }
+    var studyStyle by remember(plan.id, preferredStrategy) {
+        mutableStateOf(if (preferredStrategy == "sequential") "sequential" else "interleaved")
+    }
 
     val isPlanScheduled = remember(plan) {
         plan.subjects.isNotEmpty() && plan.subjects.any { s ->
@@ -286,7 +292,7 @@ fun PlanSettingsSheet(
         }
     }
 
-    fun performSave() {
+    fun performSave(offerReschedule: Boolean = true) {
         val newExamDate = examDate.ifBlank { null }
         val newGoal = dailyGoal.toIntOrNull()?.coerceAtLeast(1) ?: 3
         actions.updatePlan(
@@ -298,6 +304,15 @@ fun PlanSettingsSheet(
                 offDays = offDays.toList(),
             ),
         )
+        // Study style is a per-plan preference on the phone, not a server field.
+        if (studyStyle != preferredStrategy) actions.setPreferredStudyStrategy(studyStyle)
+        // A new exam date leaves every existing study date where it was, so topics
+        // can end up after the exam or bunched up. Hand off to the reschedule flow
+        // before dismissing so the host can replace any "return to" routing.
+        val examDateChanged = newExamDate != null && newExamDate != plan.examDate?.take(10)
+        if (offerReschedule && examDateChanged && isPlanScheduled) {
+            onExamDateChanged(newExamDate!!)
+        }
         onDismiss()
     }
 
@@ -318,7 +333,7 @@ fun PlanSettingsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = PlannerFlatColors.BgCream,
+        containerColor = PlannerFlatColors.ComponentBackground,
     ) {
         LazyColumn(
             state = listState,
@@ -395,7 +410,7 @@ fun PlanSettingsSheet(
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -429,7 +444,7 @@ fun PlanSettingsSheet(
                 Card(
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
-                    border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.5f)),
+                    border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
@@ -458,6 +473,29 @@ fun PlanSettingsSheet(
                                 offDays = if (day in offDays) offDays - day else offDays + day
                             },
                         )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.planner_study_style), style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold, color = PlannerFlatColors.TextDark)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    "interleaved" to R.string.planner_balanced_mode,
+                                    "sequential" to R.string.planner_deep_focus_mode,
+                                ).forEach { (value, label) ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = studyStyle == value,
+                                        onClick = { studyStyle = value },
+                                        label = { Text(stringResource(label)) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                stringResource(if (studyStyle == "sequential") R.string.planner_deep_focus_mode_body else R.string.planner_balanced_mode_body) +
+                                    " " + stringResource(R.string.planner_study_style_help),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PlannerFlatColors.TextMuted,
+                            )
+                        }
                     }
                 }
             }
@@ -484,8 +522,8 @@ fun PlanSettingsSheet(
                 item {
                     OutlinedButton(
                         onClick = {
-                            performSave()
-                            actions.autoDistribute(lockExisting = false, strategy = "interleaved")
+                            performSave(offerReschedule = false)
+                            actions.autoDistribute(lockExisting = false, strategy = studyStyle)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -502,13 +540,32 @@ fun PlanSettingsSheet(
                     }
                 }
             }
+            if (plan.subjects.isNotEmpty()) {
+                item {
+                    // Moved here from the Syllabus tab's old "Change your study plan" sheet.
+                    OutlinedButton(
+                        onClick = { actions.saveCurrentSyllabusForReuse() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
+                    ) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(
+                                stringResource(if (plan.savedSyllabusId.isNullOrBlank()) R.string.planner_save_syllabus_reuse else R.string.planner_update_saved_syllabus),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(stringResource(R.string.planner_save_reuse_note), style = MaterialTheme.typography.bodySmall, color = PlannerFlatColors.TextMuted)
+                        }
+                    }
+                }
+            }
             if (isPlanScheduled && onExport != null) {
                 item {
                     OutlinedButton(
                         onClick = onExport,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                         shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, scheme.outlineVariant),
+                        border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
                     ) {
                         Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -668,7 +725,7 @@ fun ReplaceTopicSheet(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = if (selected || complete) scheme.primary else scheme.outlineVariant,
+                    color = if (selected || complete) scheme.primary else PlannerFlatColors.BorderSoft,
                     contentColor = if (selected || complete) scheme.onPrimary else scheme.onSurfaceVariant,
                 ) {
                     Text(
@@ -704,7 +761,7 @@ fun ReplaceTopicSheet(
             colors = CardDefaults.cardColors(
                 containerColor = scheme.surfaceContainerLowest,
             ),
-            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+            border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         ) {
             Row(
@@ -941,7 +998,7 @@ fun ReplaceTopicSheet(
                             colors = CardDefaults.cardColors(
                                 containerColor = scheme.surfaceContainerLowest,
                             ),
-                            border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.65f)),
+                            border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
                             Row(
@@ -1053,7 +1110,7 @@ fun ManualSubjectOrderSheet(
         onDismissRequest = onSkip,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = PlannerFlatColors.BgCream,
+        containerColor = PlannerFlatColors.ComponentBackground,
     ) {
         Column(
             modifier = Modifier
@@ -1177,7 +1234,7 @@ fun AnimatedCheckCircle(
                 .size(20.dp)
                 .border(
                     width = 2.dp,
-                    color = if (isDone) scheme.primary.copy(alpha = 0.5f) else scheme.outline.copy(alpha = 0.6f),
+                    color = if (isDone) scheme.primary.copy(alpha = 0.5f) else PlannerFlatColors.BorderSoft,
                     shape = CircleShape
                 )
         )
@@ -1229,7 +1286,7 @@ fun DailyTodoSetupSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle(color = PlannerFlatColors.BorderSoft) },
-        containerColor = PlannerFlatColors.BgCream,
+        containerColor = PlannerFlatColors.ComponentBackground,
     ) {
         SafarEnableSheetBackdropBlur()
         val isDark = isPlannerDark
@@ -1466,19 +1523,28 @@ fun DailyTodoSetupSheet(
     }
 }
 
+/** Owned above adaptive branches so moving the checklist retains unfinished input and dialogs. */
+@androidx.compose.runtime.Stable
+class DailyTodoEditorState {
+    var newTaskName by mutableStateOf("")
+    var todoToEdit by mutableStateOf<com.safarparmar.app.domain.model.studyplanner.DailyTodo?>(null)
+    var todoToDelete by mutableStateOf<com.safarparmar.app.domain.model.studyplanner.DailyTodo?>(null)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun DailyTodoSection(
     plan: com.safarparmar.app.domain.model.studyplanner.StudyPlan,
     actions: com.safarparmar.app.ui.studyplanner.PlannerActions,
     todayStr: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editorState: DailyTodoEditorState = remember(plan.id) { DailyTodoEditorState() },
 ) {
     val scheme = MaterialTheme.colorScheme
     val isDark = !scheme.background.isLightBackground()
-    var newTaskName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-    var todoToEdit by remember { mutableStateOf<com.safarparmar.app.domain.model.studyplanner.DailyTodo?>(null) }
-    var todoToDelete by remember { mutableStateOf<com.safarparmar.app.domain.model.studyplanner.DailyTodo?>(null) }
+    var newTaskName by editorState::newTaskName
+    var todoToEdit by editorState::todoToEdit
+    var todoToDelete by editorState::todoToDelete
     
     val todos = plan.dailyTodos.orEmpty()
     val logs = plan.dailyTodoLogs?.get(todayStr).orEmpty()
@@ -1524,7 +1590,7 @@ fun DailyTodoSection(
                     Icon(
                         imageVector = if (isAllDone) Icons.Default.CheckCircle else Icons.Default.CheckCircle, 
                         contentDescription = null, 
-                        tint = if (isAllDone) scheme.primary else scheme.outline.copy(alpha = 0.6f),
+                        tint = if (isAllDone) scheme.primary else PlannerFlatColors.BorderSoft,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
@@ -1553,7 +1619,7 @@ fun DailyTodoSection(
                 shape = RoundedCornerShape(12.dp),
                 colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = scheme.primary,
-                    unfocusedBorderColor = scheme.outline.copy(alpha = 0.4f),
+                    unfocusedBorderColor = PlannerFlatColors.BorderSoft,
                     focusedContainerColor = scheme.surface,
                     unfocusedContainerColor = scheme.surface
                 )
@@ -1596,7 +1662,7 @@ fun DailyTodoSection(
                 colors = CardDefaults.cardColors(
                     containerColor = scheme.surfaceVariant.copy(alpha = 0.2f)
                 ),
-                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.3f))
+                border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -1628,7 +1694,7 @@ fun DailyTodoSection(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = scheme.surface),
-                border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.4f))
+                border = BorderStroke(1.dp, PlannerFlatColors.BorderSoft)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     todos.forEachIndexed { index, todo ->
@@ -1713,7 +1779,7 @@ fun DailyTodoSection(
                         }
                         if (index < todos.lastIndex) {
                             androidx.compose.material3.HorizontalDivider(
-                                color = scheme.outlineVariant.copy(alpha = 0.3f),
+                                color = PlannerFlatColors.BorderSoft,
                                 thickness = 0.5.dp,
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )

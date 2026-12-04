@@ -1,5 +1,7 @@
 package com.safarparmar.app.feature.kavachanalytics.ui
 
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
 import androidx.compose.ui.platform.LocalLocale
 
 import androidx.compose.foundation.background
@@ -37,7 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import com.safarparmar.app.ui.components.popups.SafarModalBottomSheet as ModalBottomSheet
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandSheet as ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -128,9 +130,23 @@ fun KavachAnalyticsSection(
     onNavigate: (String) -> Unit = {},
     viewModel: KavachAnalyticsViewModel = hiltViewModel(),
 ) {
+    com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
+
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.isLightBackground()
     var activityDetail by remember { mutableStateOf<KavachActivityDetail?>(null) }
+    var progressPreview by remember { mutableStateOf<KavachStory?>(null) }
+    val progress = if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED && !state.isLoading &&
+        state.granularity == KavachGranularity.DAILY
+    ) {
+        val date = state.displayStartDate
+        date?.let { day ->
+            buildKavachStory(day, LocalDate.now(), state.report?.trend?.singleOrNull(), state.previousDailyUsage)
+        }
+    } else null
+    progressPreview?.let { snapshot ->
+        KavachStoryPreview(snapshot, onDismiss = { progressPreview = null })
+    }
 
     DisposableEffect(Unit) {
         viewModel.refresh()
@@ -168,6 +184,22 @@ fun KavachAnalyticsSection(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()),
     ) {
         GranularityTabs(state.granularity, isLight, viewModel::selectGranularity)
+        if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED && !state.isLoading &&
+            state.granularity == KavachGranularity.DAILY
+        ) {
+            if (progress != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = { progressPreview = progress },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) { Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.safar_share_progress)) }
+            } else {
+                Text(
+                    androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.safar_story_no_progress),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = secondaryText(isLight),
+                )
+            }
+        }
 
         val report = state.report
         when {
@@ -234,6 +266,8 @@ fun KavachAnalyticsSection(
             }
         }
     }
+
+    }
 }
 
 @Composable
@@ -242,6 +276,8 @@ fun YoutubeInsightsDetailSheet(
     isLight: Boolean,
     onSetProductive: (String, Boolean) -> Unit,
 ) {
+    com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
+
     val totals = state.youtubeTotals
     val protected = state.scope == KavachScope.DURING_KAVACH
     Column(
@@ -449,6 +485,8 @@ fun YoutubeInsightsDetailSheet(
             }
         }
         Spacer(Modifier.height(32.dp))
+    }
+
     }
 }
 
@@ -1539,7 +1577,7 @@ private fun EmptyMessage(title: String, body: String, isLight: Boolean) {
 }
 
 internal fun primaryText(isLight: Boolean) =
-    if (isLight) SafarGlassPalette.LightTextPrimary else SafarGlassPalette.TextPrimary
+    if (isLight) Color(0xFF241544) else SafarDarkInk
 
 internal fun secondaryText(isLight: Boolean) =
-    if (isLight) SafarGlassPalette.LightTextSecondary else SafarGlassPalette.TextSecondary
+    if (isLight) Color(0xFF75616F) else SafarDarkMuted

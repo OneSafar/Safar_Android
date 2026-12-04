@@ -1,16 +1,29 @@
 
 package com.safarparmar.app.ui.dhyan
+
+import com.safarparmar.app.ui.theme.RoyalPurple
+import com.safarparmar.app.ui.theme.RoyalPurpleDark
+import com.safarparmar.app.ui.theme.RoyalPurpleSoft
 import com.composables.ui.components.ButtonStyle
 import com.composables.ui.components.IconButton as ComposablesIconButton
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import com.composeunstyled.DialogPanel
+import com.composeunstyled.Scrim
+import com.composeunstyled.UnstyledDialog
+import com.safarparmar.app.performance.LocalMotionPolicy
+import com.safarparmar.app.ui.components.popups.LocalSafarPopupMaxWidth
+import com.safarparmar.app.ui.components.popups.SafarPopupEnvironment
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +76,7 @@ import com.safarparmar.app.ui.theme.LoraFontFamily
 import com.safarparmar.app.ui.theme.isLightBackground
 import com.safarparmar.app.util.bounceClick
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safarparmar.app.feature.live.presentation.DhyanLiveLockOverlay
 import com.safarparmar.app.feature.live.presentation.LiveSessionsScreen
@@ -92,13 +106,22 @@ private data class BreathingSound(
     val localResId: Int? = null,
 )
 
-private val techniques = listOf(
+internal val techniques = listOf(
     BreathingTechnique(R.string.dhyan_technique_diaphragmatic, R.drawable.ic_wind, R.string.dhyan_technique_diaphragmatic_desc, 4, 0, 6, 0, "4-6"),
     BreathingTechnique(R.string.dhyan_technique_pursed_lip, R.drawable.ic_wind, R.string.dhyan_technique_pursed_lip_desc, 2, 0, 4, 0, "2-4"),
     BreathingTechnique(R.string.dhyan_technique_box, R.drawable.ic_square, R.string.dhyan_technique_box_desc, 4, 4, 4, 4, "4-4-4-4", "https://qms-images.del1.vultrobjects.com/qms-parmar-academy/music/box_breathing.mp3"),
     BreathingTechnique(R.string.dhyan_technique_478, R.drawable.ic_moon, R.string.dhyan_technique_478_desc, 4, 7, 8, 0, "4-7-8", "https://qms-images.del1.vultrobjects.com/qms-parmar-academy/music/four_seven_eight.mp3"),
     BreathingTechnique(R.string.dhyan_technique_678, R.drawable.ic_yin_yang, R.string.dhyan_technique_678_desc, 6, 7, 8, 0, "6-7-8"),
 )
+
+internal fun techniqueSessionId(technique: BreathingTechnique?): String = when (techniques.indexOfFirst { it.nameRes == technique?.nameRes }) {
+    0 -> "1"
+    1 -> "2"
+    2 -> "3"
+    3 -> "4"
+    4 -> "5"
+    else -> "1"
+}
 
 private val breathingSounds = listOf(
     BreathingSound(
@@ -119,22 +142,22 @@ private enum class DhyanAudioSource {
 
 // musicOptions removed in favor of shared AudioLibrary
 
-// ─── Dhyan brand accents (pink) + hybrid glass/flat helpers ─────────────────
+// ─── Dhyan brand accents (lavender) + hybrid glass/flat helpers ─────────────────
 
 private object DhyanColors {
-    val LightLotus = Color(0xFFFFCDE0)
-    val LightRose = Color(0xFFF49BB7)
-    val LightCalm = Color(0xFFE37A9A)
-    val DarkLotus = Color(0xFFE05282)
-    val DarkRose = Color(0xFFB82D5C)
-    val DarkCalm = Color(0xFF8A133B)
+    val LightLotus = Color(0xFFEEE5FD)
+    val LightRose = Color(0xFFC4AFE8)
+    val LightCalm = Color(0xFF9575CD)
+    val DarkLotus = Color(0xFFB39DDB)
+    val DarkRose = Color(0xFF7954B1)
+    val DarkCalm = Color(0xFF512395)
 
     fun lotus(isDark: Boolean) = if (isDark) DarkLotus else LightLotus
     fun rose(isDark: Boolean) = if (isDark) DarkRose else LightRose
     fun calm(isDark: Boolean) = if (isDark) DarkCalm else LightCalm
-    fun sky(isDark: Boolean) = if (isDark) Color(0xFF7CB9E8) else Color(0xFF5B9BD5)
-    fun accentBlue(isDark: Boolean) = sky(isDark)
-    fun actionPink(isDark: Boolean) = if (isDark) Color(0xFFF472B6) else Color(0xFFBE185D)
+    fun sky(isDark: Boolean) = if (isDark) Color(0xFFD4C4FF) else Color(0xFF7954B1)
+    fun accentBlue(isDark: Boolean) = if (isDark) com.safarparmar.app.ui.theme.RoyalPurpleDark else RoyalPurple
+    fun actionPink(isDark: Boolean) = if (isDark) com.safarparmar.app.ui.theme.RoyalPurpleDark else RoyalPurple
 }
 
 private val DhyanGlassShape = RoundedCornerShape(20.dp)
@@ -170,7 +193,7 @@ private fun Modifier.dhyanMacOSPanel(
         .border(width = 0.5.dp, brush = borderBrush, shape = shape)
 }
 
-/** Pink gradient canvas (plan: keep Dhyan brand atmosphere). */
+/** Lavender gradient canvas (plan: keep Dhyan brand atmosphere). */
 @Composable
 internal fun DhyanMockBackdrop() {
     Box(Modifier.fillMaxSize().background(DhyanFlatColors.CanvasBrush))
@@ -196,7 +219,7 @@ private fun DhyanGlassPill(
     )
 }
 
-/** Pink glass meditation sphere — brand hero tile (visualizer inside untouched). */
+/** Lavender glass meditation sphere — brand hero tile (visualizer inside untouched). */
 @Composable
 internal fun DhyanMeditationOrb(
     isDarkTheme: Boolean,
@@ -506,21 +529,40 @@ fun DhyanScreen(
     isDarkTheme: Boolean = false,
     courseId: String = "",
     initialLiveView: String = "live",
+    initialCalmPractice: String? = null,
     onNavigate: (String) -> Unit = {},
     onToggleDarkTheme: () -> Unit = {},
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
-
-    LaunchedEffect(initialTab) {
-        selectedTab = initialTab
-    }
+    val isCoursesScreen = initialTab == DhyanTab.LIVE || initialTab == DhyanTab.COURSES
+    // While Calm Centre is held back, any Calm entry (old deep link, saved state) lands on Dhyan.
+    val entryTab = if (!com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED && initialTab == DhyanTab.CALM_CENTRE) DhyanTab.DHYAN else initialTab
+    val tabs = remember(entryTab) { dhyanTabsFor(entryTab) }
+    var activeTab by rememberSaveable(entryTab) { mutableStateOf(entryTab) }
+    val selectedTab = if (activeTab in tabs) activeTab else entryTab
+    val tabStateHolder = rememberSaveableStateHolder()
 
     var showAudioLibraryPanel by remember { mutableStateOf(false) }
     var showTechniquesSheet   by remember { mutableStateOf(false) }
+    var previewTechnique by remember { mutableStateOf<BreathingTechnique?>(null) }
+    var showTechniquePreview by remember { mutableStateOf(false) }
+    var reopenTechniquePicker by remember { mutableStateOf(false) }
+    val motion = LocalMotionPolicy.current
+    LaunchedEffect(showTechniquePreview, motion.animationsEnabled) {
+        if (!showTechniquePreview && previewTechnique != null) {
+            if (motion.animationsEnabled) {
+                Animatable(0f).animateTo(1f, tween(TechniquePreviewExitMillis))
+            }
+            previewTechnique = null
+            if (reopenTechniquePicker) {
+                reopenTechniquePicker = false
+                showTechniquesSheet = true
+            }
+        }
+    }
     var sessionActive by remember { mutableStateOf(false) }
     com.safarparmar.app.ui.tutorial.ScreenPracticeEntry(
         com.safarparmar.app.ui.tutorial.TitliFeature.DHYAN, isDarkTheme,
-        eligible = !sessionActive && !showAudioLibraryPanel && !showTechniquesSheet && selectedTab == DhyanTab.DHYAN)
+        eligible = !sessionActive && !showAudioLibraryPanel && !showTechniquesSheet && previewTechnique == null && selectedTab == DhyanTab.DHYAN)
 
     val context = LocalContext.current
     var selectedMusicTrack    by remember { mutableStateOf(com.safarparmar.app.ui.audio.AudioLibrary.getPersistedTrack(context)) }
@@ -538,6 +580,7 @@ fun DhyanScreen(
     }
 
     val dhyanVm: DhyanViewModel = hiltViewModel()
+    val calmVm: com.safarparmar.app.ui.calmcentre.CalmCentreViewModel = hiltViewModel()
     val liveSessionVm: com.safarparmar.app.feature.live.presentation.LiveSessionViewModel = hiltViewModel()
     val premiumVm: PremiumViewModel = hiltViewModel()
     val liveAccess by premiumVm.dhyanLiveAccess.collectAsStateWithLifecycle()
@@ -548,18 +591,25 @@ fun DhyanScreen(
         onPauseOrDispose {}
     }
 
-    CompositionLocalProvider(LocalPlannerIsDarkTheme provides isDarkTheme) {
+    CompositionLocalProvider(LocalPlannerIsDarkTheme provides isDarkTheme,
+        com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides DhyanFlatColors.Primary) {
+    com.safarparmar.app.ui.theme.SafarComposablesTheme {
     Box(Modifier.fillMaxSize()) {
         SafarDrawerScaffold(
-            title = stringResource(R.string.module_dhyan),
-            subtitle = null,
-            currentRoute      = currentRoute,
+            title = stringResource(
+                if (isCoursesScreen) R.string.dhyan_courses_label
+                else if (selectedTab == DhyanTab.CALM_CENTRE) R.string.nav_calm_centre
+                else R.string.module_dhyan
+            ),
+            subtitle = if (!isCoursesScreen) stringResource(R.string.dhyan_mindfulness_subtitle) else null,
+            currentRoute      = if (selectedTab == DhyanTab.CALM_CENTRE) Routes.CALM_CENTRE else currentRoute,
             isDarkTheme       = isDarkTheme,
             onNavigate        = onNavigate,
             onToggleDarkTheme = onToggleDarkTheme,
             useGlassTopBar    = false,
             useDetachedMenuGlass = false,
             containerColor    = Color.Transparent,
+            topBarContentColor = DhyanFlatColors.Text,
             topBarActions = {
                 if (selectedTab == DhyanTab.LIVE) {
                     val liveUiState by liveSessionVm.liveSessionsState.collectAsStateWithLifecycle()
@@ -593,10 +643,10 @@ fun DhyanScreen(
                         .padding(top = padding.calculateTopPadding())
                         .padding(bottom = padding.calculateBottomPadding()),
                 ) {
-                    // Top Navigation Capsule
                     DhyanTopNavigation(
                         selectedTab = selectedTab,
-                        onTabSelected = { selectedTab = it },
+                        tabs = tabs,
+                        onTabSelected = { activeTab = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp),
@@ -608,47 +658,62 @@ fun DhyanScreen(
                             .fillMaxWidth()
                             .weight(1f),
                     ) {
-                        when (selectedTab) {
-                            DhyanTab.DHYAN -> {
-                                BreathingTab(
-                                    isDarkTheme       = isDarkTheme,
-                                    selectedTechnique = selectedTechnique,
-                                    selectedMusicTrack = selectedMusicTrack,
-                                    selectedBreathingSound = selectedBreathingSound,
-                                    activeAudioSource = activeAudioSource,
-                                    onActiveAudioSourceChange = { activeAudioSource = it },
-                                    onBreatheWithMe   = { showTechniquesSheet = true },
-                                    onOpenAudioLibrary = { showAudioLibraryPanel = true },
-                                    onSessionComplete = { minutes -> dhyanVm.trackCompletedSession(minutes) },
-                                    onSessionActiveChange = { sessionActive = it },
-                                )
-                            }
-                            DhyanTab.COURSES -> {
-                                DhyanCoursesContent(
-                                    isDarkTheme = isDarkTheme,
-                                    isPremiumActive = hasCourseAccess,
-                                    onNavigate = onNavigate,
-                                    onGoToLive = { selectedTab = DhyanTab.LIVE },
-                                )
-                            }
-                            DhyanTab.LIVE -> {
-                                Box(Modifier.fillMaxSize()) {
-                                    LiveSessionsScreen(
-                                        courseId = courseId,
-                                        initialView = initialLiveView,
-                                        onBack = { selectedTab = DhyanTab.DHYAN },
-                                        onOpenSession = { sessionId -> onNavigate(Routes.liveSession(sessionId)) },
-                                        onOpenCourses = { selectedTab = DhyanTab.COURSES },
-                                        showTopBar = false,
-                                        isDarkTheme = isDarkTheme,
+                        tabStateHolder.SaveableStateProvider(selectedTab.name) {
+                            when (selectedTab) {
+                                DhyanTab.DHYAN -> {
+                                    BreathingTab(
+                                        isDarkTheme       = isDarkTheme,
+                                        selectedTechnique = selectedTechnique,
+                                        selectedMusicTrack = selectedMusicTrack,
+                                        selectedBreathingSound = selectedBreathingSound,
+                                        activeAudioSource = activeAudioSource,
+                                        onActiveAudioSourceChange = { activeAudioSource = it },
+                                        onBreatheWithMe   = { showTechniquesSheet = true },
+                                        onOpenAudioLibrary = { showAudioLibraryPanel = true },
+                                        onViewTechniqueAnimation = { technique ->
+                                            previewTechnique = technique ?: selectedTechnique ?: techniques.first()
+                                            showTechniquePreview = true
+                                        },
+                                        onSessionComplete = { minutes -> dhyanVm.trackCompletedSession(minutes) },
+                                        onSessionActiveChange = { sessionActive = it },
                                     )
-                                    com.safarparmar.app.feature.live.presentation.DhyanLiveAccessOverlay(
-                                            accessState = if (hasCourseAccess) "ALLOWED" else liveAccess,
-                                            onRetry = premiumVm::refreshDhyanAccess,
-                                            modifier = Modifier.fillMaxSize(),
+                                }
+                                DhyanTab.CALM_CENTRE -> {
+                                    com.safarparmar.app.ui.calmcentre.CalmCentreFlow(
+                                        isDarkTheme = isDarkTheme,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onExit = { activeTab = DhyanTab.DHYAN },
+                                        initialPractice = com.safarparmar.app.ui.calmcentre.parseCalmArgs(initialCalmPractice, null)?.practice,
+                                        onSessionComplete = { minutes -> calmVm.trackCompleted(minutes, "calm_centre") },
+                                    )
+                                }
+                                DhyanTab.COURSES -> {
+                                    DhyanCoursesContent(
+                                        isDarkTheme = isDarkTheme,
+                                        isPremiumActive = hasCourseAccess,
+                                        onNavigate = onNavigate,
+                                        onGoToLive = { activeTab = DhyanTab.LIVE },
+                                    )
+                                }
+                                DhyanTab.LIVE -> {
+                                    Box(Modifier.fillMaxSize()) {
+                                        LiveSessionsScreen(
+                                            courseId = courseId,
+                                            initialView = initialLiveView,
+                                            onBack = { activeTab = DhyanTab.COURSES },
+                                            onOpenSession = { sessionId -> onNavigate(Routes.liveSession(sessionId)) },
+                                            onOpenCourses = { activeTab = DhyanTab.COURSES },
+                                            showTopBar = false,
                                             isDarkTheme = isDarkTheme,
-                                            onEnrollClick = { onNavigate(Routes.PREMIUM) },
                                         )
+                                        com.safarparmar.app.feature.live.presentation.DhyanLiveAccessOverlay(
+                                                accessState = if (hasCourseAccess) "ALLOWED" else liveAccess,
+                                                onRetry = premiumVm::refreshDhyanAccess,
+                                                modifier = Modifier.fillMaxSize(),
+                                                isDarkTheme = isDarkTheme,
+                                                onEnrollClick = { activeTab = DhyanTab.COURSES },
+                                            )
+                                    }
                                 }
                             }
                         }
@@ -665,7 +730,32 @@ fun DhyanScreen(
                     activeAudioSource = DhyanAudioSource.BREATHING_SOUND
                     showTechniquesSheet = false
                 },
+                onPreviewTechnique = {
+                    showTechniquesSheet = false
+                    previewTechnique = it
+                    showTechniquePreview = true
+                },
                 onDismiss = { showTechniquesSheet = false },
+            )
+        }
+
+        previewTechnique?.let { technique ->
+            BreathingTechniqueOverlayPopup(
+                technique = technique,
+                visible = showTechniquePreview,
+                selectedTechnique = selectedTechnique,
+                isDarkTheme = isDarkTheme,
+                allTechniques = techniques,
+                onSelectTechnique = {
+                    selectedTechnique = it
+                    activeAudioSource = DhyanAudioSource.BREATHING_SOUND
+                    showTechniquePreview = false
+                },
+                onOpenTechniquesSheet = {
+                    showTechniquePreview = false
+                    reopenTechniquePicker = true
+                },
+                onDismiss = { showTechniquePreview = false },
             )
         }
 
@@ -688,6 +778,7 @@ fun DhyanScreen(
 }
 
 // ─── Breathing Tab ─────────────────────────────────────────────────────────────
+}
 
 @Composable
 private fun BreathingTab(
@@ -699,6 +790,7 @@ private fun BreathingTab(
     onActiveAudioSourceChange: (DhyanAudioSource) -> Unit,
     onBreatheWithMe: () -> Unit,
     onOpenAudioLibrary: () -> Unit,
+    onViewTechniqueAnimation: (BreathingTechnique?) -> Unit = {},
     onSessionComplete: (Int) -> Unit,
     onSessionActiveChange: (Boolean) -> Unit,
 ) {
@@ -837,9 +929,7 @@ private fun BreathingTab(
         exhale  = selectedTechnique?.exhale ?: 4,
         holdOut = selectedTechnique?.holdAfter ?: 0,
     )
-    val vizSessionId = when (techniques.indexOf(selectedTechnique)) {
-        0 -> "1"; 1 -> "2"; 2 -> "3"; 3 -> "4"; else -> "1"
-    }
+    val vizSessionId = techniqueSessionId(selectedTechnique)
 
     Column(
         modifier = Modifier
@@ -867,7 +957,7 @@ private fun BreathingTab(
                 if (technique == null) {
                     DhyanMeditationOrb(isDarkTheme = isDarkTheme) {
                         Image(
-                            painter = painterResource(R.drawable.meditation_transparent_background),
+                            painter = painterResource(R.drawable.dhyan_meditation_lavender),
                             contentDescription = stringResource(R.string.dhyan_meditate),
                             modifier = Modifier.fillMaxSize(0.88f),
                             contentScale = ContentScale.Fit,
@@ -1138,6 +1228,7 @@ internal fun DhyanGuidanceSheet(
 private fun BreathingOptionsSheet(
     selectedTechnique: BreathingTechnique?,
     onSelectTechnique: (BreathingTechnique) -> Unit,
+    onPreviewTechnique: (BreathingTechnique) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val isDarkTheme = !MaterialTheme.colorScheme.background.isLightBackground()
@@ -1176,7 +1267,7 @@ private fun BreathingOptionsSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .bounceClick(onClick = { onSelectTechnique(t) })
+                            .bounceClick(onClick = { onPreviewTechnique(t) })
                             .padding(vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1211,6 +1302,20 @@ private fun BreathingOptionsSheet(
                                 .border(1.dp, DhyanColors.actionPink(isDarkTheme).copy(alpha = 0.45f), RoundedCornerShape(6.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(DhyanFlatColors.PrimarySoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayCircleOutline,
+                                contentDescription = stringResource(R.string.dhyan_view_animation),
+                                tint = DhyanColors.actionPink(isDarkTheme),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                         if (isSelected) {
                             Icon(Icons.Default.Check, null, tint = DhyanColors.actionPink(isDarkTheme), modifier = Modifier.size(20.dp))
                         }
@@ -1219,6 +1324,378 @@ private fun BreathingOptionsSheet(
                 }
             }
         }
+    }
+}
+
+/**
+ * Overlay popup showing animated breathing techniques with real-time visualizers.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private const val TechniquePreviewExitMillis = 120
+
+@Composable
+private fun BreathingTechniqueOverlayPopup(
+    technique: BreathingTechnique,
+    visible: Boolean,
+    selectedTechnique: BreathingTechnique?,
+    isDarkTheme: Boolean,
+    allTechniques: List<BreathingTechnique> = techniques,
+    onSelectTechnique: (BreathingTechnique) -> Unit,
+    onOpenTechniquesSheet: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var currentTechnique by remember(technique) { mutableStateOf(technique) }
+    var isPreviewActive by remember(visible) { mutableStateOf(true) }
+    var previewPhase by remember(currentTechnique) { mutableStateOf(BreathPhase.INHALE) }
+    var phaseSecondsLeft by remember(currentTechnique) { mutableIntStateOf(currentTechnique.inhale) }
+
+    LaunchedEffect(currentTechnique, visible, isPreviewActive) {
+        if (!visible || !isPreviewActive) return@LaunchedEffect
+        previewPhase = BreathPhase.INHALE
+        phaseSecondsLeft = currentTechnique.inhale
+        while (isPreviewActive) {
+            delay(1000L)
+            phaseSecondsLeft--
+            if (phaseSecondsLeft <= 0) {
+                previewPhase = when (previewPhase) {
+                    BreathPhase.INHALE -> if (currentTechnique.hold > 0) {
+                        phaseSecondsLeft = currentTechnique.hold
+                        BreathPhase.HOLD
+                    } else {
+                        phaseSecondsLeft = currentTechnique.exhale
+                        BreathPhase.EXHALE
+                    }
+                    BreathPhase.HOLD -> {
+                        phaseSecondsLeft = currentTechnique.exhale
+                        BreathPhase.EXHALE
+                    }
+                    BreathPhase.EXHALE -> if (currentTechnique.holdAfter > 0) {
+                        phaseSecondsLeft = currentTechnique.holdAfter
+                        BreathPhase.HOLD_EMPTY
+                    } else {
+                        phaseSecondsLeft = currentTechnique.inhale
+                        BreathPhase.INHALE
+                    }
+                    BreathPhase.HOLD_EMPTY -> {
+                        phaseSecondsLeft = currentTechnique.inhale
+                        BreathPhase.INHALE
+                    }
+                }
+            }
+        }
+    }
+
+    val previewCycle = BreathCycle(
+        inhale = currentTechnique.inhale,
+        holdIn = currentTechnique.hold,
+        exhale = currentTechnique.exhale,
+        holdOut = currentTechnique.holdAfter,
+    )
+    val sessionId = techniqueSessionId(currentTechnique)
+
+    TechniquePreviewDialog(visible, onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 560.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Header Row: Eyebrow + Close
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PlanEyebrow(stringResource(R.string.module_dhyan))
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.common_close),
+                        tint = DhyanFlatColors.Muted,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            // Title + Pattern tag
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(currentTechnique.nameRes),
+                        fontFamily = LoraFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 24.sp,
+                        color = DhyanFlatColors.Text,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(currentTechnique.descriptionRes),
+                        fontSize = 13.sp,
+                        color = DhyanFlatColors.Muted,
+                        lineHeight = 18.sp,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    currentTechnique.pattern,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DhyanColors.actionPink(isDarkTheme),
+                    modifier = Modifier
+                        .border(
+                            1.dp,
+                            DhyanColors.actionPink(isDarkTheme).copy(alpha = 0.45f),
+                            RoundedCornerShape(8.dp),
+                        )
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+
+            // Horizontal switcher chips so user can immediately preview any technique animation
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                allTechniques.forEach { t ->
+                    val isCurrent = t.nameRes == currentTechnique.nameRes
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (isCurrent) DhyanColors.actionPink(isDarkTheme)
+                                else DhyanFlatColors.PrimarySoft,
+                            )
+                            .clickable { currentTechnique = t }
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            stringResource(t.nameRes),
+                            fontSize = 12.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCurrent) Color.White else DhyanFlatColors.Text,
+                        )
+                    }
+                }
+            }
+
+            PlanHairline(alpha = 0.6f)
+
+            // Live Animated Breathing Visualizer Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(RoyalPurple, Color(0xFF32132D))
+                        )
+                    )
+                    .padding(vertical = 20.dp, horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Box(
+                        modifier = Modifier.size(240.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BreathingVisualizer(
+                            sessionId = sessionId,
+                            breathPhase = previewPhase,
+                            isActive = isPreviewActive,
+                            cycle = previewCycle,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    // Phase status badge
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.15f))
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    ) {
+                        val phaseText = when (previewPhase) {
+                            BreathPhase.INHALE -> stringResource(R.string.dhyan_phase_inhale)
+                            BreathPhase.HOLD -> stringResource(R.string.dhyan_phase_hold)
+                            BreathPhase.EXHALE -> stringResource(R.string.dhyan_phase_exhale)
+                            BreathPhase.HOLD_EMPTY -> stringResource(R.string.dhyan_phase_rest)
+                        }
+                        Text(
+                            text = "$phaseText · ${phaseSecondsLeft}s",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.sp,
+                            color = Color(0xFFFAF8FF),
+                        )
+                    }
+                }
+            }
+
+            // Technique Timing Breakdown
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TechniqueStepBadge(stringResource(R.string.dhyan_phase_inhale), "${currentTechnique.inhale}s", Modifier.weight(1f), isDarkTheme)
+                if (currentTechnique.hold > 0) {
+                    TechniqueStepBadge(stringResource(R.string.dhyan_phase_hold), "${currentTechnique.hold}s", Modifier.weight(1f), isDarkTheme)
+                }
+                TechniqueStepBadge(stringResource(R.string.dhyan_phase_exhale), "${currentTechnique.exhale}s", Modifier.weight(1f), isDarkTheme)
+                if (currentTechnique.holdAfter > 0) {
+                    TechniqueStepBadge(stringResource(R.string.dhyan_phase_rest), "${currentTechnique.holdAfter}s", Modifier.weight(1f), isDarkTheme)
+                }
+            }
+
+            // Actions: Pause/Resume animation, Choose Another, and Primary Select Button
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { isPreviewActive = !isPreviewActive },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(DhyanFlatColors.PrimarySoft),
+                ) {
+                    Icon(
+                        imageVector = if (isPreviewActive) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = stringResource(if (isPreviewActive) R.string.common_pause else R.string.common_play),
+                        tint = DhyanColors.actionPink(isDarkTheme),
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onOpenTechniquesSheet,
+                    modifier = Modifier.height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, DhyanFlatColors.BorderHairline),
+                ) {
+                    Text(
+                        stringResource(R.string.dhyan_breathing_techniques),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = DhyanFlatColors.Text,
+                    )
+                }
+
+                val isCurrentSelected = selectedTechnique != null && currentTechnique.nameRes == selectedTechnique.nameRes
+                Button(
+                    onClick = {
+                        if (!isCurrentSelected) {
+                            onSelectTechnique(currentTechnique)
+                        }
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = DhyanColors.actionPink(isDarkTheme),
+                        contentColor = Color.White,
+                    ),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (isCurrentSelected) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            stringResource(if (isCurrentSelected) R.string.dhyan_technique_selected else R.string.dhyan_use_technique),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TechniquePreviewDialog(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val motion = LocalMotionPolicy.current
+    val enter = if (motion.animationsEnabled) fadeIn(tween(180)) else EnterTransition.None
+    val exit = if (motion.animationsEnabled) fadeOut(tween(TechniquePreviewExitMillis)) else ExitTransition.None
+    val maxWidth = minOf(560.dp, LocalSafarPopupMaxWidth.current)
+    SafarPopupEnvironment {
+        UnstyledDialog(visible = visible, onDismissRequest = onDismiss, overlay = {
+            Scrim(scrimColor = Color.Black.copy(alpha = .45f), enter = enter, exit = exit)
+        }) {
+            Box(
+                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                DialogPanel(
+                    modifier = Modifier.widthIn(max = maxWidth).fillMaxWidth()
+                        .clip(RoundedCornerShape(28.dp)).background(DhyanFlatColors.ComponentBackground)
+                        .padding(top = 20.dp),
+                    paneTitle = stringResource(R.string.dhyan_breathing_techniques),
+                    enter = enter,
+                    exit = exit,
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TechniqueStepBadge(
+    label: String,
+    duration: String,
+    modifier: Modifier,
+    isDarkTheme: Boolean,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(DhyanFlatColors.CardBg)
+            .border(0.5.dp, DhyanFlatColors.BorderHairline, RoundedCornerShape(12.dp))
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            label.uppercase(),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.5.sp,
+            color = DhyanFlatColors.Muted,
+            maxLines = 1,
+        )
+        Text(
+            duration,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = DhyanColors.actionPink(isDarkTheme),
+        )
     }
 }
 
@@ -1313,9 +1790,10 @@ private fun DhyanSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
                 state = com.composables.ui.components.rememberBottomSheetState(
                     initialDetent = com.composables.ui.components.BottomSheetDetent.FullyExpanded,
                 ),
-                backgroundColor = DhyanFlatColors.Bg,
+                backgroundColor = DhyanFlatColors.ComponentBackground,
                 contentColor = DhyanFlatColors.Text,
                 shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                contentPadding = PaddingValues(0.dp),
             ) { content() }
         }
     }

@@ -103,10 +103,18 @@ interface YoutubeStudyV2Dao {
         """
         SELECT alias.channelId FROM youtube_v2_alias AS alias
         WHERE alias.aliasType = 'handle' AND alias.normalizedAlias = :handle
-        GROUP BY alias.normalizedAlias HAVING COUNT(DISTINCT alias.channelId) = 1
+        LIMIT 1
         """,
     )
     suspend fun channelIdForHandle(handle: String): String?
+
+    @Query(
+        """
+        SELECT DISTINCT alias.channelId FROM youtube_v2_alias AS alias
+        WHERE alias.aliasType = 'handle' AND alias.normalizedAlias = :handle
+        """,
+    )
+    suspend fun channelIdsForHandle(handle: String): List<String>
 
     @Query(
         """
@@ -121,6 +129,18 @@ interface YoutubeStudyV2Dao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM youtube_v2_allowlist WHERE channelId = :channelId)")
     suspend fun isAllowed(channelId: String): Boolean
+
+    @Query("SELECT * FROM youtube_v2_identity")
+    suspend fun allIdentities(): List<YoutubeV2IdentityEntity>
+
+    @Query("SELECT * FROM youtube_v2_classification")
+    suspend fun allClassifications(): List<YoutubeV2ClassificationEntity>
+
+    @Query("SELECT * FROM youtube_v2_allowlist")
+    suspend fun allAllowed(): List<YoutubeV2AllowlistEntity>
+
+    @Query("SELECT * FROM youtube_v2_alias")
+    suspend fun allAliases(): List<YoutubeV2AliasEntity>
 
 }
 
@@ -164,26 +184,34 @@ data class YoutubeV2RuntimeEvaluation(
 class YoutubeStudyV2Repository(
     private val database: YoutubeStudyV2Database,
     private val dao: YoutubeStudyV2Dao,
+    private val backup: YoutubeAllowlistBackupStore? = null,
 ) {
+
     val allowedChannels: Flow<List<YoutubeV2IdentityEntity>> = dao.observeAllowed()
     val visitedChannels: Flow<List<YoutubeV2IdentityEntity>> = dao.observeIdentities()
     val classifications: Flow<List<YoutubeV2ClassificationEntity>> = dao.observeClassifications()
 
-    suspend fun resolveAndAllow(reference: String): Result<YoutubeV2Resolution> = runCatching {
-        val entered = reference.trim().replace(Regex("\\s+"), " ")
+    suspend fun resolveAndAllow(
+        reference: String,
+        pairedDisplayName: String? = null,
+    ): Result<YoutubeV2Resolution> = runCatching {
+        val entered = YoutubeChannelReference.canonical(reference)
         require(entered.length in 2..120) { "Enter the channel name or @handle shown by YouTube." }
+        val paired = pairedDisplayName?.let(YoutubeChannelReference::clean)?.takeIf { it.isNotBlank() }
         val handle = entered.takeIf { it.startsWith('@') }?.let(::normalizeHandle)
-        if (handle != null) require(HANDLE.matches(handle)) { "Enter the complete @handle shown by YouTube." }
-        val display = handle?.let { entered } ?: entered
+            ?: paired?.takeIf { it.startsWith('@') }?.let(::normalizeHandle)
+            ?: (if (HANDLE.matches("@$entered")) normalizeHandle("@$entered") else null)
+        val display = paired?.takeUnless { it.startsWith('@') }
+            ?: entered.removePrefix("@").trim()
         val normalized = handle ?: normalizeDisplay(display)
         val entity = YoutubeV2IdentityEntity(
             channelId = "accessibility:${if (handle != null) "handle" else "display"}:$normalized",
             handle = handle.orEmpty(),
-            displayName = display,
+            displayName = display.ifBlank { entered },
             thumbnailUrl = null,
             resolvedAtMs = System.currentTimeMillis(),
         )
-        saveAccessibilityIdentity(entity, handle, display.takeIf { handle == null })
+        saveAccessibilityIdentity(entity, handle, display)
         setClassification(entity.channelId, YoutubeChannelClassification.PRODUCTIVE)
         YoutubeV2Resolution(channel = entity, source = "accessibility")
     }
@@ -227,6 +255,7 @@ class YoutubeStudyV2Repository(
                 dao.removeAllowed(channelId)
             }
         }
+        backupNow()
     }
 
     suspend fun deleteChannel(channelId: String) {
@@ -236,6 +265,7 @@ class YoutubeStudyV2Repository(
             dao.deleteAliases(channelId)
             dao.deleteIdentity(channelId)
         }
+        backupNow()
     }
 
     private suspend fun saveIdentity(
@@ -271,16 +301,31 @@ class YoutubeStudyV2Repository(
         handle: String?,
         displayName: String?,
     ) {
+        val normalizedHandle = handle?.let(::normalizeHandle)?.takeIf(HANDLE::matches)
+        val normalizedDisplay = displayName?.let(::normalizeDisplay)?.takeIf { it.isNotBlank() }
+        val candidateDisplay = normalizedHandle?.removePrefix("@")?.let(::normalizeDisplay)
+        val candidateHandle = normalizedDisplay?.replace(" ", "")?.let { "@$it" }?.takeIf(HANDLE::matches)
+
         val aliases = buildList {
-            handle?.let { add(YoutubeV2AliasEntity("handle", it, entity.channelId, it)) }
-            displayName?.let {
-                add(YoutubeV2AliasEntity("display", normalizeDisplay(it), entity.channelId, it))
+            normalizedHandle?.let {
+                add(YoutubeV2AliasEntity("handle", it, entity.channelId, entity.displayName.ifBlank { it }))
             }
-        }
+            candidateHandle?.takeIf { it != normalizedHandle }?.let {
+                add(YoutubeV2AliasEntity("handle", it, entity.channelId, entity.displayName.ifBlank { it }))
+            }
+            normalizedDisplay?.let {
+                add(YoutubeV2AliasEntity("display", it, entity.channelId, entity.displayName))
+            }
+            candidateDisplay?.takeIf { it != normalizedDisplay }?.let {
+                add(YoutubeV2AliasEntity("display", it, entity.channelId, entity.displayName))
+            }
+        }.distinctBy { it.aliasType to it.normalizedAlias }
+
         database.withTransaction {
             dao.upsertIdentity(entity)
             dao.deleteAliases(entity.channelId)
-            if (handle != null) dao.deleteHandleAlias(handle)
+            normalizedHandle?.let { dao.deleteHandleAlias(it) }
+            candidateHandle?.let { dao.deleteHandleAlias(it) }
             dao.upsertAliases(aliases)
         }
     }
@@ -294,12 +339,47 @@ class YoutubeStudyV2Repository(
         exactDisplayName: String?,
         exactChannelId: String? = null,
     ): YoutubeV2RuntimeEvaluation {
-        val handleId = exactHandle?.let(::normalizeHandle)?.takeIf(HANDLE::matches)
-            ?.let { dao.channelIdForHandle(it) }
-        val displayIds = exactDisplayName?.let(::normalizeDisplay)?.takeIf { it.isNotBlank() }
-            ?.let { dao.channelIdsForDisplay(it) }.orEmpty()
-        val matchedIds = (listOfNotNull(exactChannelId, handleId) + displayIds).distinct()
-        val allowedId = matchedIds.firstOrNull { dao.isAllowed(it) }
+        val normHandle = exactHandle?.let(::normalizeHandle)?.takeIf(HANDLE::matches)
+        val normDisplay = exactDisplayName?.let(::normalizeDisplay)?.takeIf { it.isNotBlank() }
+
+        val candidateDisplay = normHandle?.removePrefix("@")?.let(::normalizeDisplay)
+        val candidateHandle = normDisplay?.replace(" ", "")?.let { "@$it" }?.takeIf(HANDLE::matches)
+
+        suspend fun matchingHandles(handle: String?): List<String> {
+            if (handle == null) return emptyList()
+            // A blank row is no identity. Keeping one would make a single real
+            // match look ambiguous and block an allowed channel.
+            return dao.channelIdsForHandle(handle)
+                .ifEmpty { listOfNotNull(dao.channelIdForHandle(handle)) }
+                .filter { it.isNotBlank() }
+        }
+
+        val exactHandleIds = matchingHandles(normHandle).distinct()
+        val matchedIds = when {
+            exactChannelId != null -> {
+                val localHandleId = exactHandleIds.singleOrNull()?.takeIf {
+                    it == "accessibility:handle:$normHandle"
+                }
+                if (localHandleId != null && !dao.isAllowed(exactChannelId) &&
+                    dao.classificationForChannelId(exactChannelId) == null
+                ) listOf(localHandleId) else listOf(exactChannelId)
+            }
+            exactHandleIds.isNotEmpty() -> exactHandleIds
+            else -> {
+                val legacyHandle = if (normHandle == null) matchingHandles(candidateHandle) else emptyList()
+                val displayIds = listOfNotNull(normDisplay, candidateDisplay).distinct()
+                    .flatMap { dao.channelIdsForDisplay(it) }
+                    .filter { it.isNotBlank() }
+                (legacyHandle + displayIds).distinct()
+            }
+        }
+
+        // Ambiguous aliases cannot grant playback. A verified channel ID or known
+        // handle takes precedence over any same-name or derived alias.
+        val allowedId = matchedIds.singleOrNull()?.takeIf { dao.isAllowed(it) }
+        if (allowedId != null) {
+            learnPairedAliases(allowedId, normHandle, normDisplay, exactDisplayName, exactChannelId)
+        }
         var classifiedMatch: Pair<String, YoutubeChannelClassification>? = null
         if (allowedId == null) {
             for (channelId in matchedIds) {
@@ -325,6 +405,72 @@ class YoutubeStudyV2Repository(
         )
     }
 
+    /**
+     * A watch page can show the uploader's @handle and display name together.
+     * When one of them identifies an allowed channel, remember the other one,
+     * so a later read that only shows the other value still matches.
+     * Example: "@EZVAL789" is allowed and the owner row says "EZVAL".
+     * Only exact runtime values are learned, never derived candidates. A value
+     * is learned only when no other channel already claims it.
+     */
+    private suspend fun learnPairedAliases(
+        allowedId: String,
+        normHandle: String?,
+        normDisplay: String?,
+        rawDisplay: String?,
+        exactChannelId: String?,
+    ) {
+        if (normHandle == null || normDisplay == null) return
+        try {
+            val exactHandleIds = dao.channelIdsForHandle(normHandle)
+                .ifEmpty { listOfNotNull(dao.channelIdForHandle(normHandle)) }
+                .distinct()
+            val exactDisplayIds = dao.channelIdsForDisplay(normDisplay).distinct()
+            val strongMatch = exactChannelId == allowedId || allowedId in exactHandleIds
+            val learned = buildList {
+                if (strongMatch && exactDisplayIds.isEmpty()) {
+                    add(
+                        YoutubeV2AliasEntity(
+                            "display",
+                            normDisplay,
+                            allowedId,
+                            rawDisplay?.trim()?.replace(Regex("\\s+"), " ").orEmpty().ifBlank { normDisplay },
+                        ),
+                    )
+                }
+                if (exactHandleIds.isEmpty() && exactDisplayIds == listOf(allowedId)) {
+                    add(YoutubeV2AliasEntity("handle", normHandle, allowedId, normHandle))
+                }
+            }
+            if (learned.isNotEmpty()) {
+                dao.upsertAliases(learned)
+                backupNow()
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Learning is best effort. It never changes the current decision.
+        }
+    }
+
+    /** Copies every channel decision to the backup file. Best effort; never fails a change. */
+    private suspend fun backupNow() {
+        val store = backup ?: return
+        try {
+            val snapshot = YoutubeAllowlistSnapshot.from(
+                dao.allIdentities(),
+                dao.allClassifications(),
+                dao.allAllowed(),
+                dao.allAliases(),
+            )
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.save(snapshot) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // A failed backup leaves the previous copy in place.
+        }
+    }
+
     suspend fun evaluateChannelId(channelId: String?): YoutubeV2RuntimeEvaluation {
         val verifiedId = channelId
         val classification = verifiedId
@@ -342,7 +488,8 @@ class YoutubeStudyV2Repository(
     companion object {
         private val CHANNEL_ID = Regex("^UC[A-Za-z0-9_-]{22}$")
         private val HANDLE = Regex("^@[\\p{L}\\p{N}_.-]{3,30}$")
-        fun normalizeHandle(value: String): String = "@" + value.trim().removePrefix("@").lowercase()
-        fun normalizeDisplay(value: String): String = value.trim().replace(Regex("\\s+"), " ").lowercase()
+        fun normalizeHandle(value: String): String =
+            "@" + YoutubeChannelReference.clean(value).removePrefix("@").lowercase()
+        fun normalizeDisplay(value: String): String = YoutubeChannelReference.clean(value).lowercase()
     }
 }

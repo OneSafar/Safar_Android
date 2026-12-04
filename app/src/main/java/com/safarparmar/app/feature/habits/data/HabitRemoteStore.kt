@@ -39,7 +39,8 @@ class HabitRemoteStore @Inject constructor(
     private val accounts: SafarDataStore,
     private val legacyDatabase: HabitDatabase,
     private val reminders: com.safarparmar.app.feature.habits.reminders.HabitReminderScheduler? = null,
-    private val pendingStore: HabitPendingStore? = null
+    private val pendingStore: HabitPendingStore? = null,
+    private val icons: HabitIconStore? = null
 ) {
     private data class Projection(
         val owner: String? = null,
@@ -391,13 +392,14 @@ class HabitRemoteStore @Inject constructor(
         } finally { trace("save_total", started) }
     }
 
-    suspend fun insertHabit(habit: HabitEntity, operationId: String? = null): Long = write { owner ->
+    suspend fun insertHabit(habit: HabitEntity, operationId: String? = null, emoji: String? = null): Long = write { owner ->
         // A background refresh may change the display order after a lost response.
         // Keep the same remote identity when the student retries the same form.
         val key = owner + gson.toJson(mapOf("name" to habit.name.trim(),
             "days" to habit.targetDays.map { it.value }.sorted(), "everyDay" to habit.isEveryDay,
             "reminderTime" to habit.reminderTime))
         val id = operationId ?: createIds.getOrPut(key) { UUID.randomUUID().toString() }
+        if (emoji != null) icons?.save(owner, id, emoji)
         send(owner, listOf(mutation(id, "create", mapOf("name" to habit.name.trim(),
             "targetDays" to habit.targetDays.map { it.value }.sorted(), "isEveryDay" to habit.isEveryDay,
             "isActive" to habit.isActive, "scheduledSince" to habit.scheduledSince.toString(),
@@ -406,7 +408,7 @@ class HabitRemoteStore @Inject constructor(
         state.value.habits.firstOrNull { it.remoteId == id }?.id ?: 0L
     }
 
-    suspend fun updateHabit(habit: HabitEntity) = write { owner ->
+    suspend fun updateHabit(habit: HabitEntity, emoji: String? = null) = write { owner ->
         val previous = owned(habit.id, owner)
         val fields = mutableMapOf<String, Any?>()
         if (previous.name != habit.name) fields["name"] = habit.name.trim()
@@ -419,6 +421,7 @@ class HabitRemoteStore @Inject constructor(
             mutations += mutation(previous.remoteId!!, "schedule", mapOf("effectiveFrom" to LocalDate.now().toString(),
                 "targetDays" to habit.targetDays.map { it.value }.sorted(), "isEveryDay" to habit.isEveryDay))
         if (mutations.isNotEmpty()) send(owner, mutations)
+        if (emoji != null) icons?.save(owner, previous.remoteId!!, emoji)
     }
     suspend fun upsertCompletion(completion: HabitCompletionEntity) = write { owner ->
         val existing = state.value.completions.any { it.habitId == completion.habitId && it.date == completion.date && it.completed }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Translations lint flagged as missing (Dashboard, Auth, sidebar, Ekagra). -->
+<resources>
+    <string name="auth_warm_or">या</string>
+    <string name="auth_warm_sign_up">साइन अप करें</string>
+    <string name="dashboard_warm_welcome">फिर से स्वागत है, %1$s</string>
+    <string name="dashboard_warm_glance">आपका दिन, एक नज़र में।</string>
+    <string name="dashboard_warm_study_plan">अध्ययन योजना</string>
+    <string name="dashboard_warm_forward">आगे बढ़ते रहें।</string>
+    <string name="dashboard_warm_habits">एक-एक टॉपिक करके बेहतर आदतें बनाएँ।</string>
+    <string name="dashboard_warm_view_plan">योजना देखें</string>
+    <string name="dashboard_warm_topics">%2$d में से %1$d टॉपिक पूरे</string>
+    <string name="dashboard_warm_mood">मूड</string>
+    <string name="dashboard_warm_goals">लक्ष्य</string>
+    <string name="dashboard_warm_view_all">सभी देखें</string>
+    <string name="dashboard_warm_view_report">रिपोर्ट देखें</string>
+    <string name="dashboard_warm_incomplete">पूरा नहीं हुआ</string>
+    <string name="dashboard_warm_small_progress">हर दिन थोड़ी प्रगति।</string>
+    <string name="sidebar_resources">संसाधन</string>
+    <string name="sidebar_help_support">मदद और सहायता</string>
+    <string name="ekagra_current_session_first">आपका मौजूदा फ़ोकस सेशन अभी चल रहा है। दूसरे काम पर ध्यान देने से पहले इसे खत्म करें।</string>
+</resources>

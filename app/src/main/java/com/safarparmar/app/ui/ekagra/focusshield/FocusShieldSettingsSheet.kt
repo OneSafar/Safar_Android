@@ -1,5 +1,16 @@
 package com.safarparmar.app.ui.ekagra.focusshield
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandButton as Button
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandOutlineButton as OutlinedButton
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTextButton as TextButton
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandField as OutlinedTextField
+
+
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.rememberUpdatedState
 
 import androidx.compose.ui.platform.LocalResources
@@ -25,6 +36,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -49,20 +61,18 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.safarparmar.app.ui.components.popups.SafarModalBottomSheet as ModalBottomSheet
+import com.safarparmar.app.ui.ekagra.focusshield.KavachCommandSheet as ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
+import com.composables.ui.components.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -135,7 +145,11 @@ fun FocusShieldSettingsContent(
     onMaybeLater: () -> Unit = {},
     onSave: () -> Unit = onMaybeLater,
     modifier: Modifier = Modifier,
+    onSkipSetup: (() -> Unit)? = null,
+    contentBlocking: @Composable () -> Unit = {},
 ) {
+    com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
+
     val context = LocalContext.current
     val localizedResources by rememberUpdatedState(LocalResources.current)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -336,18 +350,22 @@ fun FocusShieldSettingsContent(
         }
     }
 
+    var controlsHeight by remember { mutableIntStateOf(0) }
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val contentBottomPadding = (if (state.isEnabled) 100.dp else 24.dp) + navBarBottom
+    val showFooter = state.isEnabled
+    val contentBottomPadding = (if (showFooter) 100.dp else 24.dp) + navBarBottom
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(scheme.background),
+            .background(scheme.background)
+            .kavachQuietArtwork(controlsHeight, !state.isEnabled, scheme.background.luminance() < .5f),
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .onSizeChanged { controlsHeight = it.height }
                 .padding(horizontal = 20.dp)
                 .padding(
                     top = 16.dp,
@@ -402,6 +420,18 @@ fun FocusShieldSettingsContent(
                 onToggle = onToggleYoutubeStudyMode,
                 onOpenSetup = onOpenYoutubeSetup.takeIf { youtubeEnabled },
             )
+
+            contentBlocking()
+
+            if (onSkipSetup != null) {
+                OutlinedButton(
+                    onClick = onSkipSetup,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text(stringResource(R.string.kavach_onboarding_do_it_later))
+                }
+            }
 
             if (state.isEnabled) {
                 Spacer(Modifier.height(4.dp))
@@ -594,8 +624,7 @@ fun FocusShieldSettingsContent(
             }
         }
 
-        // Sticky Bottom CTAs: "Not Now" and "Save"
-        if (state.isEnabled) {
+        if (showFooter) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -623,23 +652,25 @@ fun FocusShieldSettingsContent(
                         color = KavachDesign.Primary,
                     )
                 }
-                Button(
-                    onClick = onSave,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = KavachDesign.Primary,
-                        contentColor = Color.White,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.common_save),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                    )
+                if (state.isEnabled) {
+                    Button(
+                        onClick = onSave,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = KavachDesign.Primary,
+                            contentColor = Color.White,
+                        ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_save),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                        )
+                    }
                 }
             }
         }
@@ -727,6 +758,8 @@ fun FocusShieldSettingsContent(
             }
         }
     }
+
+    }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -741,49 +774,38 @@ internal fun FocusProtectionSwitchCard(
     onToggle: (Boolean) -> Unit,
     onOpenSetup: (() -> Unit)? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = rememberEkagraInk(onCanvas = false)
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surface),
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.55f)),
-        elevation = CardDefaults.cardElevation(0.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = KavachDesign.Primary, modifier = Modifier.size(24.dp))
-            Column(
-                modifier = Modifier.weight(1f).then(
-                    if (onOpenSetup != null) Modifier.clickable(onClick = onOpenSetup) else Modifier,
-                ),
-            ) {
-                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink.primaryText)
-                Text(
-                    stringResource(if (checked) R.string.common_on else R.string.common_off),
-                    fontSize = 12.sp, color = ink.secondaryText,
-                )
-                if (onOpenSetup != null) {
-                    Text(stringResource(R.string.youtube_study_mode_configure), fontSize = 12.sp, color = KavachDesign.Primary)
+    val hero = icon == Icons.Default.Shield
+    val surface = if (hero) com.safarparmar.app.ui.theme.RoyalPurple else com.safarparmar.app.ui.theme.RoyalPurpleSoft
+    val ink = if (hero) Color.White else com.safarparmar.app.ui.theme.RoyalPurpleInk
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = surface),
+        border = BorderStroke(1.dp, com.safarparmar.app.ui.theme.RoyalPurple.copy(alpha = .18f))) {
+        Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(46.dp).background(if (hero) com.safarparmar.app.ui.theme.RoyalPurpleSoft else Color.White,
+                RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = com.safarparmar.app.ui.theme.RoyalPurple, modifier = Modifier.size(26.dp))
+            }
+            Column(Modifier.weight(1f).then(if (onOpenSetup != null) Modifier.clickable(onClick = onOpenSetup) else Modifier)) {
+                Text(title, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = ink)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(Modifier.size(6.dp).background(if (checked) com.safarparmar.app.ui.theme.RoyalPurpleDark else ink.copy(alpha = .45f), CircleShape))
+                    Text(stringResource(if (checked) R.string.common_on else R.string.common_off),
+                        fontSize = 12.sp, color = ink.copy(alpha = .8f))
                 }
+                if (onOpenSetup != null) Text(stringResource(R.string.youtube_study_mode_configure),
+                    fontSize = 12.sp, color = com.safarparmar.app.ui.theme.RoyalPurple)
             }
             Switch(
-                checked = checked,
-                onCheckedChange = onToggle,
-                modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = title
-                    role = Role.Switch
-                    toggleableState = ToggleableState(checked)
-                    onClick { onToggle(!checked); true }
-                },
+                checked = checked, onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = title },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
-                    checkedTrackColor = KavachDesign.Primary,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = scheme.surfaceVariant,
+                    checkedTrackColor = if (hero) com.safarparmar.app.ui.theme.RoyalPurpleDark else com.safarparmar.app.ui.theme.RoyalPurple,
+                    checkedBorderColor = Color.Transparent,
+                    uncheckedThumbColor = com.safarparmar.app.ui.theme.RoyalPurple,
+                    uncheckedTrackColor = com.safarparmar.app.ui.theme.RoyalPurpleSoft,
+                    uncheckedBorderColor = com.safarparmar.app.ui.theme.RoyalPurple.copy(alpha = .35f),
                 ),
             )
         }
@@ -820,8 +842,8 @@ private fun KavachSegmentedSelector(
         ) {
             options.forEach { option ->
                 val isSelected = option.key == selectedKey
-                val containerColor = if (isSelected) KavachDesign.Primary else Color.Transparent
-                val contentColor = if (isSelected) Color.White else ink.primaryText
+                val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                val contentColor = KavachDesign.TextMain
 
                 Surface(
                     onClick = { onSelect(option.key) },

@@ -1,6 +1,8 @@
 package com.safarparmar.app.feature.youtubestudyv2
 
 import android.content.Context
+import android.widget.Toast
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.safarparmar.app.R
@@ -19,6 +21,8 @@ data class YoutubeStudyV2UiState(
     val accessibilityEnabled: Boolean = false,
     val disclosureAccepted: Boolean = false,
     val reference: String = "",
+    // Optional channel name shown under videos. Saved as an alias next to the handle.
+    val channelName: String = "",
     val resolving: Boolean = false,
     val allowed: List<YoutubeV2IdentityEntity> = emptyList(),
     val classifications: Map<String, YoutubeChannelClassification> = emptyMap(),
@@ -38,8 +42,10 @@ class YoutubeStudyV2ViewModel @Inject constructor(
     private val repository: YoutubeStudyV2Repository,
     private val preferences: YoutubeStudyV2Preferences,
     private val focusShieldRepository: FocusShieldRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
     private val local = MutableStateFlow(YoutubeStudyV2UiState())
+    private var activationRequested = false
     private data class SetupState(
         val enabled: Boolean,
         val step: Int,
@@ -89,10 +95,25 @@ class YoutubeStudyV2ViewModel @Inject constructor(
             classifications = classMap,
         )
     }.combine(focusShieldRepository.youtubeFocusActivationError) { ui, activationError ->
-        ui.copy(message = activationError ?: ui.message, isError = activationError != null || ui.isError)
+        val currentError = youtubeFocusVisiblePermissionError(
+            activationError, context.getString(R.string.youtube_focus_enable_accessibility_first), ui.accessibilityEnabled)
+        ui.copy(message = currentError ?: ui.message, isError = currentError != null || ui.isError)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YoutubeStudyV2UiState())
 
     init {
+        viewModelScope.launch {
+            combine(preferences.enabled, focusShieldRepository.youtubeFocusActivationError) { enabled, error ->
+                enabled to error
+            }.collect { (enabled, error) ->
+                if (!activationRequested) return@collect
+                if (enabled) {
+                    activationRequested = false
+                } else if (error != null) {
+                    activationRequested = false
+                    remindToEnableFocus()
+                }
+            }
+        }
         refreshPermission()
     }
 
@@ -100,9 +121,14 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         preferences.dismissBanner()
     }
 
+
     fun setReference(value: String) { local.value = local.value.copy(reference = value, message = null) }
 
+    fun setChannelName(value: String) { local.value = local.value.copy(channelName = value, message = null) }
+
     fun setEnabled(enabled: Boolean) {
+        activationRequested = enabled && !preferences.enabled.value
+        if (!enabled) savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = false
         focusShieldRepository.setYoutubeFocusEnabled(enabled)
         refreshPermission()
     }
@@ -125,18 +151,40 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         setEnabled(true)
     }
 
+    fun onAccessibilitySettingsOpened() {
+        savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = true
+    }
+
+    fun onScreenResumed() {
+        val returningFromSettings = savedStateHandle.get<Boolean>(AWAITING_ACCESSIBILITY_RETURN) == true
+        savedStateHandle[AWAITING_ACCESSIBILITY_RETURN] = false
+        refreshPermission()
+        if (!returningFromSettings || preferences.enabled.value || activationRequested) return
+        if (local.value.accessibilityEnabled && preferences.isDisclosureAccepted()) {
+            setEnabled(true)
+        } else {
+            remindToEnableFocus()
+        }
+    }
+
+    private fun remindToEnableFocus() {
+        Toast.makeText(context, R.string.youtube_focus_turn_on_reminder, Toast.LENGTH_LONG).show()
+    }
+
     fun resolveAndAllow() {
         if (local.value.resolving) return
         val reference = local.value.reference
         if (reference.isBlank()) return
+        val channelName = local.value.channelName
         local.value = local.value.copy(resolving = true, message = null, isError = false)
         viewModelScope.launch {
-            repository.resolveAndAllow(reference)
+            repository.resolveAndAllow(reference, channelName.takeIf { it.isNotBlank() })
                 .onSuccess { resolution ->
                     val channel = resolution.channel
                     local.value = local.value.copy(
                         resolving = false,
                         reference = if (local.value.reference == reference) "" else local.value.reference,
+                        channelName = if (local.value.channelName == channelName) "" else local.value.channelName,
                         message = context.getString(R.string.youtube_channel_productive, channel.displayName),
                         isError = false,
                     )
@@ -225,6 +273,7 @@ class YoutubeStudyV2ViewModel @Inject constructor(
         if (accessibilityEnabled && preferences.isDisclosureAccepted()) {
             if (!preferences.setupCompleted.value) {
                 preferences.completeSetup()
+                activationRequested = true
                 focusShieldRepository.setYoutubeFocusEnabled(true)
                 // Accessibility may connect before setup flips enabled. Start
                 // foreground support here too so that ordering cannot leave it off.
@@ -235,4 +284,12 @@ class YoutubeStudyV2ViewModel @Inject constructor(
             }
         }
     }
+
+    private companion object {
+        const val AWAITING_ACCESSIBILITY_RETURN = "awaitingYoutubeAccessibilityReturn"
+    }
 }
+
+/** A missing-access warning becomes stale once Android confirms access. Other errors stay visible. */
+internal fun youtubeFocusVisiblePermissionError(error: String?, missingAccessMessage: String, granted: Boolean): String? =
+    error?.takeUnless { granted && it == missingAccessMessage }

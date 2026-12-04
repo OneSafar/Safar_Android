@@ -1,5 +1,8 @@
 package com.safarparmar.app.ui.ekagra
 
+import com.safarparmar.app.ui.theme.RoyalPurpleDeep
+import com.safarparmar.app.ui.theme.RoyalPurpleMid
+import com.safarparmar.app.ui.theme.RoyalPurple
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.*
@@ -136,18 +139,19 @@ val visualThemes = listOf(
         musicUrl = "https://del1.vultrobjects.com/qms-images/Safar/music_3.mp3",
         gradientColors = listOf(EkagraThemeColor.Thistle, EkagraThemeColor.Violet),
         hidden = true),
-    VisualTheme("Focus", "🚀", EkagraThemeColor.Navy,
-        gradientColors = listOf(EkagraThemeColor.Periwinkle, EkagraThemeColor.Navy)),
-    VisualTheme("Habits", "🌿", EkagraThemeColor.HunterGreen,
-        gradientColors = listOf(EkagraThemeColor.SageGreen, EkagraThemeColor.HunterGreen)),
-    VisualTheme("Journal", "📝", EkagraThemeColor.Mahogany,
-        gradientColors = listOf(EkagraThemeColor.Peach, EkagraThemeColor.Mahogany)),
-    VisualTheme("Peace", "🧘", EkagraThemeColor.Eggplant,
-        gradientColors = listOf(EkagraThemeColor.Thistle, EkagraThemeColor.Eggplant)),
+    // Slots 4–7 retain their legacy names and positions for persisted theme indices.
+    VisualTheme("Focus", "", Color(0xFF152C4C),
+        gradientColors = listOf(Color(0xFF296C9A), Color(0xFF091D37))),
+    VisualTheme("Habits", "", Color(0xFF123D3B),
+        gradientColors = listOf(Color(0xFF388B83), Color(0xFF092D30))),
+    VisualTheme("Journal", "", Color(0xFF8A3F22),
+        gradientColors = listOf(Color(0xFFBD632C), Color(0xFF462218))),
+    VisualTheme("Peace", "", RoyalPurple,
+        gradientColors = listOf(RoyalPurpleMid, RoyalPurpleDeep)),
 )
 
 /** The themes actually offered in the picker. */
-val selectableVisualThemes = visualThemes.filter { !it.hidden }
+val selectableVisualThemes = visualThemes.filter { !it.hidden }.sortedBy { when (it.name) { "Peace" -> 0; "Focus" -> 1; "Journal" -> 2; else -> 3 } }
 
 // Removed focusMusicTracks in favor of shared AudioLibrary
 

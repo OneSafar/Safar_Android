@@ -49,6 +49,27 @@ class FocusShieldRepository @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val youtubeFocusEnabled: StateFlow<Boolean> = youtubePreferences.enabled
+    val contentRules = dataStore.kavachContentRules
+
+    suspend fun setContentRule(feature: KavachContentFeature, enabled: Boolean, acceptDisclosure: Boolean) =
+        dataStore.setKavachContentRule(feature, enabled, acceptDisclosure)
+
+    suspend fun addBlockedDomain(host: String) = dataStore.addKavachBlockedDomain(host)
+
+    suspend fun removeBlockedDomain(host: String) = dataStore.removeKavachBlockedDomain(host)
+
+    internal fun isWholeAppBlocked(packageName: String): Boolean {
+        if (!protectionActive.value || !KavachAlwaysOnPrefs.isActive(appContext) ||
+            packageName !in KavachAlwaysOnPrefs.packages(appContext) ||
+            !FocusShieldPermissionHelper.hasUsageStatsPermission(appContext) ||
+            !FocusShieldPermissionHelper.hasOverlayPermission(appContext)
+        ) return false
+        return !allowsKavachQuickUnlock(
+            strict = Snapshot.strict,
+            packageUnlocked = ShieldPrefs.isInGracePeriodForPackage(appContext, packageName),
+            studyModeOrigin = ShieldPrefs.quickUnlockOrigin(appContext) == ShieldPrefs.QUICK_UNLOCK_ORIGIN_YOUTUBE_STUDY,
+        ) && !KavachYoutubePolicy.isManagedByYoutubeFocus(appContext, packageName)
+    }
     private val modeChangeRequests = MutableStateFlow(0L)
     private val modeChangeGeneration: Long get() = modeChangeRequests.value
 
@@ -65,30 +86,52 @@ class FocusShieldRepository @Inject constructor(
 
     /** Every enable path (including initial setup) uses the same persisted selection change. */
     fun setYoutubeFocusEnabled(enabled: Boolean) {
-        val request = nextModeChange()
-        _youtubeFocusActivationError.value = null
         if (!enabled || !youtubePreferences.isDisclosureAccepted()) {
+            nextModeChange()
+            _youtubeFocusActivationError.value = null
             youtubeFocusRequested = false
             youtubePreferences.setEnabled(false)
             YoutubeStudyV2GuardService.stop(appContext)
             return
         }
+        activateYoutubeFocus(userInitiated = true)
+    }
+
+    /**
+     * Re-applies a saved "on" choice (app start, or Accessibility reconnecting).
+     * The Accessibility permission is still required, but a missing or slow
+     * connection never switches the student's choice off. Only the student
+     * turns Focus off. The screen shows "Permission off" until it is fixed.
+     */
+    fun restoreYoutubeFocus() {
+        if (!youtubePreferences.enabled.value || !youtubePreferences.isDisclosureAccepted()) return
+        activateYoutubeFocus(userInitiated = false)
+    }
+
+    /** Called by the accessibility service once Android connects it. */
+    fun onYoutubeMonitorConnected() = restoreYoutubeFocus()
+
+    private fun activateYoutubeFocus(userInitiated: Boolean) {
+        val request = nextModeChange()
+        _youtubeFocusActivationError.value = null
         if (!YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(appContext)) {
-            failYoutubeActivation(R.string.youtube_focus_enable_accessibility_first)
+            failYoutubeActivation(R.string.youtube_focus_enable_accessibility_first, userInitiated)
             return
         }
         youtubeFocusRequested = true
         scope.launch {
             // Permission can be granted just before Android connects the service.
+            // A cold start or app update can take longer, so a restore waits longer.
+            val maxAttempts = if (userInitiated) USER_CONNECT_ATTEMPTS else RESTORE_CONNECT_ATTEMPTS
             var attempts = 0
-            while (!YoutubeStudyV2AccessibilityService.isConnected && attempts++ < 50) {
+            while (!YoutubeStudyV2AccessibilityService.isConnected && attempts++ < maxAttempts) {
                 if (request != modeChangeGeneration) return@launch
                 if (!YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(appContext)) break
                 delay(100L)
             }
             if (request != modeChangeGeneration) return@launch
             if (!youtubeMonitorReady()) {
-                failYoutubeActivation(R.string.youtube_focus_connection_failed)
+                failYoutubeActivation(R.string.youtube_focus_connection_failed, userInitiated)
                 return@launch
             }
             try {
@@ -108,7 +151,9 @@ class FocusShieldRepository @Inject constructor(
                             val restore = if (selectionRevision == originalRevision) original
                                 else _inMemoryBlockedPackages.value ?: original
                             dataStore.setFocusShieldBlockedPackages(restore)
-                            if (request == modeChangeGeneration) failYoutubeActivation(R.string.youtube_focus_connection_failed)
+                            if (request == modeChangeGeneration) {
+                                failYoutubeActivation(R.string.youtube_focus_connection_failed, userInitiated)
+                            }
                             return@withLock
                         }
                         if (revision == selectionRevision) break
@@ -137,10 +182,17 @@ class FocusShieldRepository @Inject constructor(
         YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(appContext) &&
             YoutubeStudyV2AccessibilityService.isConnected
 
-    private fun failYoutubeActivation(message: Int) {
-        youtubeFocusRequested = false
-        youtubePreferences.setEnabled(false)
-        YoutubeStudyV2GuardService.stop(appContext)
+    /**
+     * A student's own "turn on" that fails leaves Focus off. A failed restore
+     * keeps their saved choice and only reports the problem. YouTube stays
+     * out of KAVACH's list either way, so nothing is double-blocked.
+     */
+    private fun failYoutubeActivation(message: Int, userInitiated: Boolean = true) {
+        if (userInitiated) {
+            youtubeFocusRequested = false
+            youtubePreferences.setEnabled(false)
+            YoutubeStudyV2GuardService.stop(appContext)
+        }
         _youtubeFocusActivationError.value = appContext.getString(message)
     }
 
@@ -232,6 +284,10 @@ class FocusShieldRepository @Inject constructor(
     }
 
     companion object {
+        // 100 ms polls: 5 s for a tap, 30 s for a restore after start or update.
+        private const val USER_CONNECT_ATTEMPTS = 50
+        private const val RESTORE_CONNECT_ATTEMPTS = 300
+
         private const val TAG = "FocusShield"
 
         /** Shared intent-extra key for the blocked package name, used by
@@ -315,7 +371,7 @@ class FocusShieldRepository @Inject constructor(
 
     init {
         // Bring an existing installation's selection into line with the new switching rule.
-        if (youtubePreferences.enabled.value) setYoutubeFocusEnabled(true)
+        if (youtubePreferences.enabled.value) restoreYoutubeFocus()
         scope.launch {
             combine(
                 dataStore.focusShieldEnabled,

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="path_choice_brand">SAFAR</string>
+    <string name="path_choice_title">Two Way\nAhead of Us.</string>
+    <string name="path_choice_hint">Tap a sign to choose your path.</string>
+    <string name="path_choice_productive">Productive</string>
+    <string name="path_choice_mental_health">Mental Health</string>
+</resources>

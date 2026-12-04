@@ -1,5 +1,9 @@
 package com.safarparmar.app.ui.ekagra
 
+import com.composables.ui.components.Text
+import com.composables.ui.components.Icon
+
+import com.safarparmar.app.ui.adaptive.isSpaciousLandscape
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.draw.drawBehind
 
@@ -116,7 +120,6 @@ fun EkagraScreen(
     initialView: String? = null,
     viewModel: EkagraViewModel = hiltViewModel(),
     focusShieldViewModel: com.safarparmar.app.ui.ekagra.focusshield.FocusShieldViewModel = hiltViewModel(),
-    youtubeViewModel: com.safarparmar.app.feature.youtubestudyv2.YoutubeStudyV2ViewModel = hiltViewModel(),
 ) {
     val activeSession        by viewModel.activeSession.collectAsStateWithLifecycle()
     val ekagraAnalytics      by viewModel.ekagraAnalytics.collectAsStateWithLifecycle()
@@ -126,26 +129,15 @@ fun EkagraScreen(
     val localizedResources by rememberUpdatedState(LocalResources.current)
     val requestNotificationPermission = rememberNotificationPermissionRequester()
     val shieldState          by focusShieldViewModel.shieldState.collectAsStateWithLifecycle()
-    val youtubeState         by youtubeViewModel.state.collectAsStateWithLifecycle()
     val haptics              = LocalHapticFeedback.current
     val lifecycleOwner       = LocalLifecycleOwner.current
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                youtubeViewModel.refreshPermission()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     // fallback flows when timerService is null
     val fallbackSecondsLeft      = remember { MutableStateFlow(25 * 60) }
     val fallbackTotalSeconds     = remember { MutableStateFlow(25 * 60) }
     val fallbackTimerRunning     = remember { MutableStateFlow(false) }
     val fallbackTimerMode        = remember { MutableStateFlow(TimerMode.FOCUS) }
-    
+
     val secondsLeft       by (timerService?.secondsLeft        ?: fallbackSecondsLeft).collectAsStateWithLifecycle()
     val totalSeconds      by (timerService?.totalSeconds       ?: fallbackTotalSeconds).collectAsStateWithLifecycle()
     val timerRunning      by (timerService?.isRunning          ?: fallbackTimerRunning).collectAsStateWithLifecycle()
@@ -166,7 +158,6 @@ fun EkagraScreen(
     val ekagraScope              = rememberCoroutineScope()
     val selectedTab              = tabBackStack.currentTab
     var showKavachActiveSession  by remember { mutableStateOf(false) }
-    var showYoutubeShortcut by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
     var showThemeDialog          by remember { mutableStateOf(false) }
     var showEndSessionConfirmDialog by remember { mutableStateOf(false) }
     var showAudioLibraryPanel    by remember { mutableStateOf(false) }
@@ -179,6 +170,7 @@ fun EkagraScreen(
     // The mode the user wants to switch to while another session is active.
     // Non-null triggers the "switch mode?" confirmation dialog.
     var pendingModeSwitchConfirm by remember { mutableStateOf<TimerMode?>(null) }
+    var modeAfterSessionEnd by remember { mutableStateOf<TimerMode?>(null) }
     var topicStudySheetState     by remember { mutableStateOf<TopicStudySheetState>(TopicStudySheetState.ReadyToSave) }
     var pendingEndedSession      by remember { mutableStateOf<PendingEndedEkagraSession?>(null) }
     var titleInput               by remember { mutableStateOf("") }
@@ -233,6 +225,9 @@ fun EkagraScreen(
         mutableStateOf(musicPromptPrefs.getBoolean("skip_prompt", false))
     }
 
+    var launchContextHandled by remember(linkedGoalId, linkedTopicId, linkedPlanId) {
+        mutableStateOf(false)
+    }
     var associatedGoalId    by remember(linkedGoalId)    { mutableStateOf(linkedGoalId) }
     var associatedGoalTitle by remember(linkedGoalTitle) { mutableStateOf(linkedGoalTitle) }
     var associatedTopicId    by remember(linkedTopicId)    { mutableStateOf(linkedTopicId) }
@@ -265,6 +260,20 @@ fun EkagraScreen(
         }
     }
 
+    // Every fresh study start must attach the planner link before TimerService
+    // creates its durable session. This also covers the first-use duration prompt.
+    fun prepareStudySession() {
+        timerService?.prepareAutoSaveSession(
+            taskTitle = associatedGoalTitle ?: associatedTopicTitle ?: taskText.takeIf { it.isNotBlank() },
+            goalId = associatedGoalId,
+            goalTitle = associatedGoalTitle,
+            topicId = associatedTopicId,
+            planId = associatedPlanId,
+            topicTitle = associatedTopicTitle,
+            forceNew = true,
+        )
+    }
+
     fun startTimer(mode: TimerMode, minutes: Int) {
         if ((mode == TimerMode.FOCUS || mode == TimerMode.STOPWATCH) && !skipMusicPrompt && !isStartingFromMusicSelection) {
             pendingStartTimerArgs = Pair(mode, minutes)
@@ -283,14 +292,6 @@ fun EkagraScreen(
 
         val service = timerService
         if ((mode == TimerMode.FOCUS || mode == TimerMode.STOPWATCH) && timerMode != TimerMode.FOCUS && timerMode != TimerMode.STOPWATCH && timerMode != TimerMode.POMODORO && service?.switchToFocusFromBreak() == true) {
-            service.prepareAutoSaveSession(
-                taskTitle = associatedGoalTitle ?: associatedTopicTitle ?: taskText.takeIf { it.isNotBlank() },
-                goalId = associatedGoalId,
-                goalTitle = associatedGoalTitle,
-                topicId = associatedTopicId,
-                planId = associatedPlanId,
-                topicTitle = associatedTopicTitle,
-            )
             service.start()
             viewModel.syncActiveSession(
                 service.totalSeconds.value,
@@ -303,14 +304,6 @@ fun EkagraScreen(
         }
 
         if ((mode == TimerMode.FOCUS || mode == TimerMode.STOPWATCH) && (timerMode == TimerMode.FOCUS || timerMode == TimerMode.STOPWATCH || timerMode == TimerMode.POMODORO) && timerService?.isActive() == true) {
-            timerService.prepareAutoSaveSession(
-                taskTitle = associatedGoalTitle ?: associatedTopicTitle ?: taskText.takeIf { it.isNotBlank() },
-                goalId = associatedGoalId,
-                goalTitle = associatedGoalTitle,
-                topicId = associatedTopicId,
-                planId = associatedPlanId,
-                topicTitle = associatedTopicTitle,
-            )
             timerService.start()
             viewModel.syncActiveSession(
                 totalSeconds,
@@ -476,6 +469,41 @@ fun EkagraScreen(
 
     // ── Side-effects ────────────────────────────────────────────────────────────
 
+    LaunchedEffect(modeAfterSessionEnd, showTopicStudySheet, showOrganizeSheet, pendingEndedSession, timerService) {
+        val nextMode = modeAfterSessionEnd ?: return@LaunchedEffect
+        if (showTopicStudySheet || showOrganizeSheet || pendingEndedSession != null) return@LaunchedEffect
+        val service = timerService ?: return@LaunchedEffect
+        service.awaitSessionFinalization()
+        if (service.isActive()) {
+            // Ending a manual break first restores its suspended focus timer.
+            // Finalize that timer before replacing it with the requested mode.
+            service.endAndSave()
+            service.awaitSessionFinalization()
+        }
+        modeAfterSessionEnd = null
+        val minutes = when (nextMode) {
+            TimerMode.FOCUS, TimerMode.POMODORO -> focusMinutes
+            TimerMode.BREAK -> breakMinutes
+            TimerMode.STOPWATCH -> 0
+        }
+        service.setDuration(nextMode, minutes * 60, breakMinutes * 60)
+        selectedDisplayMode = nextMode
+        if (nextMode != TimerMode.BREAK) prepareStudySession()
+        service.start()
+        showLongSessionIntroIfNeeded(nextMode, minutes * 60)
+        if (nextMode != TimerMode.BREAK) {
+            viewModel.onSessionStarted(
+                taskText = taskText,
+                totalSeconds = if (nextMode == TimerMode.STOPWATCH) 0 else minutes * 60,
+                goalId = associatedGoalId,
+                goalTitle = associatedGoalTitle,
+                mode = nextMode.toApiMode(),
+                clientSessionId = service.currentSessionId(),
+            )
+        }
+    }
+
+
     val draftOwner by viewModel.draftOwner.collectAsStateWithLifecycle()
     LaunchedEffect(timerService, timerRunning, timerMode, totalSeconds, secondsLeft, draftOwner, activeSession?.id) {
         val service = timerService ?: return@LaunchedEffect
@@ -491,16 +519,41 @@ fun EkagraScreen(
         }
     }
 
+    LaunchedEffect(timerService, linkedTopicId, linkedPlanId, linkedGoalId, draftOwner, timerRunning) {
+        val service = timerService ?: return@LaunchedEffect
+        val draft = service.activeSessionDraft() ?: return@LaunchedEffect
+        if (!service.isActive() || draft.userId != draftOwner) return@LaunchedEffect
+        val topic = service.plannerTopicMetadata()
+        val requested = EkagraTaskContext(
+            goalId = linkedGoalId, goalTitle = linkedGoalTitle,
+            topicId = linkedTopicId, planId = linkedPlanId, topicTitle = linkedTopicTitle,
+        )
+        val running = EkagraTaskContext(
+            goalId = draft.goalId, goalTitle = draft.goalTitle,
+            topicId = topic?.topicId, planId = topic?.planId, topicTitle = topic?.topicTitle,
+            taskTitle = draft.sessionTitle,
+        )
+        val resolved = resolveEkagraTaskContext(requested, running)
+        associatedGoalId = resolved.goalId
+        associatedGoalTitle = resolved.goalTitle
+        associatedTopicId = resolved.topicId
+        associatedPlanId = resolved.planId
+        associatedTopicTitle = resolved.topicTitle
+        taskText = resolved.taskTitle ?: resolved.goalTitle ?: resolved.topicTitle.orEmpty()
+        val conflictingLaunch = !launchContextHandled && requested.hasLink && !requested.hasSameLink(running)
+        launchContextHandled = true
+        if (conflictingLaunch) {
+            snackbarHostState.showSnackbar(localizedResources.getString(R.string.ekagra_current_session_first))
+        }
+    }
+
     LaunchedEffect(shieldState.activationMessage) {
         val message = shieldState.activationMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(message)
         focusShieldViewModel.clearActivationMessage()
     }
 
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == EkagraNavTab.TIMER && timerService?.isActive() == false && timerMode != TimerMode.POMODORO && (timerService?.targetPomodoroLoops?.value ?: 0) <= 0)
-            timerService?.setDuration(TimerMode.FOCUS, focusMinutes * 60, breakMinutes * 60)
-    }
+    // Tab navigation must never reconfigure the service. Start/Save explicitly apply durations.
     LaunchedEffect(initialView) {
         if (initialView == "analytics") onNavigate(Routes.nishthaAnalytics("ekagra"))
     }
@@ -591,7 +644,12 @@ fun EkagraScreen(
         savedSessionId = completed.clientSessionId
         savedSessionDuration = completed.actualDurationSeconds ?: completed.actualDurationMinutes * 60
         showPostSaveGoalLinking = completed.topicId == null
-        if (!showPostSaveGoalLinking) timerService?.acknowledgeCompletedSession(completed.clientSessionId)
+        if (!completed.topicId.isNullOrBlank() && !completed.planId.isNullOrBlank()) {
+            pendingEndedSession = completed.toEndedPlannerSession()
+            topicStudySheetState = TopicStudySheetState.SavedOnPhone
+            showTopicStudySheet = true
+            timerService?.acknowledgeCompletedSession(completed.clientSessionId)
+        }
         associatedGoalId = null; associatedGoalTitle = null
         associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
         viewModel.loadEkagraAnalytics()
@@ -664,116 +722,29 @@ fun EkagraScreen(
         label = "breakSaturation",
     )
 
-    val themeColorScheme = remember(selectedTheme, isDarkTheme, isBreakActive) {
-        val seed = if (isBreakActive) {
-            if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFF1E293B)
-        } else if (isDarkTheme) {
-            val darkGradient = selectedTheme.gradientColors
-            if (darkGradient != null && darkGradient.isNotEmpty()) {
-                darkGradient.first()
-            } else {
-                when (selectedTheme.name) {
-                    "Serene" -> Color(0xFF64B5F6)     // Lighter Cerulean/Blue
-                    "Nostalgia" -> Color(0xFF81C784)  // Lighter Kelly Green
-                    "Amber" -> Color(0xFFA5D6A7)      // Lighter Forest Green
-                    "Solitude" -> Color(0xFFB39DDB)   // Lighter Violet/Purple
-                    else -> selectedTheme.accent
-                }
-            }
-        } else {
-            selectedTheme.accent
-        }
-        if (isDarkTheme) {
-            val bgTint = blendColors(seed, Color(0xFF0F1115), 0.08f)
-            val surfaceTint = blendColors(seed, Color(0xFF111416), 0.10f)
-            val surfaceVariantTint = blendColors(seed, Color(0xFF272C35), 0.12f)
-            val containerLowestTint = blendColors(seed, Color(0xFF0C0E10), 0.05f)
-            val containerLowTint = blendColors(seed, Color(0xFF191C1F), 0.08f)
-            val containerTint = blendColors(seed, Color(0xFF1D2024), 0.10f)
-            val containerHighTint = blendColors(seed, Color(0xFF272A2E), 0.12f)
-            val containerHighestTint = blendColors(seed, Color(0xFF323538), 0.15f)
-            val outlineTint = blendColors(seed, Color(0xFF8C9399), 0.35f)
-            val outlineVariantTint = blendColors(seed, Color(0xFF42494F), 0.20f)
-            
-            val onBgTint = blendColors(seed, Color(0xFFE7EBEF), 0.05f)
-            val onSurfaceTint = blendColors(seed, Color(0xFFE1E2E5), 0.05f)
-            val onSurfaceVariantTint = blendColors(seed, Color(0xFFC2C9CF), 0.10f)
-
-            darkColorScheme(
-                primary                = seed,
-                onPrimary              = contrastOn(seed),
-                primaryContainer       = seed.copy(alpha = 0.22f),
-                onPrimaryContainer     = contrastOn(seed.copy(alpha = 0.22f)),
-                secondary              = seed.copy(alpha = 0.72f),
-                onSecondary            = contrastOn(seed.copy(alpha = 0.72f)),
-                secondaryContainer     = seed.copy(alpha = 0.18f),
-                onSecondaryContainer   = contrastOn(seed.copy(alpha = 0.18f)),
-                background             = bgTint,
-                onBackground           = onBgTint,
-                surface                = surfaceTint,
-                onSurface              = onSurfaceTint,
-                surfaceVariant         = surfaceVariantTint,
-                onSurfaceVariant       = onSurfaceVariantTint,
-                surfaceContainerLowest = containerLowestTint,
-                surfaceContainerLow    = containerLowTint,
-                surfaceContainer       = containerTint,
-                surfaceContainerHigh   = containerHighTint,
-                surfaceContainerHighest= containerHighestTint,
-                outline                = outlineTint,
-                outlineVariant         = outlineVariantTint,
-                tertiary               = Color(0xFFC8BFFF),
-                tertiaryContainer      = Color(0xFF43398A),
-                onTertiaryContainer    = Color(0xFFE3DFFF),
-            )
-        } else {
-            val bgTint = blendColors(seed, Color(0xFFF8F9FB), 0.04f)
-            val surfaceTint = blendColors(seed, Color(0xFFF8F9FB), 0.04f)
-            val surfaceVariantTint = blendColors(seed, Color(0xFFE4E8EC), 0.08f)
-            val containerLowestTint = blendColors(seed, Color(0xFFFFFFFF), 0.00f)
-            val containerLowTint = blendColors(seed, Color(0xFFF2F4F6), 0.04f)
-            val containerTint = blendColors(seed, Color(0xFFEBEEF1), 0.06f)
-            val containerHighTint = blendColors(seed, Color(0xFFE4E8EC), 0.08f)
-            val containerHighestTint = blendColors(seed, Color(0xFFDEE2E7), 0.10f)
-            val outlineTint = blendColors(seed, Color(0xFF72797F), 0.25f)
-            val outlineVariantTint = blendColors(seed, Color(0xFFC2C9CF), 0.10f)
-            
-            val onBgTint = blendColors(seed, Color(0xFF191C1F), 0.10f)
-            val onSurfaceTint = blendColors(seed, Color(0xFF191C1F), 0.10f)
-            val onSurfaceVariantTint = blendColors(seed, Color(0xFF42494F), 0.15f)
-
-            lightColorScheme(
-                primary                = seed,
-                onPrimary              = contrastOn(seed),
-                primaryContainer       = seed.copy(alpha = 0.14f),
-                onPrimaryContainer     = contrastOn(seed.copy(alpha = 0.14f)),
-                secondary              = seed.copy(alpha = 0.68f),
-                onSecondary            = contrastOn(seed.copy(alpha = 0.68f)),
-                secondaryContainer     = seed.copy(alpha = 0.12f),
-                onSecondaryContainer   = contrastOn(seed.copy(alpha = 0.12f)),
-                background             = bgTint,
-                onBackground           = onBgTint,
-                surface                = surfaceTint,
-                onSurface              = onSurfaceTint,
-                surfaceVariant         = surfaceVariantTint,
-                onSurfaceVariant       = onSurfaceVariantTint,
-                surfaceContainerLowest = containerLowestTint,
-                surfaceContainerLow    = containerLowTint,
-                surfaceContainer       = containerTint,
-                surfaceContainerHigh   = containerHighTint,
-                surfaceContainerHighest= containerHighestTint,
-                outline                = outlineTint,
-                outlineVariant         = outlineVariantTint,
-                tertiary               = Color(0xFF5C5490),
-                tertiaryContainer      = Color(0xFFE3DFFF),
-                onTertiaryContainer    = Color(0xFF19115B),
-            )
+    val ekagraView = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(ekagraView) {
+        val window = (ekagraView.context as? android.app.Activity)?.window
+        val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, ekagraView) }
+        val previousStatus = controller?.isAppearanceLightStatusBars
+        val previousNavigation = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            previousStatus?.let { controller?.isAppearanceLightStatusBars = it }
+            previousNavigation?.let { controller?.isAppearanceLightNavigationBars = it }
         }
     }
 
+    val themeColorScheme = remember(selectedTheme, isDarkTheme) { ekagraWarmColorScheme(selectedTheme, isDarkTheme) }
+
     CompositionLocalProvider(
         LocalPlannerIsDarkTheme provides isDarkTheme,
+        LocalEkagraWarmPalette provides ekagraWarmPalette(selectedTheme.name),
+        com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides themeColorScheme.primary,
     ) {
         MaterialTheme(colorScheme = themeColorScheme) {
+        com.safarparmar.app.ui.theme.SafarComposablesTheme {
 
             // ── Kavach overlay screens ───────────────────────────────────────────
             when {
@@ -789,9 +760,9 @@ fun EkagraScreen(
                 else -> {
                     // ── Dialogs / sheets ─────────────────────────────────────────
                     if (showThemeDialog)
-                        VisualThemeDialog(current = selectedTheme, onSelect = { 
+                        VisualThemeDialog(current = selectedTheme, onSelect = {
                             selectedTheme = it
-                            showThemeDialog = false 
+                            showThemeDialog = false
                         }, onDismiss = { showThemeDialog = false })
                     if (showEndSessionConfirmDialog) {
                         com.safarparmar.app.ui.components.popups.SafarComposablesAlertDialog(
@@ -858,38 +829,10 @@ fun EkagraScreen(
                                 com.composables.ui.components.Button(style = com.composables.ui.components.ButtonStyle.Ghost,
                                     onClick = {
                                         pendingModeSwitchConfirm = null
-                                        // End the current session, then start the new mode.
+                                        // End opens a save sheet for planner tasks. Keep the
+                                        // current service intact until that choice is resolved.
+                                        modeAfterSessionEnd = modeSwitchTarget
                                         endCurrentSession()
-                                        // After endCurrentSession() the service is stopped.
-                                        // Configure and start the new mode.
-                                        val mins = when (modeSwitchTarget) {
-                                            TimerMode.FOCUS, TimerMode.POMODORO -> focusMinutes
-                                            TimerMode.BREAK -> breakMinutes
-                                            TimerMode.STOPWATCH -> 0
-                                        }
-                                        timerService?.setDuration(modeSwitchTarget, mins * 60, breakMinutes * 60)
-                                        selectedDisplayMode = modeSwitchTarget
-                                        if (modeSwitchTarget == TimerMode.FOCUS || modeSwitchTarget == TimerMode.STOPWATCH) {
-                                            timerService?.prepareAutoSaveSession(
-                                                taskTitle = associatedGoalTitle ?: associatedTopicTitle ?: taskText.takeIf { it.isNotBlank() },
-                                                goalId = associatedGoalId,
-                                                goalTitle = associatedGoalTitle,
-                                                topicId = associatedTopicId,
-                                                planId = associatedPlanId,
-                                                topicTitle = associatedTopicTitle,
-                                                forceNew = true,
-                                            )
-                                        }
-                                        timerService?.start()
-                                        showLongSessionIntroIfNeeded(modeSwitchTarget, mins * 60)
-                                        viewModel.onSessionStarted(
-                                            taskText = taskText,
-                                            totalSeconds = if (modeSwitchTarget == TimerMode.STOPWATCH) 0 else mins * 60,
-                                            goalId = if (modeSwitchTarget == TimerMode.FOCUS || modeSwitchTarget == TimerMode.STOPWATCH) associatedGoalId else null,
-                                            goalTitle = if (modeSwitchTarget == TimerMode.FOCUS || modeSwitchTarget == TimerMode.STOPWATCH) associatedGoalTitle else null,
-                                            mode = modeSwitchTarget.toApiMode(),
-                                            clientSessionId = timerService?.currentSessionId(),
-                                        )
                                     }
                                 ) {
                                     Text(stringResource(R.string.ekagra_yes_switch), fontWeight = FontWeight.Bold)
@@ -991,11 +934,11 @@ fun EkagraScreen(
                                     skipMusicPrompt = true
                                 }
                                 showMusicPromptDialog = false
-                                
+
                                 val silenceTrack = com.safarparmar.app.ui.audio.AudioLibrary.NONE_TRACK
                                 selectedMusicTrack = silenceTrack
                                 com.safarparmar.app.ui.audio.AudioLibrary.persistTrackId(context, silenceTrack.id)
-                                
+
                                 isStartingFromMusicSelection = true
                                 pendingStartTimerArgs?.let { (mode, mins) ->
                                     startTimer(mode, mins)
@@ -1036,12 +979,17 @@ fun EkagraScreen(
                         val pending = pendingEndedSession
                         if (pending != null && pending.topicId != null && pending.planId != null) {
                             @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-                            val topicSheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                            val topicSheetState = com.composables.ui.components.rememberBottomSheetState(initialDetent = com.composables.ui.components.BottomSheetDetent.FullyExpanded)
 
-                            fun closeTopicSheet() {
+                            fun closeTopicSheet(discard: Boolean = false) {
                                 showTopicStudySheet = false
                                 pendingEndedSession = null
-                                timerService?.reset()
+                                // A naturally completed session may already have started
+                                // a break. Only reset the session this sheet is ending.
+                                // Discard must end it without queueing the elapsed time.
+                                if (timerService?.currentSessionId() == pending.sessionId) {
+                                    if (discard) timerService.discard() else timerService.reset()
+                                }
                                 associatedTopicId = null
                                 associatedTopicTitle = null
                                 associatedPlanId = null
@@ -1082,7 +1030,7 @@ fun EkagraScreen(
                                 },
                                 onDiscard = {
                                     viewModel.discardSession(pending.sessionId)
-                                    closeTopicSheet()
+                                    closeTopicSheet(discard = true)
                                 },
                             )
                         }
@@ -1109,8 +1057,11 @@ fun EkagraScreen(
                             }
                         }
 
-                        fun clearAssociations() {
-                            timerService?.reset(); associatedGoalId = null
+                        fun clearAssociations(discard: Boolean = false) {
+                            // Discard ends the timer without saving; every other
+                            // caller has already saved/linked the session.
+                            if (discard) timerService?.discard() else timerService?.reset()
+                            associatedGoalId = null
                             associatedGoalTitle = null; pendingEndedSession = null
                             selectedSessionTag = null
                             associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
@@ -1238,7 +1189,7 @@ fun EkagraScreen(
                                 if (pending != null) {
                                     closeOrganizeSheet {
                                         viewModel.discardSession(pending.sessionId)
-                                        clearAssociations()
+                                        clearAssociations(discard = true)
                                     }
                                 }
                             },
@@ -1250,7 +1201,7 @@ fun EkagraScreen(
                                 completesTarget = confirmation.completesTarget,
                                 keepsGoalOpen = confirmation.keepsGoalOpen,
                                 linksTopic = confirmation.linksTopic,
-                                accentColor = selectedTheme?.accent ?: themeColorScheme.primary,
+                                accentColor = themeColorScheme.primary,
                                 onConfirm = {
                                     pendingSaveConfirmation = null
                                     confirmation.commit()
@@ -1338,22 +1289,12 @@ fun EkagraScreen(
                                     )
                                     Spacer(Modifier.height(16.dp))
                                     // "Do not show this again" checkbox row
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { dontShowDurationPromptAgain = !dontShowDurationPromptAgain }
-                                            .padding(vertical = 2.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    com.composables.ui.components.Checkbox(
+                                        checked = dontShowDurationPromptAgain,
+                                        onCheckedChange = { dontShowDurationPromptAgain = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        accessibilityLabel = stringResource(R.string.common_do_not_show_again),
                                     ) {
-                                        com.safarparmar.app.ui.components.SafarColoredCheckbox(
-                                            checked = dontShowDurationPromptAgain,
-                                            onCheckedChange = { dontShowDurationPromptAgain = it },
-                                            checkedColor = dialogAccent,
-                                            uncheckedColor = dialogBody,
-                                            checkmarkColor = Color.White,
-                                        )
                                         Text(
                                             text = stringResource(R.string.common_do_not_show_again),
                                             fontSize = 13.sp,
@@ -1377,9 +1318,12 @@ fun EkagraScreen(
                                                 durationPromptActedOn = true
 
                                                 val wasInactive = timerService?.isActive() == false
-                                                if (wasInactive) requestNotificationPermission()
+                                                if (wasInactive) {
+                                                    requestNotificationPermission()
+                                                    if (timerMode != TimerMode.BREAK) prepareStudySession()
+                                                }
                                                 timerService?.togglePlayPause()
-                                                if (wasInactive && timerMode == TimerMode.FOCUS) {
+                                                if (wasInactive && timerMode != TimerMode.BREAK) {
                                                     viewModel.onSessionStarted(taskText, totalSeconds,
                                                         associatedGoalId, associatedGoalTitle, timerMode.toApiMode(), clientSessionId = timerService?.currentSessionId())
                                                 } else if (timerMode == TimerMode.FOCUS) {
@@ -1412,7 +1356,7 @@ fun EkagraScreen(
                     // drawn straight on the canvas. Tint still follows the Timer
                     // tab's video/gradient canvas vs. the plain surface elsewhere.
                     val headerInk = rememberEkagraInk(
-                        onCanvas = selectedTab == EkagraNavTab.TIMER,
+                        onCanvas = false,
                         theme = selectedTheme,
                         isDarkTheme = isDarkTheme,
                     )
@@ -1471,8 +1415,8 @@ fun EkagraScreen(
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .saturation(breakSaturation)
                     ) {
+                        Box(Modifier.fillMaxSize().ekagraThemeBackground(LocalEkagraWarmPalette.current))
                         SafarDrawerScaffold(
                             title              = stringResource(R.string.module_ekagra),
                             subtitle           = stringResource(R.string.app_name),
@@ -1485,10 +1429,6 @@ fun EkagraScreen(
                             onDrawerControllerReady = { openDrawer = it },
                         ) { padding ->
 
-                            // Background + scrim only on timer tab
-                            if (selectedTab == EkagraNavTab.TIMER) {
-                                EkagraTimerBackground(selectedTheme, isDarkTheme, isBreakActive, timerImmersiveActive)
-                            }
 
                             Scaffold(
                                 containerColor      = Color.Transparent,
@@ -1496,47 +1436,29 @@ fun EkagraScreen(
                                 snackbarHost        = { SnackbarHost(snackbarHostState) },
                                 topBar = {
                                     EkagraTopBar(
-                                        ink = headerInk,
+                                        ink = rememberEkagraInk(onCanvas = false),
                                         onOpenDrawer = { openDrawer() },
                                         trailing = ekagraTopBarActions,
                                     )
                                 },
                                 bottomBar = {
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = true,
-                                        enter = androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(500)) +
-                                                androidx.compose.animation.expandVertically(animationSpec = androidx.compose.animation.core.tween(500)),
-                                        exit = androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(500)) +
-                                               androidx.compose.animation.shrinkVertically(animationSpec = androidx.compose.animation.core.tween(500))
-                                    ) {
-                                        EkagraBottomNav(
-                                            selectedTab = selectedTab,
-                                            onSelect    = { tab ->
-                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                when (tab) {
-                                                    EkagraNavTab.MUSIC -> showAudioLibraryPanel = true
-                                                    EkagraNavTab.THEME -> showThemeDialog = true
-                                                    else -> tabBackStack.select(tab)
-                                                }
-                                            },
-                                            // On timer tab the nav sits over the video scrim — use contrasting colours
-                                            isOnVideo   = selectedTab == EkagraNavTab.TIMER,
-                                            isDarkTheme = isDarkTheme,
-                                        )
-                                    }
+                                    EkagraBottomNav(
+                                        selectedTab = ekagraNavigationSelection(selectedTab, showAudioLibraryPanel, showThemeDialog),
+                                        onSelect    = { tab ->
+                                            when (tab) {
+                                                EkagraNavTab.MUSIC -> showAudioLibraryPanel = true
+                                                EkagraNavTab.THEME -> showThemeDialog = true
+                                                else -> tabBackStack.select(tab)
+                                            }
+                                        },
+                                        // On timer tab the nav sits over the video scrim — use contrasting colours
+                                        isOnVideo   = selectedTab == EkagraNavTab.TIMER,
+                                        isDarkTheme = isDarkTheme,
+                                        selectedTheme = selectedTheme,
+                                    )
                                 },
                             ) { innerPadding ->
-                                // Cross-fade with a gentle rise between tabs — the old
-                                // instant snap made switching feel abrupt and unpolished.
-                                AnimatedContent(
-                                    targetState = selectedTab,
-                                    transitionSpec = {
-                                        (fadeIn(tween(240, delayMillis = 40)) +
-                                            slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 24 })
-                                            .togetherWith(fadeOut(tween(120)))
-                                    },
-                                    label = "ekagraTabContent",
-                                ) { tab ->
+                                EkagraTabContent(selectedTab) { tab ->
                                 when (tab) {
 
                                     EkagraNavTab.TIMER -> TimerFocusTab(
@@ -1551,6 +1473,7 @@ fun EkagraScreen(
                                         progress           = if (isBrowsingOtherMode) 0f else progress,
                                         hasProgress        = !isBrowsingOtherMode && (if (timerMode == TimerMode.STOPWATCH) secondsLeft > 0 else secondsLeft < totalSeconds),
                                         mottoText          = displayedMottoText,
+                                        plannerTopicTitle = associatedTopicTitle,
                                         kavachActive       = shieldState.isProtectionActive && timerRunning && (timerMode == TimerMode.FOCUS || timerMode == TimerMode.POMODORO),
                                         kavachBlockedCount = blockedHitCount,
                                         controlsVisible    = true,
@@ -1602,18 +1525,7 @@ fun EkagraScreen(
 
                                             if (wasInactive) {
                                                 requestNotificationPermission()
-                                                if (timerMode == TimerMode.FOCUS || timerMode == TimerMode.POMODORO) {
-                                                    val initialTaskTitle = associatedGoalTitle ?: associatedTopicTitle ?: taskText.takeIf { it.isNotBlank() }
-                                                    timerService?.prepareAutoSaveSession(
-                                                        taskTitle = initialTaskTitle,
-                                                        goalId = associatedGoalId,
-                                                        goalTitle = associatedGoalTitle,
-                                                        topicId = associatedTopicId,
-                                                        planId = associatedPlanId,
-                                                        topicTitle = associatedTopicTitle,
-                                                        forceNew = true,
-                                                    )
-                                                }
+                                                if (timerMode != TimerMode.BREAK) prepareStudySession()
                                                 timerService?.togglePlayPause()
                                                 showLongSessionIntroIfNeeded(timerMode, totalSeconds)
                                                 if (timerMode == TimerMode.FOCUS || timerMode == TimerMode.STOPWATCH || timerMode == TimerMode.POMODORO) {
@@ -1657,11 +1569,6 @@ fun EkagraScreen(
                                         myCircles = myCircles,
                                         selectedStudyCircle = selectedStudyCircle,
                                         onSelectStudyCircle = viewModel::selectStudyCircle,
-                                        showYoutubeBanner = showYoutubeShortcut,
-                                        onDismissYoutubeFocus = { showYoutubeShortcut = false },
-                                        onEnableYoutubeFocus = {
-                                            onNavigate(Routes.focusShieldTab(1))
-                                        },
                                     )
 
                                     EkagraNavTab.DURATION -> DurationTab(
@@ -1754,7 +1661,7 @@ fun EkagraScreen(
                                         analytics = ekagraAnalytics,
                                         selectedTheme = selectedTheme,
                                     )
-                                    
+
                                     EkagraNavTab.MUSIC -> {}
                                     EkagraNavTab.THEME -> {}
                                 }
@@ -1779,6 +1686,7 @@ fun EkagraScreen(
                 model = tutorialModel,
                 selectedTheme = selectedTheme,
             )
+        }
         }
     }
 
@@ -1809,21 +1717,12 @@ fun MusicPromptDialog(
                     text = stringResource(R.string.ekagra_play_ambient_body),
                     fontSize = 14.sp
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = androidx.compose.ui.Modifier
-                        .fillMaxWidth()
-                        .clickable { dontShowAgain = !dontShowAgain }
-                        .padding(vertical = 4.dp)
+                com.composables.ui.components.Checkbox(
+                    checked = dontShowAgain,
+                    onCheckedChange = { dontShowAgain = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    accessibilityLabel = stringResource(R.string.common_do_not_show_again),
                 ) {
-                    com.safarparmar.app.ui.components.SafarColoredCheckbox(
-                        checked = dontShowAgain,
-                        onCheckedChange = { dontShowAgain = it },
-                        checkedColor = MaterialTheme.colorScheme.primary,
-                        uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        checkmarkColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Spacer(modifier = androidx.compose.ui.Modifier.width(8.dp))
                     Text(
                         text = stringResource(R.string.common_do_not_show_again),
                         fontSize = 14.sp

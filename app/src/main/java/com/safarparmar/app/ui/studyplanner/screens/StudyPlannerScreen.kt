@@ -1,5 +1,7 @@
 package com.safarparmar.app.ui.studyplanner.screens
 
+import com.safarparmar.app.ui.adaptive.plannerPanesFit
+import com.safarparmar.app.ui.adaptive.usePlannerTopNavigation
 import com.safarparmar.app.ui.studyplanner.components.PlannerDialogTextAction
 import com.safarparmar.app.ui.studyplanner.components.PlannerDialogText
 import com.safarparmar.app.ui.studyplanner.components.PlannerDialogAction
@@ -11,6 +13,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.lazy.LazyListState
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -158,7 +165,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -228,9 +234,6 @@ import com.safarparmar.app.ui.studyplanner.components.GlassButton
 import com.safarparmar.app.ui.studyplanner.components.flatCard
 import com.safarparmar.app.ui.studyplanner.importexport.StudyPlannerExportUtils
 import com.safarparmar.app.ui.studyplanner.logic.*
-import com.safarparmar.app.ui.components.PlanCardSkeleton
-import com.safarparmar.app.ui.components.SafarInlineRefreshIndicator
-import com.safarparmar.app.ui.components.SafarPullRefreshBox
 import com.safarparmar.app.ui.components.PlanCardSkeleton
 import com.safarparmar.app.ui.components.SafarInlineRefreshIndicator
 import com.safarparmar.app.ui.components.SafarPullRefreshBox
@@ -661,6 +664,21 @@ private fun StudyPlannerScreenContent(
     com.safarparmar.app.ui.tutorial.ScreenPracticeEntry(com.safarparmar.app.ui.tutorial.TitliFeature.EXAM_PLANNER,
         isDarkTheme, eligible = !chromeState.loading && !chromeState.mutating && !dailyTodoSetupVisible)
 
+    val adaptive = com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState()
+    val useTopNavigation = adaptive.usePlannerTopNavigation
+    val selectedNavigationSection = (if (chromeState.section == PlannerSection.REVISION) chromeState.revisionParent else chromeState.section).takeIf { chromeState.selectedPlan != null }
+        ?: if (plansState.plans.isEmpty()) PlannerSection.PLAN else PlannerSection.YOUR_EXAMS
+    val onPlannerSectionSelect: (PlannerSection) -> Unit = { section ->
+        if (chromeState.section == PlannerSection.REVISION) actions.navigateBack()
+        when {
+            section == PlannerSection.YOUR_EXAMS || chromeState.selectedPlan != null ->
+                actions.setSection(section)
+            else -> coroutineScope.launch {
+                snackbar.showSnackbar("Please select an exam plan first.")
+            }
+        }
+    }
+
     val selectedPlanForDrawer = chromeState.selectedPlan
     val drawerTitle = when {
         selectedPlanForDrawer != null &&
@@ -689,33 +707,23 @@ private fun StudyPlannerScreenContent(
             isDarkTheme = isDarkTheme,
             onNavigate = onNavigate,
             onToggleDarkTheme = onToggleDarkTheme,
-            showTopBarTitle = chromeState.section != PlannerSection.SYLLABUS,
+            showTopBarTitle = useTopNavigation || chromeState.section != PlannerSection.SYLLABUS,
+            topBarTitleContent = if (useTopNavigation && canUsePremiumPlannerFeatures) {
+                { PlannerTopNavigation(selectedNavigationSection, onPlannerSectionSelect) }
+            } else null,
         ) { padding ->
             Scaffold(
                 modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 containerColor = SafarSemanticColors.plannerBackground(),
                 contentWindowInsets = WindowInsets.safeDrawing.only(
-                    androidx.compose.foundation.layout.WindowInsetsSides.Horizontal
+                    androidx.compose.foundation.layout.WindowInsetsSides.Horizontal +
+                        if (useTopNavigation) androidx.compose.foundation.layout.WindowInsetsSides.Bottom
+                        else androidx.compose.foundation.layout.WindowInsetsSides.Horizontal
                 ),
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (canUsePremiumPlannerFeatures) {
-                        PlannerBottomBar(
-                            selected = (if (chromeState.section == PlannerSection.REVISION) chromeState.revisionParent else chromeState.section).takeIf { chromeState.selectedPlan != null }
-                                // A first-time user is on Home, not the plan picker.
-                                ?: if (plansState.plans.isEmpty()) PlannerSection.PLAN else PlannerSection.YOUR_EXAMS,
-                            onSelect = { section ->
-                                if (chromeState.section == PlannerSection.REVISION) actions.navigateBack()
-                                val activePlan = chromeState.selectedPlan
-                                when {
-                                    section == PlannerSection.YOUR_EXAMS || activePlan != null ->
-                                        actions.setSection(section)
-                                    else -> coroutineScope.launch {
-                                        snackbar.showSnackbar("Please select an exam plan first.")
-                                    }
-                                }
-                            },
-                        )
+                    if (canUsePremiumPlannerFeatures && !useTopNavigation) {
+                        PlannerBottomBar(selectedNavigationSection, onPlannerSectionSelect)
                     }
                 },
             ) { innerPadding ->
@@ -725,13 +733,25 @@ private fun StudyPlannerScreenContent(
                         .padding(innerPadding)
                         .consumeWindowInsets(innerPadding)
                 ) {
+                    val motion = LocalMotionPolicy.current
+                    val examsListState = androidx.compose.foundation.lazy.rememberLazyListState()
+                    val previewScrollState = rememberScrollState()
+                    var previewId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+                    var sharedExamId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
                     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                         AnimatedContent(
                             targetState = StudyPlannerHomeTarget(
                                 section = chromeState.section,
-                                selectedPlanId = chromeState.selectedPlan?.id,
+                                selectedPlanId = chromeState.selectedPlan?.id
+                                    .takeUnless { chromeState.section == PlannerSection.YOUR_EXAMS },
                             ),
-                            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(120)) },
+                            transitionSpec = {
+                                if (motion.animationsEnabled) {
+                                    fadeIn(tween(motion.navigationMillis)) togetherWith fadeOut(tween(motion.navigationMillis))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                }
+                            },
                             label = "StudyPlannerHome",
                             modifier = Modifier.fillMaxSize(),
                         ) { target ->
@@ -755,6 +775,15 @@ private fun StudyPlannerScreenContent(
                                 isDarkTheme = isDarkTheme,
                                 sharedTransitionScope = this@SharedTransitionLayout,
                                 animatedVisibilityScope = this@AnimatedContent,
+                                examsListState = examsListState,
+                                previewScrollState = previewScrollState,
+                                previewId = previewId,
+                                onPreviewSelect = { previewId = it },
+                                sharedExamId = sharedExamId,
+                                onOpenPlan = { examId ->
+                                    sharedExamId = examId
+                                    viewModel.openPlanFromExams(examId)
+                                },
                                 onAdvanceTour = {
                                     if (tourState?.currentStepIndex == 2) tourState?.next()
                                 },
@@ -893,6 +922,12 @@ private fun StudyPlansScreen(
     onNavigate: (String) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    examsListState: LazyListState,
+    previewScrollState: androidx.compose.foundation.ScrollState,
+    previewId: String?,
+    onPreviewSelect: (String) -> Unit,
+    sharedExamId: String?,
+    onOpenPlan: (String) -> Unit,
     onAdvanceTour: () -> Unit = {},
     activePlanAnchorId: String? = null,
 ) {
@@ -928,103 +963,130 @@ private fun StudyPlansScreen(
         )
     }
 
-    // Exams and compact study tools in the approved Warm Clarity layout.
-    Box(modifier = Modifier.fillMaxSize()) {
-        SafarPullRefreshBox(
-            isRefreshing = state.loading && state.plans.isNotEmpty(),
-            onRefresh = { actions.refreshPlans() },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "new_plan") {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.planner_warm_my_exams), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                        Button(onClick = { onAdvanceTour(); onNavigate(Routes.CREATE_PLAN) }, shape = RoundedCornerShape(18.dp)) {
-                            Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.planner_warm_new_plan))
+    val adaptive = com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (adaptive.plannerPanesFit(maxWidth, maxHeight)) {
+            TabletPlannerOverview(
+                previewId = previewId, onPreviewSelect = onPreviewSelect,
+                listState = examsListState, previewScrollState = previewScrollState,
+                plans = state.plans,
+                draftCount = state.draftSyllabi.size,
+                loading = state.loading,
+                activePlanId = activePlanAnchorId,
+                onRefresh = actions::refreshPlans,
+                onNewPlan = { onAdvanceTour(); onNavigate(Routes.CREATE_PLAN) },
+                onDrafts = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
+                onTopperBatch = { onNavigate(Routes.TOPPERS_BATCH) },
+                onGkBatch = { onNavigate(Routes.GK5_BATCH) },
+                onOpenPlan = { plan -> onOpenPlan(plan.id) },
+                previewModifier = { planId ->
+                    if (planId == sharedExamId) plannerExamBounds(planId, sharedTransitionScope, animatedVisibilityScope)
+                    else Modifier
+                },
+                onRename = { pendingRename = it },
+                onDelete = { pendingDelete = it },
+            )
+        } else {
+            // Exams and compact study tools in the approved Warm Clarity layout.
+            Box(modifier = Modifier.fillMaxSize()) {
+                SafarPullRefreshBox(
+                    isRefreshing = state.loading && state.plans.isNotEmpty(),
+                    onRefresh = { actions.refreshPlans() },
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    LazyColumn(
+                        state = examsListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item(key = "new_plan") {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(stringResource(R.string.planner_warm_my_exams), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                                Button(onClick = { onAdvanceTour(); onNavigate(Routes.CREATE_PLAN) }, shape = RoundedCornerShape(18.dp)) {
+                                    Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.planner_warm_new_plan))
+                                }
+                            }
+                        }
+
+                        // ── Loading skeletons ────────────────────────────────────
+                        if (state.loading && state.plans.isEmpty()) {
+                            items(3) {
+                                PlanCardSkeleton(modifier = Modifier.padding(vertical = 4.dp))
+                            }
+                        }
+
+                        // ── Empty state ──────────────────────────────────────────
+                        if (state.plans.isEmpty() && !state.loading) {
+                            item {
+                                PlannerEmptyState(
+                                    title = stringResource(R.string.planner_no_target_exam),
+                                    body = stringResource(R.string.planner_empty_plan_body),
+                                    action = "Plan Your Exams",
+                                    isLight = !isDark,
+                                    onAction = {
+                                        onAdvanceTour()
+                                        onNavigate(Routes.CREATE_PLAN)
+                                    },
+                                )
+                            }
+                        }
+
+                        // ── Section Header ───────────────────────────────────────
+                        if (state.plans.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(R.string.planner_active_exams_count, state.plans.size),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = PlannerFlatColors.TextMuted,
+                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                )
+                            }
+                        }
+
+                        // ── Plan cards ───────────────────────────────────────────
+                        if (state.plans.isNotEmpty()) {
+                            items(state.plans.sortedByDescending { it.id == activePlanAnchorId }, key = { it.id }) { plan ->
+                                val planNumber = state.plans
+                                    .sortedWith(compareBy<StudyPlan>({ it.createdAt.orEmpty() }, { it.id }))
+                                    .indexOfFirst { it.id == plan.id }
+                                    .let { if (it >= 0) it + 1 else 1 }
+                                PlannerTargetExamRow(
+                                    plan = plan,
+                                    planNumber = planNumber,
+                                    isActive = plan.id == activePlanAnchorId,
+                                    isLight = !isDark,
+                                    modifier = if (plan.id == sharedExamId) {
+                                        plannerExamBounds(plan.id, sharedTransitionScope, animatedVisibilityScope)
+                                    } else Modifier,
+                                    onOpen = { onOpenPlan(plan.id) },
+                                    onRename = { pendingRename = plan },
+                                    onDelete = { pendingDelete = plan },
+                                )
+                            }
+                        }
+
+                        item { Spacer(Modifier.height(12.dp)) }
+                        if (state.draftSyllabi.isNotEmpty()) {
+                            item(key = "drafts") {
+                                PlannerEntryAction(
+                                    title = stringResource(R.string.planner_drafts_count, state.draftSyllabi.size),
+                                    subtitle = stringResource(R.string.planner_resume_building),
+                                    icon = Icons.AutoMirrored.Outlined.Article,
+                                    onClick = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
+                                )
+                            }
+                        }
+
+                        item(key = "study_tools") {
+                            Text(stringResource(R.string.planner_warm_study_tools), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                            PlannerPosterEntry(onClick = { onNavigate(Routes.TOPPERS_BATCH) })
+                        }
+                        item(key = "gk5_batch") {
+                            PlannerGk5Entry(onClick = { onNavigate(Routes.GK5_BATCH) })
                         }
                     }
-                }
-
-                // ── Loading skeletons ────────────────────────────────────
-                if (state.loading && state.plans.isEmpty()) {
-                    items(3) {
-                        PlanCardSkeleton(modifier = Modifier.padding(vertical = 4.dp))
-                    }
-                }
-
-                // ── Empty state ──────────────────────────────────────────
-                if (state.plans.isEmpty() && !state.loading) {
-                    item {
-                        PlannerEmptyState(
-                            title = stringResource(R.string.planner_no_target_exam),
-                            body = stringResource(R.string.planner_empty_plan_body),
-                            action = "Plan Your Exams",
-                            isLight = !isDark,
-                            onAction = {
-                                onAdvanceTour()
-                                onNavigate(Routes.CREATE_PLAN)
-                            },
-                        )
-                    }
-                }
-
-                // ── Section Header ───────────────────────────────────────
-                if (state.plans.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.planner_active_exams_count, state.plans.size),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PlannerFlatColors.TextMuted,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
-                        )
-                    }
-                }
-
-                // ── Plan cards ───────────────────────────────────────────
-                if (state.plans.isNotEmpty()) {
-                    items(state.plans.sortedByDescending { it.id == activePlanAnchorId }, key = { it.id }) { plan ->
-                        val planNumber = state.plans
-                            .sortedWith(compareBy<StudyPlan>({ it.createdAt.orEmpty() }, { it.id }))
-                            .indexOfFirst { it.id == plan.id }
-                            .let { if (it >= 0) it + 1 else 1 }
-                        PlannerTargetExamRow(
-                            plan = plan,
-                            planNumber = planNumber,
-                            isActive = plan.id == activePlanAnchorId,
-                            isLight = !isDark,
-                            onOpen = {
-                                actions.openPlan(plan.id)
-                                actions.setSection(PlannerSection.PLAN)
-                            },
-                            onRename = { pendingRename = plan },
-                            onDelete = { pendingDelete = plan },
-                        )
-                    }
-                }
-
-                item { Spacer(Modifier.height(12.dp)) }
-                if (state.draftSyllabi.isNotEmpty()) {
-                    item(key = "drafts") {
-                        PlannerEntryAction(
-                            title = stringResource(R.string.planner_drafts_count, state.draftSyllabi.size),
-                            subtitle = stringResource(R.string.planner_resume_building),
-                            icon = Icons.AutoMirrored.Outlined.Article,
-                            onClick = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
-                        )
-                    }
-                }
-
-                item(key = "study_tools") {
-                    Text(stringResource(R.string.planner_warm_study_tools), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
-                    PlannerPosterEntry(onClick = { onNavigate(Routes.TOPPERS_BATCH) })
-                }
-                item(key = "gk5_batch") {
-                    PlannerGk5Entry(onClick = { onNavigate(Routes.GK5_BATCH) })
                 }
             }
         }
@@ -1264,7 +1326,7 @@ private fun PlannerEmptyState(
     }
 }
 
-private fun planCreatedDate(value: String?): String? {
+internal fun planCreatedDate(value: String?): String? {
     if (value.isNullOrBlank()) return null
     val date = runCatching {
         Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDate()
@@ -1283,12 +1345,13 @@ internal fun PlannerTargetExamRow(
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val progress = remember(plan) { plan.rollup() }
     val days = daysUntil(plan.examDate)
     var expanded by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(
+    Card(modifier = modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(
         containerColor = if (isActive) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1422,6 +1485,12 @@ private fun PlannerHome(
     isDarkTheme: Boolean,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
+    examsListState: LazyListState,
+    previewScrollState: androidx.compose.foundation.ScrollState,
+    previewId: String?,
+    onPreviewSelect: (String) -> Unit,
+    sharedExamId: String?,
+    onOpenPlan: (String) -> Unit,
     onAdvanceTour: () -> Unit = {},
     isTourActive: Boolean = false,
     viewModel: StudyPlannerViewModel,
@@ -1459,7 +1528,9 @@ private fun PlannerHome(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (plan != null && chromeState.section != PlannerSection.YOUR_EXAMS && chromeState.section != PlannerSection.PLAN) {
+        // Today and Syllabus draw their own exam chip next to "Plan settings".
+        if (plan != null && chromeState.section != PlannerSection.YOUR_EXAMS && chromeState.section != PlannerSection.PLAN &&
+            chromeState.section != PlannerSection.SYLLABUS) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 FilledTonalButton(onClick = { actions.setSection(PlannerSection.YOUR_EXAMS) }, shape = RoundedCornerShape(16.dp)) {
                     Text(plan.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1485,6 +1556,12 @@ private fun PlannerHome(
                         onNavigate = onNavigate,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
+                        examsListState = examsListState,
+                        previewScrollState = previewScrollState,
+                        previewId = previewId,
+                        onPreviewSelect = onPreviewSelect,
+                        sharedExamId = sharedExamId,
+                        onOpenPlan = onOpenPlan,
                         onAdvanceTour = onAdvanceTour,
                         activePlanAnchorId = activePlanAnchorId,
                     )
@@ -1504,6 +1581,12 @@ private fun PlannerHome(
                         onNavigate = onNavigate,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
+                        examsListState = examsListState,
+                        previewScrollState = previewScrollState,
+                        previewId = previewId,
+                        onPreviewSelect = onPreviewSelect,
+                        sharedExamId = sharedExamId,
+                        onOpenPlan = onOpenPlan,
                         onAdvanceTour = onAdvanceTour,
                         activePlanAnchorId = activePlanAnchorId,
                     )
@@ -1525,7 +1608,7 @@ private fun PlannerHome(
                         pendingManualSubjectOrder = detailState.pendingManualSubjectOrder,
                         pendingOpenUnscheduledTopics = chromeState.pendingOpenUnscheduledTopics,
                         mutating = chromeState.mutating,
-                        sharedTransitionScope = sharedTransitionScope,
+                        sharedTransitionScope = sharedTransitionScope.takeIf { plan.id == sharedExamId },
                         animatedVisibilityScope = animatedVisibilityScope,
                     )
                     }
@@ -1941,7 +2024,7 @@ fun PlannerContinueBuildingCard(
     val border = if (LocalPlannerWarmClarity.current) PlannerFlatColors.BorderSoft else if (isLight) Color(0xFFE2E8F0) else Color(0xFF272C35)
     val textPrimary = if (LocalPlannerWarmClarity.current) PlannerFlatColors.TextDark else if (isLight) Color(0xFF0F172A) else Color(0xFFF8FAFC)
     val textSecondary = if (LocalPlannerWarmClarity.current) PlannerFlatColors.TextMuted else if (isLight) Color(0xFF64748B) else Color(0xFF94A3B8)
-    
+
     // Most recent draft
     val mostRecent = drafts.maxByOrNull { it.updatedAt.orEmpty() } ?: drafts.firstOrNull() ?: return
     val totalSubjects = maxOf(mostRecent.subjectCount, mostRecent.subjects.size)
@@ -1992,20 +2075,20 @@ fun PlannerContinueBuildingCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                
+
                 // Stats row
                 val stats = mutableListOf<String>()
                 if (totalSubjects > 0) stats.add("$totalSubjects subjects")
                 if (totalChapters > 0) stats.add("$totalChapters chapters")
                 if (totalTopics > 0) stats.add("$totalTopics topics")
-                
+
                 Text(
                     text = if (stats.isNotEmpty()) stats.joinToString(" · ") else "Tap to continue building",
                     fontSize = 13.sp,
                     color = textSecondary
                 )
             }
-            
+
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
@@ -2013,5 +2096,26 @@ fun PlannerContinueBuildingCard(
                 modifier = Modifier.size(18.dp)
             )
         }
+    }
+}
+
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun plannerExamBounds(
+    planId: String,
+    sharedScope: SharedTransitionScope?,
+    visibilityScope: AnimatedVisibilityScope?,
+): Modifier {
+    if (sharedScope == null || visibilityScope == null || !LocalMotionPolicy.current.decorationsEnabled) {
+        return Modifier
+    }
+    return with(sharedScope) {
+        Modifier.sharedBounds(
+            sharedContentState = rememberSharedContentState("planner-exam-$planId"),
+            animatedVisibilityScope = visibilityScope,
+            boundsTransform = { _, _ -> tween(320, easing = FastOutSlowInEasing) },
+            clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(20.dp)),
+        )
     }
 }

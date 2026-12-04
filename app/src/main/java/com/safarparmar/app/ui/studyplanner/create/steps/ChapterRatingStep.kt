@@ -215,7 +215,7 @@ internal fun ChapterRatingStep(
             outline.forEach { subject ->
                 item(key = "subject-${subject.name}") {
                     Column {
-                        PlanHairline(alpha = 0.6f)
+                        PlanHairline()
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = subject.name,
@@ -257,7 +257,7 @@ internal fun ChapterRatingStep(
                                                 } else {
                                                     Modifier.border(
                                                         1.dp,
-                                                        scheme.outlineVariant.copy(alpha = 0.5f),
+                                                        PlannerFlatColors.BorderSoft,
                                                         CircleShape,
                                                     )
                                                 },
@@ -295,7 +295,7 @@ internal fun ChapterRatingStep(
                                             inactiveColor = if (isSelected) {
                                                 Color.White.copy(alpha = 0.3f)
                                             } else {
-                                                scheme.outlineVariant.copy(alpha = 0.5f)
+                                                PlannerFlatColors.BorderSoft
                                             },
                                         )
                                       }

@@ -5,6 +5,12 @@ import com.safarparmar.app.R
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.safarparmar.app.performance.LocalMotionPolicy
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -102,6 +108,21 @@ fun CreatePlanScreen(
         CreatePlanScreenContent(canUsePremiumPlannerFeatures, startAtSavedSyllabi, onUpgrade, onBack, onPlanConfirmed, viewModel)
     }
 }
+
+private val createPlanMotionOrder = listOf(
+    CreatePlanStep.ChoosePath,
+    CreatePlanStep.TemplatePicker,
+    CreatePlanStep.PasteSyllabus,
+    CreatePlanStep.SavedSyllabusPicker,
+    CreatePlanStep.ManualTopicTree,
+    CreatePlanStep.PlanSettings,
+    CreatePlanStep.ChapterRating,
+    CreatePlanStep.MixedBagSubjectPicker,
+    CreatePlanStep.DeepFocusOrder,
+    CreatePlanStep.BuildingPreview,
+    CreatePlanStep.Preview,
+    CreatePlanStep.DailyTopics,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,13 +238,29 @@ private fun CreatePlanScreenContent(
             return@Scaffold
         }
 
+        val motion = LocalMotionPolicy.current
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         AnimatedContent(
             targetState = state.step,
             transitionSpec = {
-                val forward = targetState.ordinal >= initialState.ordinal
-                val slideDistance = { size: Int -> if (forward) size / 3 else -size / 3 }
-                (slideInHorizontally(animationSpec = spring(stiffness = 380f), initialOffsetX = slideDistance) + fadeIn(tween(220)))
-                    .togetherWith(slideOutHorizontally(animationSpec = spring(stiffness = 380f)) { -slideDistance(it) } + fadeOut(tween(150)))
+                when {
+                    !motion.animationsEnabled -> EnterTransition.None togetherWith ExitTransition.None
+                    motion.constrained -> fadeIn(tween(motion.navigationMillis)) togetherWith
+                        fadeOut(tween(motion.navigationMillis))
+                    else -> {
+                        val forward = createPlanMotionOrder.indexOf(targetState) > createPlanMotionOrder.indexOf(initialState)
+                        val direction = if (forward != rtl) 1 else -1
+                        val duration = 240
+                        val handoff = duration * 35 / 100
+                        val enter = slideInHorizontally(tween(duration, easing = FastOutSlowInEasing)) {
+                            direction * it / 10
+                        } + fadeIn(tween(duration - handoff, delayMillis = handoff))
+                        val exit = slideOutHorizontally(tween(duration, easing = FastOutSlowInEasing)) {
+                            -direction * it / 10
+                        } + fadeOut(tween(handoff))
+                        enter togetherWith exit
+                    }
+                }
             },
             label = "createPlanStep",
         ) { step ->

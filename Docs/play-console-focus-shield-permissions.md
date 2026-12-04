@@ -1,6 +1,6 @@
-# Play Console Notes: YouTube Insights Accessibility
+# Play Console notes for Safar Accessibility
 
-Use this material when submitting a build that contains YouTube Insights. Legal and Play Console copy must be reviewed before release.
+Use this material with the [content blocking release notes](plans/safar-content-blocking-release.md) when submitting a build with YouTube Focus and the independent Kavach content rules.
 
 ## Prominent in-app disclosure
 
@@ -22,17 +22,17 @@ The disclosure appears in the dedicated YouTube Study Mode onboarding before And
 
 - API: `AccessibilityService`
 - Accessibility tool: `false`
-- Restricted package: `com.google.android.youtube`
-- Purpose: optional YouTube content measurement and user-configured blocking
-- Information accessed: visible YouTube UI semantics needed to identify player state, Shorts and channel name
-- Actions: no gesture injection. For blocked content only, SAFAR invokes the visible player's Pause accessibility action when available, sends an idempotent media-pause command, and invokes Android Back to leave the blocked YouTube surface. These actions are disclosed before permission is requested.
+- Package scope while enabled: `com.google.android.youtube` for YouTube Focus, `com.instagram.android` for Reels blocking, and `com.android.chrome` for website blocking. Instagram and Chrome each require their own affirmative consent.
+- Purpose: optional YouTube content measurement and user-configured blocking of YouTube content, Instagram Reels and Chrome domains.
+- Information accessed: YouTube player and channel semantics, Instagram viewer controls and layout, and the committed Chrome address from the toolbar.
+- Actions: Safar shows blocking controls. YouTube Focus can pause playback, navigate YouTube and use bounded gestures to recover player metadata. For Instagram and Chrome, the explicit Leave action requests Android Back after verifying that the original target window is still active.
 - Local data: channel names, allowlist, viewing intervals and parser input
 - Synced data: channel-free daily totals for productive, distracting, Shorts and unidentified seconds, split into entire-day and Protected-time totals
 - Never retained or uploaded: Accessibility node snapshots, arbitrary screen text, video titles, typed text, messages or passwords
 
 ## Store listing and privacy policy
 
-State that YouTube Study Mode is optional, uses Accessibility, is not a disability-support tool, measures YouTube whenever enabled, and can separately block Shorts or distracting channels during Kavach time or always. Explain that starter choices and newly detected channels default to distracting until the student marks them productive. Channel-block notifications may offer local-only **Mark Productive** and **Manage channels** actions.
+State that YouTube Focus and the two Kavach content rules are optional and use Android Accessibility. YouTube Focus blocks Shorts and channels outside the study list while enabled, with an optional Home feed rule. The Instagram and Chrome switches apply independently of Kavach sessions. Explain that Instagram detection and Chrome address matching are performed on the device.
 
 Data Safety should declare the derived usage totals according to the production backend's retention and account-deletion behavior. Detected channel handles are transmitted to the shared server catalogue. Disclose that transfer and daily usage totals in the Accessibility declaration, privacy policy and applicable Data Safety answers. Distinguish on-device screen access from off-device collection. Verify backend retention, logging and deletion before submission.
 
@@ -41,21 +41,21 @@ Data Safety should declare the derived usage totals according to the production 
 1. Open the separate YouTube Study Mode drawer destination and show it off by default.
 2. Complete onboarding, starter-channel choices and the complete prominent disclosure.
 3. Open Android Accessibility Settings and grant SAFAR access.
-4. Show separate Shorts and distracting-channel scope controls.
+4. Show the optional **Block YouTube Home** control and open YouTube Search from the Home block sheet.
 5. Play a normal video, a Short and a channel later marked productive.
-6. Show that blocked playback pauses and SAFAR automatically leaves the blocked YouTube surface.
+6. Show the blocked playback sheet and tap **Back** once to return to the previous screen.
 7. Open YouTube Study Mode analytics and show category totals and local channel controls.
-8. Block a newly detected channel and demonstrate both notification actions.
-9. Disable the feature, then revoke permission, demonstrating that measurement stops.
+8. Enable the independent Instagram and Chrome rules with their disclosures. Demonstrate both block sheets, a normal Instagram screen, and an allowed Chrome search.
+9. Disable the features, then revoke permission and show the saved rules' permission status when relevant.
 
 ## Release checks
 
 - Keep `isAccessibilityTool=false`.
-- Do not add gesture capability.
-- Confirm the service XML remains restricted to YouTube.
+- Confirm the existing YouTube gesture capability and the per-feature runtime package allowlist agree with the declaration.
 - Verify the disclosure, privacy policy, store listing, Data Safety form and reviewer video all describe the shipped behavior identically.
-- Play approval cannot be guaranteed; submit the actual implementation and an honest, narrow justification.
 
 ## Updated consent
 
 Disclosure version 2 replaces the old Boolean consent. Existing users must accept the updated disclosure before YouTube Focus can run, even if Android permission remains enabled. Verify fresh install, upgrade, decline, accept with permission already enabled, and accept before granting permission.
+
+Existing YouTube disclosure consent does not activate either new Kavach feature. Both features start off and present their own disclosure when first enabled.

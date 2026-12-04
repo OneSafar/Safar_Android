@@ -1,4 +1,6 @@
 package com.safarparmar.app.ui.dashboard
+
+import com.safarparmar.app.ui.theme.RoyalPurple
 import com.composables.ui.components.ButtonStyle
 import com.composables.ui.components.Button as ComposablesButton
 
@@ -62,7 +64,7 @@ import com.safarparmar.app.ui.studyplanner.components.SafarGlassDialogHost
 import com.safarparmar.app.ui.studyplanner.plan.PlanEyebrow
 import com.safarparmar.app.ui.studyplanner.plan.PlanHairline
 import com.safarparmar.app.ui.studyplanner.screens.InsightsOverallProgressRedesign
-import com.safarparmar.app.ui.theme.LoraFontFamily
+import com.safarparmar.app.ui.theme.PoppinsFontFamily as LoraFontFamily
 
 // ── macOS Control Center Design Helpers ─────────────────────────────────────
 
@@ -73,43 +75,7 @@ private fun MacOSControlCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    val bodyColor = DashboardFlatColors.glassBody(isDarkTheme)
-    val borderBrush = if (isDarkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.02f))
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFFE5E5EA), Color(0xFFD1D1D6))
-        )
-    }
-    val shadowElevation = if (isDarkTheme) 12.dp else 4.dp
-    val shadowColor = if (isDarkTheme) Color.Black.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.12f)
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = shadowElevation,
-                shape = shape,
-                spotColor = shadowColor,
-                ambientColor = shadowColor
-            )
-            .clip(shape)
-            .background(bodyColor)
-            .border(
-                width = 0.5.dp,
-                brush = borderBrush,
-                shape = shape
-            )
-            .padding(contentPadding)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            content = content
-        )
-    }
+    DashboardPaper(modifier = modifier, content = content)
 }
 
 @Composable
@@ -139,7 +105,12 @@ private fun MacOSControlButton(
     val shadowElevation = if (isDarkTheme) 12.dp else 4.dp
     val shadowColor = if (isDarkTheme) Color.Black.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.12f)
 
-    Box(
+    ComposablesButton(
+        onClick = onClick,
+        style = ButtonStyle.Ghost,
+        shape = shape,
+        contentPadding = PaddingValues(0.dp),
+        contentColor = textColor,
         modifier = modifier
             .height(68.dp)
             .shadow(
@@ -155,7 +126,6 @@ private fun MacOSControlButton(
                 brush = borderBrush,
                 shape = shape
             )
-            .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
@@ -171,14 +141,14 @@ private fun MacOSControlButton(
                 contentAlignment = Alignment.Center
             ) {
                 if (iconVector != null) {
-                    Icon(
+                    com.composables.ui.components.Icon(
                         imageVector = iconVector,
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(20.dp)
                     )
                 } else if (iconLetter != null) {
-                    Text(
+                    com.composables.ui.components.Text(
                         text = iconLetter,
                         color = Color.White,
                         fontSize = 18.sp,
@@ -190,7 +160,7 @@ private fun MacOSControlButton(
             Spacer(modifier = Modifier.width(10.dp))
 
             Column(verticalArrangement = Arrangement.Center) {
-                Text(
+                com.composables.ui.components.Text(
                     text = title,
                     color = textColor,
                     fontSize = 13.sp,
@@ -199,7 +169,7 @@ private fun MacOSControlButton(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(1.dp))
-                Text(
+                com.composables.ui.components.Text(
                     text = subtitle,
                     color = subtitleColor,
                     fontSize = 11.sp,
@@ -222,22 +192,23 @@ private fun MacOSButton(
     modifier: Modifier = Modifier,
     buttonColor: Color = Color(0xFF0A84FF),
 ) {
-    Row(
+    ComposablesButton(
+        onClick = onClick,
+        style = ButtonStyle.Ghost,
+        shape = RoundedCornerShape(14.dp),
+        contentColor = Color.White,
+        contentPadding = PaddingValues(horizontal = 16.dp),
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(buttonColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+            .background(buttonColor),
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            com.composables.ui.components.Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(
+        com.composables.ui.components.Text(
             text = text,
             color = Color.White,
             fontSize = 14.sp,
@@ -249,7 +220,8 @@ private fun MacOSButton(
 
 private fun macTextColor(isDark: Boolean) = DashboardFlatColors.onGlassText(isDark)
 private fun macSubtitleColor(isDark: Boolean) = DashboardFlatColors.onGlassMuted(isDark)
-private fun macAccentBlue() = Color(0xFF0A84FF)
+@Composable
+private fun macAccentBlue() = DashboardFlatColors.Accent
 
 private enum class DashboardSheetType {
     NONE, MOOD, GOALS, STREAKS, BADGES
@@ -265,12 +237,21 @@ fun DashboardScreen(
     onNavigate: (String) -> Unit = {},
     onToggleDarkTheme: () -> Unit = {},
     onToggleNightMode: () -> Unit = {},
-    viewModel: DashboardViewModel = hiltViewModel()
+    viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Unwrap ContextWrappers instead of casting LocalContext directly (it is not always the Activity).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val activity = remember(context) {
+        generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+            .firstOrNull { it is androidx.activity.ComponentActivity } as? androidx.activity.ComponentActivity
+    }
+    val premiumViewModel: com.safarparmar.app.ui.premium.PremiumViewModel = if (activity != null) hiltViewModel(activity) else hiltViewModel()
+    val premiumStatus by premiumViewModel.premiumStatus.collectAsStateWithLifecycle()
     var activeSheet by remember { mutableStateOf(DashboardSheetType.NONE) }
 
     CompositionLocalProvider(LocalPlannerIsDarkTheme provides isDarkTheme) {
+    DashboardWarmTheme {
     SafarDrawerScaffold(
         title = stringResource(R.string.dashboard_title),
         subtitle = stringResource(R.string.app_name),
@@ -279,6 +260,7 @@ fun DashboardScreen(
         onNavigate = onNavigate,
         onToggleDarkTheme = onToggleDarkTheme,
         containerColor = DashboardFlatColors.Bg,
+        showTopBar = true,
         useGlassTopBar = false,
         useDetachedMenuGlass = false,
     ) { padding ->
@@ -305,68 +287,47 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(padding),
+                        modifier = Modifier.fillMaxSize().padding(padding).wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 900.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp)
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
                     ) {
-                        // 1. Hero Welcome Header
-                        item {
-                            StaggeredDashboardEntranceBox(index = 0) {
-                                WelcomeBanner(uiState.userName, isDarkTheme)
+                        item("greeting") { DashboardGreeting(uiState.userName, uiState.userAvatar, premiumStatus.hasAnyPaidAccess) { onNavigate(Routes.PROFILE) } }
+                        item("plan") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.PLAN), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                DashboardPlanHero(uiState.studyPlan, onNavigate)
                             }
                         }
-
-                        // 2. Active Title Card
-                        item {
-                            StaggeredDashboardEntranceBox(index = 1) {
-                                DashboardSectionContent(uiState, setOf(DashboardSection.TITLE, DashboardSection.ACHIEVEMENTS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
-                                ActiveTitleCard(
-                                    title = uiState.activeTitle,
-                                    titleImageUrl = uiState.activeTitleImageUrl,
-                                    isDark = isDarkTheme,
-                                    hasEarnedAchievements = uiState.earnedAchievements.isNotEmpty(),
-                                    onNavigateToAchievements = { onNavigate(Routes.ACHIEVEMENTS) }
-                                )
-                                }
+                        item("today") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.MOODS, DashboardSection.GOALS, DashboardSection.STREAKS, DashboardSection.ACHIEVEMENTS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                DashboardTodayTiles(uiState, { activeSheet = DashboardSheetType.MOOD },
+                                    { activeSheet = DashboardSheetType.GOALS }, { activeSheet = DashboardSheetType.STREAKS }, { activeSheet = DashboardSheetType.BADGES })
                             }
                         }
-
-                        // 3. Study Plan Progress
-                        item {
-                            StaggeredDashboardEntranceBox(index = 2) {
-                                DashboardSectionContent(uiState, setOf(DashboardSection.PLAN), { viewModel.onEvent(DashboardEvent.Refresh) }) {
-                                    StudyPlanProgressCard(uiState.studyPlan, isDarkTheme, onNavigate)
-                                }
+                        item("goals") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.GOALS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                DashboardGoalPreview(uiState.todayGoals) { onNavigate(Routes.nishthaTab(2)) }
                             }
                         }
-
-                        // 4. macOS Quick Control Grid (Interactive Hub)
-                        item {
-                            StaggeredDashboardEntranceBox(index = 3) {
-                                DashboardSectionContent(uiState, setOf(DashboardSection.MOODS, DashboardSection.GOALS, DashboardSection.STREAKS, DashboardSection.ACHIEVEMENTS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
-                                MacOSQuickControlGrid(
-                                    uiState = uiState,
-                                    isDark = isDarkTheme,
-                                    onOpenSheet = { sheet -> activeSheet = sheet }
-                                )
-                                }
+                        item("achievement") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.TITLE, DashboardSection.ACHIEVEMENTS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                DashboardAchievementPreview(uiState.activeTitle, uiState.activeTitleImageUrl,
+                                    uiState.earnedAchievements.isNotEmpty()) { onNavigate(Routes.ACHIEVEMENTS) }
                             }
                         }
-
-                        // 5. Analytics & Monthly Snapshot
-                        item {
-                            StaggeredDashboardEntranceBox(index = 4) {
-                                DashboardSectionContent(uiState, setOf(DashboardSection.REPORT), { viewModel.onEvent(DashboardEvent.Refresh) }) {
-                                    MonthlyCard(uiState.monthlyReport, isDarkTheme, onNavigate)
-                                }
+                        item("monthly") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.REPORT), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                DashboardMonthlyPreview(uiState.monthlyReport) { onNavigate(Routes.nishthaTab(4)) }
                             }
                         }
-
-                        // 6. Weekly Mood Graph
-                        if (uiState.weeklyMoods.isNotEmpty()) {
-                            item {
-                                StaggeredDashboardEntranceBox(index = 5) {
-                                    WeeklyMoodChart(uiState.weeklyMoods, isDarkTheme)
+                        item("mood") {
+                            DashboardSectionContent(uiState, setOf(DashboardSection.MOODS), { viewModel.onEvent(DashboardEvent.Refresh) }) {
+                                if (uiState.weeklyMoods.isNotEmpty()) WeeklyMoodChart(uiState.weeklyMoods, isDarkTheme)
+                                else DashboardPaper {
+                                    com.composables.ui.components.Text(stringResource(R.string.dashboard_weekly_mood), color = DashboardFlatColors.Text, fontWeight = FontWeight.Bold)
+                                    com.composables.ui.components.Text(stringResource(R.string.dashboard_no_mood_help), color = DashboardFlatColors.Muted)
+                                    ComposablesButton(onClick = { activeSheet = DashboardSheetType.MOOD }, style = ButtonStyle.Outlined, contentColor = DashboardFlatColors.Text) {
+                                        com.composables.ui.components.Text(stringResource(R.string.dashboard_check_in_now), color = DashboardFlatColors.Text)
+                                    }
                                 }
                             }
                         }
@@ -379,7 +340,7 @@ fun DashboardScreen(
                 com.safarparmar.app.ui.components.popups.SafarComposablesBottomSheet(
                     state = com.composables.ui.components.rememberBottomSheetState(initialDetent = com.composables.ui.components.BottomSheetDetent.FullyExpanded),
                     onDismissRequest = { activeSheet = DashboardSheetType.NONE },
-                    backgroundColor = DashboardFlatColors.Bg,
+                    backgroundColor = DashboardFlatColors.ComponentBackground,
                     contentColor = DashboardFlatColors.Text,
                     shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
                 ) {
@@ -420,6 +381,7 @@ fun DashboardScreen(
             }
         }
     }
+    } // DashboardWarmTheme
     } // CompositionLocalProvider
 }
 
@@ -429,13 +391,10 @@ fun DashboardScreen(
 private fun MacOSQuickControlGrid(
     uiState: DashboardUiState,
     isDark: Boolean,
-    onOpenSheet: (DashboardSheetType) -> Unit
+    onOpenSheet: (DashboardSheetType) -> Unit,
+    singleRow: Boolean = false,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    val firstPair: @Composable RowScope.() -> Unit = {
             MacOSControlButton(
                 iconVector = Icons.Default.Favorite,
                 title = stringResource(R.string.dashboard_today_mood),
@@ -455,12 +414,8 @@ private fun MacOSQuickControlGrid(
                 modifier = Modifier.weight(1f),
                 onClick = { onOpenSheet(DashboardSheetType.GOALS) }
             )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    }
+    val secondPair: @Composable RowScope.() -> Unit = {
             MacOSControlButton(
                 iconVector = Icons.Default.LocalFireDepartment,
                 title = stringResource(R.string.dashboard_streak),
@@ -480,6 +435,16 @@ private fun MacOSQuickControlGrid(
                 modifier = Modifier.weight(1f),
                 onClick = { onOpenSheet(DashboardSheetType.BADGES) }
             )
+    }
+    if (singleRow) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            firstPair()
+            secondPair()
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), content = firstPair)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), content = secondPair)
         }
     }
 }
@@ -487,8 +452,8 @@ private fun MacOSQuickControlGrid(
 // ── Welcome Banner Section ──────────────────────────────────────────────────
 
 @Composable
-private fun WelcomeBanner(userName: String, isDark: Boolean) {
-    MacOSControlCard(isDarkTheme = isDark) {
+private fun WelcomeBanner(userName: String, isDark: Boolean, modifier: Modifier = Modifier) {
+    MacOSControlCard(isDarkTheme = isDark, modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -559,6 +524,7 @@ private fun StudyPlanProgressCard(
     state: DashboardStudyPlanState,
     isDark: Boolean,
     onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     fun openPlanner() {
         StudyPlannerAnalytics.track(
@@ -574,7 +540,7 @@ private fun StudyPlanProgressCard(
     }
 
     if (state.status == DashboardStudyPlanStatus.NO_ACTIVE_PLAN) {
-        MacOSControlCard(isDarkTheme = isDark) {
+        MacOSControlCard(isDarkTheme = isDark, modifier = modifier) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -623,6 +589,62 @@ private fun StudyPlanProgressCard(
     }
 }
 
+/** Original dashboard ring, independent of the planner's own progress presentation. */
+@Composable
+private fun TabletDashboardProgress(
+    state: DashboardStudyPlanState,
+    isDark: Boolean,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state.status == DashboardStudyPlanStatus.NO_ACTIVE_PLAN) {
+        StudyPlanProgressCard(state, isDark, onNavigate, modifier)
+        return
+    }
+    val percent = state.overallCompletionPercent.coerceIn(0, 100)
+    val accent = Color(0xFFAC9AD6)
+    ComposablesButton(
+        onClick = {
+            StudyPlannerAnalytics.track(StudyPlannerAnalytics.DASHBOARD_TODAY_CARD_CLICKED,
+                mapOf("state" to state.status.name.lowercase(), "plan_id" to state.planId.orEmpty()))
+            onNavigate(if (state.planId.isNullOrBlank()) Routes.STUDY_PLANNER
+                else "${Routes.STUDY_PLANNER}?planId=${state.planId}")
+        },
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        style = ButtonStyle.Ghost,
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        MacOSControlCard(isDark, Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(144.dp), contentAlignment = Alignment.Center) {
+                    com.safarparmar.app.ui.components.SafarCircularProgressIndicator(
+                        progress = { percent / 100f },
+                        modifier = Modifier.fillMaxSize(),
+                        color = accent,
+                        trackColor = accent.copy(alpha = 0.20f),
+                        strokeWidth = 8.dp,
+                        strokeCap = StrokeCap.Round,
+                        gapSize = 0.dp,
+                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        com.composables.ui.components.Text("$percent%", fontSize = 32.sp,
+                            fontWeight = FontWeight.Bold, color = DashboardFlatColors.Text)
+                        com.composables.ui.components.Text(stringResource(R.string.planner_syllabus_done),
+                            fontSize = 11.sp, color = macSubtitleColor(isDark))
+                    }
+                }
+                com.composables.ui.components.Text(stringResource(R.string.planner_done_to_go,
+                    state.overallDoneTopics, (state.overallTotalTopics - state.overallDoneTopics).coerceAtLeast(0)),
+                    fontSize = 12.sp, color = macSubtitleColor(isDark), textAlign = TextAlign.Center)
+                com.composables.ui.components.Text(stringResource(R.string.planner_big_topics_count_more),
+                    fontSize = 11.sp, color = macSubtitleColor(isDark), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
 // ── Active Title Card ───────────────────────────────────────────────────────
 
 @Composable
@@ -632,10 +654,11 @@ private fun ActiveTitleCard(
     isDark: Boolean,
     hasEarnedAchievements: Boolean,
     onNavigateToAchievements: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     MacOSControlCard(
         isDarkTheme = isDark,
-        modifier = Modifier.clickable { onNavigateToAchievements() }
+        modifier = modifier.clickable { onNavigateToAchievements() }
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1039,9 +1062,9 @@ private fun StreakRow(label: String, value: String, isDark: Boolean) {
 // ── Monthly Report Section ──────────────────────────────────────────────────
 
 @Composable
-private fun MonthlyCard(report: DashboardMonthlySummary?, isDark: Boolean, onNavigate: (String) -> Unit) {
+private fun MonthlyCard(report: DashboardMonthlySummary?, isDark: Boolean, onNavigate: (String) -> Unit, modifier: Modifier = Modifier) {
     if (report == null) return
-    MacOSControlCard(isDarkTheme = isDark) {
+    MacOSControlCard(isDarkTheme = isDark, modifier = modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
@@ -1094,12 +1117,12 @@ private fun StatRow(label: String, value: String, isDark: Boolean) {
 // ── Weekly Mood Chart Section ───────────────────────────────────────────────
 
 @Composable
-private fun WeeklyMoodChart(moods: List<Mood>, isDark: Boolean) {
+private fun WeeklyMoodChart(moods: List<Mood>, isDark: Boolean, modifier: Modifier = Modifier) {
     val days = listOf(
         R.string.day_mon, R.string.day_tue, R.string.day_wed, R.string.day_thu,
         R.string.day_fri, R.string.day_sat, R.string.day_sun,
     ).map { stringResource(it) }
-    MacOSControlCard(isDarkTheme = isDark) {
+    MacOSControlCard(isDarkTheme = isDark, modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
@@ -1174,8 +1197,8 @@ private fun WeeklyMoodChart(moods: List<Mood>, isDark: Boolean) {
 
 @Composable
 private fun DashboardWelcomeOverlay(userName: String, isDark: Boolean, onDismiss: () -> Unit) {
-    val accent = if (isDark) Color(0xFFC084FC) else Color(0xFF581C87)
-    val buttonBg = if (isDark) Color(0xFF3B0764) else Color(0xFF581C87)
+    val accent = if (isDark) Color(0xFFC084FC) else RoyalPurple
+    val buttonBg = if (isDark) Color(0xFF3B0764) else RoyalPurple
     val titleColor = if (isDark) Color(0xFFF9FAFB) else Color(0xFF1F2937)
     val subtitleColor = if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563)
 
@@ -1369,7 +1392,7 @@ private fun CelebrationDialog(
     isDark: Boolean,
     onDismiss: () -> Unit,
 ) {
-    val buttonBg = if (isDark) Color(0xFF3B0764) else Color(0xFF581C87)
+    val buttonBg = if (isDark) Color(0xFF3B0764) else RoyalPurple
     val titleColor = if (isDark) Color(0xFFF9FAFB) else Color(0xFF1F2937)
     val subtitleColor = if (isDark) Color(0xFF9CA3AF) else Color(0xFF4B5563)
 
@@ -1545,8 +1568,8 @@ private fun DashboardSectionContent(
         if (missing.isEmpty()) content()
         else if (missing.any { it !in state.sectionErrors }) StatCardSkeleton()
         if (errors.isNotEmpty()) {
-            ComposablesButton(onClick = onRetry, enabled = !state.isLoading, style = ButtonStyle.Ghost) {
-                com.composables.ui.components.Text("${errors.first()} Tap to retry.")
+            ComposablesButton(onClick = onRetry, enabled = !state.isLoading, style = ButtonStyle.Ghost, contentColor = DashboardFlatColors.Accent) {
+                com.composables.ui.components.Text("${errors.first()} Tap to retry.", color = DashboardFlatColors.Accent)
             }
         }
     }

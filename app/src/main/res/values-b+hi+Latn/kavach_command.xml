@@ -1,0 +1,5 @@
+<resources>
+<string name="kavach_command_protected">Aapka focus surakshit hai</string>
+<string name="kavach_command_session_body">Is session mein chune hue apps block hain.</string>
+    <string name="kavach_onboarding_do_it_later">Main ise baad mein karunga</string>
+</resources>

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="sidebar_section_wellbeing">Well-being</string>
+    <string name="sidebar_section_community_resources">Community &amp; Resources</string>
     <!-- Conversational Hinglish. Untranslated screens intentionally fall back to English. -->
     <string name="onboarding_headline">Apni pace par aage badhein.</string>
     <string name="onboarding_body">Padhai aur well-being ke safar ko simple banayein.</string>
@@ -52,6 +54,14 @@
     <string name="nav_study_circle">Study Circle</string>
     <string name="nav_leaderboard">Leaderboard</string>
     <string name="nav_habit_tracker">Habit Tracker</string>
+    <string name="nav_calm_centre">Calm Centre</string>
+    <string name="calm_centre_subtitle">Mindful breathing, sky visualizers aur ambient sounds</string>
+    <string name="nav_dhyan_calm_centre">Dhyan &amp; Calm Centre</string>
+    <string name="dhyan_mindfulness_subtitle">Mindfulness, breathing aur emotional calm</string>
+    <string name="dhyan_switch_to_calm_centre">Calm Centre par jayein</string>
+    <string name="dhyan_switch_to_breathing">Breathing par jayein</string>
+    <string name="checkin_calm_recommendation_title">Aapke liye shaanti ka ek pal</string>
+    <string name="checkin_calm_recommendation_action">Calm Centre mein 2 mins lein →</string>
 
     <string name="home_greeting">Good morning</string>
     <string name="home_subtitle">Aaj aap kahan se shuru karna chahenge?</string>
@@ -75,6 +85,18 @@
     <string name="profile_save_content_description">Profile save karein</string>
     <string name="profile_saved_success">Profile save ho gayi!</string>
     <string name="profile_photo_updated">Profile photo update ho gayi!</string>
+    <string name="avatar_picker_title">Apna Avatar Chunein</string>
+    <string name="avatar_picker_subtitle">70 sundar characters aur mascots me se chunein</string>
+    <string name="avatar_picker_search_placeholder">Naam se avatar search karein…</string>
+    <string name="avatar_picker_category_all">All</string>
+    <string name="avatar_picker_category_characters">Characters</string>
+    <string name="avatar_picker_category_animals">Animals &amp; Mascots</string>
+    <string name="avatar_picker_upload_custom">Upload Custom</string>
+    <string name="avatar_picker_apply">Apply Avatar</string>
+    <string name="avatar_picker_select_prompt">Select an avatar to apply</string>
+    <string name="avatar_picker_empty_title">Koi avatar nahi mila</string>
+    <string name="avatar_picker_empty_desc">Koi dusra naam ya category search karein.</string>
+    <string name="avatar_picker_loading">Avatars load ho rahe hain…</string>
 
     <string name="ekagra_tab_timer">Timer</string>
     <string name="ekagra_tab_break">Break</string>

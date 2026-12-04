@@ -9,10 +9,10 @@ val BrandMidnightLight = Color(0xFF181B20)
 val BrandPlumDark      = Color(0xFF272C35)
 val BrandPurpleDeep    = Color(0xFF1E2229)
 
-val PrimaryDark        = Color(0xFF3B82F6)
-val PrimaryLight       = Color(0xFF0A56D9)
+val PrimaryDark        = RoyalPurpleDark
+val PrimaryLight       = RoyalPurple
 
-val BgDark             = Color(0xFF0F1115)
+val BgDark             = Color(0xFF131316)
 val BgLight            = Color(0xFFF8F6F2)
 
 val SafarSurfaceLight        = Color(0xFFF5F3EF)
@@ -27,7 +27,7 @@ val SafarOnPrimaryDark       = Color(0xFFFFFFFF)
 val SafarOnBackgroundDark    = Color(0xFFE7EBEF)
 val SafarOnSurfaceDark       = Color(0xFFE7EBEF)
 
-val NightModeBackground = Color(0xFF0F1115)
+val NightModeBackground = Color(0xFF131316)
 val NightModeSurface    = Color(0xFF181B20)
 val NightModeText       = Color(0xFF1FE0BA)
 
@@ -128,7 +128,7 @@ val Indigo50  = Color(0xFFEEF2FF)
 
 val Violet950 = Color(0xFF2E1065)
 val Violet900 = Color(0xFF4C1D95)
-val Violet700 = Color(0xFF581C87)
+val Violet700 = RoyalPurple
 val Violet600 = Color(0xFF7C3AED)
 val Violet500 = Color(0xFF8B5CF6)
 val Violet400 = Color(0xFFA78BFA)
@@ -203,3 +203,15 @@ val WarningAmber    = Color(0xFFFBBF24)
 val WarningAmberDim = Color(0xFF3D2800)
 val InfoBlue        = Color(0xFF60A5FA)
 val InfoBlueDim     = Color(0xFF0F1F3D)
+
+/**
+ * Shared dark-mode surfaces, taken from the navigation drawer: neutral greys for every surface and
+ * one deep purple for emphasis. Screens must use these instead of their own plum-tinted copies,
+ * so dark mode reads the same everywhere.
+ */
+val SafarDarkCanvas  = BgDark                 // page background (drawer background)
+val SafarDarkCard    = Color(0xFF1F1F24)      // cards and panels, one step above the canvas
+val SafarDarkRaised  = Color(0xFF2B2B30)      // tiles inside cards (drawer icon tiles)
+val SafarDarkInk     = Color(0xFFE3E2E6)      // primary text
+val SafarDarkMuted   = Color(0xFFC7C5D0)      // secondary text
+val SafarDarkOutline = Color(0xFF44474E)      // hairlines and borders

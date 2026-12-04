@@ -136,13 +136,13 @@ fun PlanSettingsStep(
             )
         }
 
-        PlanHairline(alpha = 0.5f)
+        PlanHairline()
 
         SettingsSection(title = stringResource(R.string.planner_days_per_week)) {
             PlanRestDaysRow(selected = offDays, onToggle = onToggleOffDay)
         }
 
-        PlanHairline(alpha = 0.5f)
+        PlanHairline()
 
         SettingsSection(title = stringResource(R.string.planner_choose_study_style_title)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,7 +211,7 @@ fun PlanSettingsStep(
             }
         }
 
-        PlanHairline(alpha = 0.5f)
+        PlanHairline()
 
         // Count actual STUDY days — every day between now and the exam minus the
         // weekly rest days the student picked. Dividing by plain calendar days was

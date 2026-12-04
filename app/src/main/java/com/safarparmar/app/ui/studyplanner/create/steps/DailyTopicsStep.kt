@@ -219,7 +219,7 @@ fun DailyTopicsStep(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .border(1.dp, scheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .border(1.dp, PlannerFlatColors.BorderSoft, RoundedCornerShape(20.dp))
                     .clickable(enabled = !isSaving) { onContinue(emptyList()) }
                     .padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,

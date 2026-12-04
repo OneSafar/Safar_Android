@@ -1,5 +1,6 @@
 package com.safarparmar.app.ui.home
 
+import com.safarparmar.app.ui.theme.BgDark
 import android.content.Intent
 import android.net.Uri
 import com.composables.ui.components.TooltipPanel
@@ -12,13 +13,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +69,7 @@ import com.safarparmar.app.R
 import com.safarparmar.app.data.local.SafarDataStore
 import com.safarparmar.app.notifications.NotificationPermissionRequest
 import com.safarparmar.app.performance.adaptiveBlur
+import com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState
 import com.safarparmar.app.ui.drawer.SafarDrawerScaffold
 import com.safarparmar.app.ui.glass.MacOSPrimaryActionButton
 import com.safarparmar.app.ui.glass.SafarGlassPalette
@@ -76,21 +81,10 @@ import com.safarparmar.app.ui.studyplanner.components.rememberPlannerBackdropBlu
 import com.safarparmar.app.ui.theme.*
 import com.safarparmar.app.util.YoutubeUrls
 import com.safarparmar.app.util.bounceClick
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-private data class HomeSlide(
-    val titleRes: Int,
-    val headlineRes: Int,
-    val bodyRes: Int,
-    val bgImageUrl: String,
-    val route: String,
-    val accentColor: Color,
-    val uiColor: Color,
-)
 
 private data class ToolCard(
     val labelRes: Int,
@@ -98,58 +92,9 @@ private data class ToolCard(
     val route: String,
 )
 
-private val slides = listOf(
-    HomeSlide(
-        R.string.module_ekagra,
-        R.string.home_slide_ekagra_headline,
-        R.string.home_slide_ekagra_body,
-        "img_ekagara.webp",
-        Routes.EKAGRA,
-        Color(0xFFAAC7FF),
-        Color(0xFF0A305F)
-    ),
-    HomeSlide(
-        R.string.module_nishtha,
-        R.string.home_slide_nishtha_headline,
-        R.string.home_slide_nishtha_body,
-        "img_nishtha.webp",
-        Routes.nishthaRoot(),
-        Color(0xFFA9D0B3),
-        Color(0xFF143723)
-    ),
-    HomeSlide(
-        R.string.module_mehfil,
-        R.string.home_slide_mehfil_headline,
-        R.string.home_slide_mehfil_body,
-        "img_mehefil.webp",
-        Routes.MEHFIL,
-        Color(0xFFFFB5A0),
-        Color(0xFF561F0F)
-    ),
-    HomeSlide(
-        R.string.module_dhyan,
-        R.string.home_slide_dhyan_headline,
-        R.string.home_slide_dhyan_body,
-        "img_dhyan.webp",
-        Routes.DHYAN,
-        Color(0xFFDDBCE0),
-        Color(0xFF3F2844)
-    ),
-    HomeSlide(
-        R.string.module_study_planner,
-        R.string.home_slide_planner_headline,
-        R.string.home_slide_planner_body,
-        "study_planner_light.webp",
-        Routes.STUDY_PLANNER,
-        Color(0xFFC8D3A5),
-        Color(0xFF2D3615)
-    ),
-)
-
-
 private val toolCards = listOf(
     ToolCard(R.string.module_ekagra, R.drawable.tool_ekagra, Routes.EKAGRA),
-    ToolCard(R.string.module_nishtha, R.drawable.tool_nistha, Routes.nishthaRoot()),
+    ToolCard(R.string.module_nishtha, R.drawable.home_nishtha_book, Routes.nishthaRoot()),
     ToolCard(R.string.module_mehfil, R.drawable.tool_mehfil, Routes.MEHFIL),
     ToolCard(R.string.module_study_planner, R.drawable.tool_study_planner, Routes.STUDY_PLANNER),
     ToolCard(R.string.module_dhyan, R.drawable.tool_dhyan, Routes.DHYAN),
@@ -166,12 +111,37 @@ fun HomeScreen(
     onToggleDarkTheme: () -> Unit = {},
     onNavigateToAuth: () -> Unit = {},
     dataStore: SafarDataStore? = null,
+    onPostShabdkoshWord: (String) -> Unit = {},
     notificationBellViewModel: NotificationBellViewModel = hiltViewModel(),
+    dashboardViewModel: com.safarparmar.app.ui.dashboard.DashboardViewModel = hiltViewModel(),
 ) {
+    val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
     val isLoggedIn by (dataStore?.isLoggedIn ?: kotlinx.coroutines.flow.MutableStateFlow(true))
         .collectAsStateWithLifecycle(initialValue = true)
     LaunchedEffect(isLoggedIn) {
         if (!isLoggedIn) onNavigateToAuth()
+    }
+
+    var showTools by rememberSaveable { mutableStateOf(false) }
+    var showShabdkosh by rememberSaveable { mutableStateOf(false) }
+    val navigateTool: (String) -> Unit = { route ->
+        if (route == com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL) showShabdkosh = true
+        else onNavigate(route)
+    }
+    if (isLoggedIn && com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
+        if (showTools) AllToolsSheet(
+            onDismiss = { showTools = false },
+            onNavigate = { route -> showTools = false; navigateTool(route) },
+        )
+        if (showShabdkosh) com.safarparmar.app.feature.shabdkosh.ShabdkoshSheet(
+            onDismiss = { showShabdkosh = false },
+            onPostInMehfil = { word ->
+                showShabdkosh = false
+                onPostShabdkoshWord(com.safarparmar.app.ui.mehfil.composeMehfilContent(
+                    word.word, "${word.meaning}\n\n${word.example}",
+                ))
+            },
+        )
     }
 
     val scope = rememberCoroutineScope()
@@ -186,17 +156,6 @@ fun HomeScreen(
     // Keep first-run prompts sequential: SAFAR welcome first, then Android notifications.
     if (homeWelcomeSeen == true) {
         NotificationPermissionRequest()
-    }
-
-    var currentPage by remember { mutableIntStateOf((0 until slides.size).random()) }
-
-    LaunchedEffect(currentPage) {
-        delay(4000L)
-        var next = currentPage
-        while (next == currentPage) {
-            next = (0 until slides.size).random()
-        }
-        currentPage = next
     }
 
     var showAnnouncementsSheet by remember { mutableStateOf(false) }
@@ -261,503 +220,55 @@ fun HomeScreen(
         showTopBar = false,
         onDrawerControllerReady = { openDrawerAction = it },
     ) { padding ->
-        val currentSlide = slides[currentPage]
-        val buttonColor = currentSlide.uiColor
-        val buttonTextColor = currentSlide.accentColor
+        val baseBgColor = if (isDarkTheme) BgDark else Color(0xFFFAF8FF)
 
-        val descriptionTextColor = if (isDarkTheme) Color.White else buttonColor
-        val baseBgColor = MaterialTheme.colorScheme.background
-        val currentAccent = currentSlide.accentColor
-        val dynamicGradient = remember(baseBgColor, currentAccent) {
-            Brush.verticalGradient(
-                colors = listOf(
-                    currentAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.30f),
-                    baseBgColor.copy(alpha = if (isDarkTheme) 0.55f else 0.65f),
-                    baseBgColor.copy(alpha = if (isDarkTheme) 0.85f else 0.92f),
-                )
-            )
-        }
-
-        BoxWithConstraints(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(baseBgColor)
         ) {
-            val slideRouteBase = slides[currentPage].route.substringBefore("?")
-            val bgImageRes = if (isDarkTheme) {
-                when (slideRouteBase) {
-                    Routes.EKAGRA -> R.drawable.ekagra_dark
-                    Routes.MEHFIL -> R.drawable.dark_mehfil
-                    Routes.DHYAN -> R.drawable.dark_dhyan
-                    Routes.STUDY_PLANNER -> R.drawable.study_planner_dark
-                    else -> R.drawable.bg_home_dark
-                }
+            val adaptiveState = rememberSafarAdaptiveState()
+            val isWide = adaptiveState.isWideScreen
+
+            if (isWide) {
+                // ══════════════════════════════════════════════════════
+                // ── TABLET / WIDE: Reference Dashboard Layout ────────
+                // ══════════════════════════════════════════════════════
+                HomeScreenTabletDashboard(
+                    dashboardUiState = dashboardUiState,
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = navigateTool,
+                    onAllTools = { showTools = true },
+                    onToggleGoal = dashboardViewModel::toggleGoal,
+                    onRefresh = { dashboardViewModel.onEvent(com.safarparmar.app.ui.dashboard.DashboardEvent.Refresh) },
+                    userName = userName,
+                    userAvatar = dashboardUiState.userAvatar,
+                    unreadNotifications = notificationBellState.unreadCount,
+                    onOpenAnnouncements = { showAnnouncementsSheet = true },
+                    dataStore = dataStore,
+                    modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+                )
             } else {
-                when (slideRouteBase) {
-                    Routes.EKAGRA -> R.drawable.ekagra_light
-                    Routes.MEHFIL -> R.drawable.light_mehfil
-                    Routes.DHYAN -> R.drawable.dhyan_liight
-                    Routes.STUDY_PLANNER -> R.drawable.study_planner_light
-                    else -> R.drawable.bg_home_light
-                }
-            }
-
-            // ── Background image carousel (untouched) ──────────────
-            Crossfade(
-                targetState = bgImageRes,
-                animationSpec = tween(durationMillis = 800),
-                label = "bg_image_fade"
-            ) { targetRes ->
-                Image(
-                    painter = painterResource(id = targetRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            if (isDarkTheme) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.35f))
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(dynamicGradient)
-            )
-
-            val screenWidth = maxWidth
-            val screenHeight = maxHeight
-            val isCompactHeight = screenHeight < 760.dp
-            val isNarrow = screenWidth < 380.dp
-
-            val topBarTint = if (isDarkTheme) Color.White else Color(0xFF1E293B)
-
-            // ── Seamless Top Bar Overlay on Carousel ──────────────
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-            ) {
-                ComposablesIconButton(
-                    onClick = { openDrawerAction?.invoke() },
-                    style = ButtonStyle.Ghost,
-                    modifier = Modifier.align(Alignment.CenterStart).size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = stringResource(R.string.nav_open_menu),
-                        tint = topBarTint,
-                        modifier = Modifier.size(26.4.dp),
-                    )
-                }
-
-                androidx.compose.material3.Text(
-                    text = stringResource(R.string.nav_home),
-                    modifier = Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 64.dp, end = 168.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontSize = 17.6.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = topBarTint,
-                    textAlign = TextAlign.Center,
-                )
-
-                Row(
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    com.safarparmar.app.ui.tutorial.TitliGuideButton()
-                    VideoPlaylistEntryPoint(
-                        dataStore = dataStore,
-                        tint = topBarTint,
-                        isDarkTheme = isDarkTheme,
-                        showTooltip = true,
-                        modifier = Modifier.size(48.dp),
-                    )
-                    ComposablesIconButton(
-                        onClick = { showAnnouncementsSheet = true },
-                        style = ButtonStyle.Ghost,
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        // Keep both the bell and badge inside the button's bounds.
-                        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = stringResource(R.string.home_notifications_updates),
-                                tint = topBarTint,
-                                modifier = Modifier.size(26.dp),
-                            )
-                            if (notificationBellState.unreadCount > 0) {
-                                Badge(
-                                    containerColor = Color(0xFFEF4444),
-                                    contentColor = Color.White,
-                                    modifier = Modifier.align(Alignment.TopEnd),
-                                ) {
-                                    androidx.compose.material3.Text(
-                                        text = if (notificationBellState.unreadCount > 9) "9+" else notificationBellState.unreadCount.toString(),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
+                PlumPhoneHome(
+                    isDarkTheme = isDarkTheme,
+                    onNavigate = navigateTool, onAllTools = { showTools = true }, onMenu = { openDrawerAction?.invoke() },
+                    modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+                    actions = {
+                        com.safarparmar.app.ui.tutorial.TitliGuideButton(artworkSize = 42.dp)
+                        VideoPlaylistEntryPoint(dataStore = dataStore, tint = if (isDarkTheme) SafarDarkInk else Color(0xFF241544),
+                            isDarkTheme = isDarkTheme, showTooltip = true, modifier = Modifier.size(48.dp), iconSize = 30.dp)
+                        ComposablesIconButton(onClick = { showAnnouncementsSheet = true }, style = ButtonStyle.Ghost, modifier = Modifier.size(48.dp)) {
+                            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Notifications, stringResource(R.string.home_notifications_updates), modifier = Modifier.size(32.dp), tint = if (isDarkTheme) SafarDarkInk else Color(0xFF241544))
+                                if (notificationBellState.unreadCount > 0) Badge(
+                                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 1.dp, y = 1.dp),
+                                    containerColor = Color(0xFFB3261E), contentColor = Color.White) {
+                                    androidx.compose.material3.Text(if (notificationBellState.unreadCount > 9) "9+" else notificationBellState.unreadCount.toString(), fontSize = 9.sp, lineHeight = 11.sp)
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            // ── Text overlay: Module label + headline + description + dots ──
-            val topOffset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + (maxHeight * 0.08f).coerceAtLeast(58.dp)
-            val heroShape = RoundedCornerShape(24.dp)
-            val haptic = LocalHapticFeedback.current
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = topOffset, start = 20.dp, end = 20.dp)
-                    .fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 4.dp else 8.dp)
-            ) {
-                // Interactive Hero Card (Pill + Headline + Body) with polished rounded touch bounds
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(heroShape)
-                        .bounceClick(scaleDown = 0.98f) {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onNavigate(currentSlide.route)
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 10.dp)
-                ) {
-                    // Module category pill
-                    Crossfade(
-                        targetState = currentPage,
-                        animationSpec = tween(durationMillis = 600),
-                        label = "pill_fade"
-                    ) { page ->
-                    val slide = slides[page]
-                    val pillBg = if (isDarkTheme) {
-                        slide.accentColor.copy(alpha = 0.25f)
-                    } else {
-                        slide.uiColor.copy(alpha = 0.18f)
-                    }
-                    val pillTextColor = if (isDarkTheme) slide.accentColor else slide.uiColor
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = pillBg,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isDarkTheme) slide.accentColor.copy(alpha = 0.4f)
-                                else slide.uiColor.copy(alpha = 0.3f)
-                            )
-                        ) {
-                            androidx.compose.material3.Text(
-                                text = stringResource(slide.titleRes).uppercase(),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
-                                letterSpacing = 2.sp,
-                                color = pillTextColor,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
-
-                // Headline
-                Crossfade(
-                    targetState = currentPage,
-                    animationSpec = tween(durationMillis = 800),
-                    label = "headline_fade"
-                ) { page ->
-                    val slide = slides[page]
-                    val glowColor = if (isDarkTheme) {
-                        slide.accentColor
-                    } else {
-                        slide.accentColor.copy(alpha = 0.8f)
-                    }
-                    androidx.compose.material3.Text(
-                        text = stringResource(slide.headlineRes),
-                        fontFamily = LoraFontFamily,
-                        fontSize = if (isCompactHeight) 22.sp else 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = descriptionTextColor,
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            shadow = Shadow(
-                                color = glowColor,
-                                offset = Offset(0f, 0f),
-                                blurRadius = 16f
-                            )
-                        ),
-                        textAlign = TextAlign.Center,
-                        lineHeight = if (isCompactHeight) 26.sp else 30.sp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            // Animated page indicator dots
-            Spacer(modifier = Modifier.height(2.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
-                    slides.indices.forEach { index ->
-                        val isSelected = index == currentPage
-                        val dotWidth by animateDpAsState(
-                            targetValue = if (isSelected) 22.dp else 7.dp,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            ),
-                            label = "dot_w_$index"
-                        )
-                        val dotAlpha by animateFloatAsState(
-                            targetValue = if (isSelected) 1f else 0.4f,
-                            animationSpec = tween(400),
-                            label = "dot_alpha_$index"
-                        )
-                        val dotColor = if (isSelected) {
-                            if (isDarkTheme) currentSlide.accentColor else currentSlide.uiColor
-                        } else {
-                            descriptionTextColor
-                        }
-                        Box(
-                            modifier = Modifier
-                                .height(7.dp)
-                                .width(dotWidth)
-                                .clip(RoundedCornerShape(50))
-                                .background(dotColor.copy(alpha = dotAlpha))
-                                .clickable { currentPage = index }
-                        )
-                    }
-                }
-            }
-
-            // ── Bottom panel: Tools card + Dashboard CTA ──────────────
-            val bottomPanelOffset = (screenHeight * if (isCompactHeight) 0.025f else 0.04f).coerceIn(20.dp, 56.dp)
-            val toolHorizontalPadding = if (isNarrow) 12.dp else 16.dp
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(
-                        bottom = padding.calculateBottomPadding() + bottomPanelOffset,
-                        top = 16.dp
-                    )
-                    .heightIn(max = (screenHeight - topOffset - 200.dp -
-                        padding.calculateBottomPadding() - bottomPanelOffset).coerceAtLeast(140.dp))
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 10.dp else 14.dp),
-            ) {
-                HomeFeatureBanners(
-                    onNavigate = onNavigate,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = toolHorizontalPadding),
+                    },
                 )
-
-                // ── Frosted glass tools card ──────────────────────
-                val glassShape = RoundedCornerShape(20.dp)
-                val glassBaseColor = if (isDarkTheme) {
-                    Color(0xFF14171E).copy(alpha = 0.62f)
-                } else {
-                    Color(0xFFFFFFFF).copy(alpha = 0.72f)
-                }
-                val glassBorderBrush = Brush.verticalGradient(
-                    colors = if (isDarkTheme) {
-                        listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f))
-                    } else {
-                        listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.3f))
-                    }
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = toolHorizontalPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Blur backdrop
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .adaptiveBlur(16.dp)
-                            .clip(glassShape)
-                            .background(
-                                color = if (isDarkTheme) Color(0xFF14171E).copy(alpha = 0.48f)
-                                else Color(0xFFFFFFFF).copy(alpha = 0.52f),
-                                shape = glassShape,
-                            )
-                    )
-
-                    // Card content
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .shadow(
-                                elevation = if (isDarkTheme) 10.dp else 4.dp,
-                                shape = glassShape,
-                                spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.4f else 0.1f),
-                                ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.3f else 0.06f),
-                            )
-                            .clip(glassShape)
-                            .background(glassBaseColor)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        buttonColor.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                                        Color.Transparent,
-                                    )
-                                )
-                            )
-                            .border(
-                                width = 1.dp,
-                                brush = glassBorderBrush,
-                                shape = glassShape
-                            )
-                            .padding(
-                                horizontal = if (isNarrow) 10.dp else 14.dp,
-                                vertical = if (isCompactHeight) 12.dp else 16.dp
-                            ),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 4.dp else 6.dp),
-                        ) {
-                            // Header row with Composables UI Text
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                ) {
-                                    ComposablesIcon(
-                                        imageVector = Icons.Default.Apps,
-                                        contentDescription = null,
-                                        tint = if (isDarkTheme) currentSlide.accentColor else currentSlide.uiColor,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "MODULES & TOOLS",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 1.2.sp,
-                                        color = if (isDarkTheme) Color.White.copy(alpha = 0.9f)
-                                        else Color.Black.copy(alpha = 0.8f)
-                                    )
-                                }
-                                // "Explore" mini button
-                                Button(
-                                    onClick = { onNavigate(Routes.DASHBOARD) },
-                                    style = ButtonStyle.Ghost,
-                                    buttonSize = ButtonSize.Small
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            text = "Explore",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                        ComposablesIcon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Composables UI separator
-                            HorizontalSeparator(
-                                modifier = Modifier.padding(vertical = if (isCompactHeight) 2.dp else 4.dp)
-                            )
-
-                            // Tools grid
-                            val rows = toolCards.chunked(4)
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 10.dp),
-                            ) {
-                                rows.forEach { rowItems ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 6.dp else 8.dp)
-                                    ) {
-                                        rowItems.forEach { tool ->
-                                            val isActive = slides[currentPage].route.substringBefore("?") == tool.route.substringBefore("?")
-                                            Box(
-                                                modifier = Modifier.weight(1f),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                ToolImageCard(
-                                                    tool = tool,
-                                                    isActive = isActive,
-                                                    isDarkTheme = isDarkTheme,
-                                                    activeBorderColor = buttonColor,
-                                                    onClick = { onNavigate(tool.route) },
-                                                    modifier = Modifier.fillMaxWidth(0.96f),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── Dashboard CTA button ──────────────────────────
-                Button(
-                    onClick = { onNavigate(Routes.DASHBOARD) },
-                    style = ButtonStyle.Primary,
-                    buttonSize = ButtonSize.Regular,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (isNarrow) 20.dp else 28.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ComposablesIcon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "OPEN FULL DASHBOARD",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.5.sp,
-                            letterSpacing = 1.sp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        ComposablesIcon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
             }
         }
     }
@@ -776,89 +287,38 @@ fun HomeScreen(
 }
 
 @Composable
-private fun SafarWelcomeDialog(
-    userName: String,
-    isDarkTheme: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val isLight = !isDarkTheme
-    val titleColor = if (isLight) Color(0xFF581C87) else Color(0xFFC084FC)
-    val headlineColor = if (isLight) Color(0xFF1F2937) else Color(0xFFF9FAFB)
-    val bodyColor = if (isLight) Color(0xFF4B5563) else Color(0xFF9CA3AF)
-    val buttonBg = if (isDarkTheme) Color(0xFF3B0764) else Color(0xFF581C87)
-    val shape = RoundedCornerShape(24.dp)
-
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 380.dp)
-                .fillMaxWidth(),
-            shape = shape,
-            color = if (isLight) Color.White else Color(0xFF1E1F25),
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.dp, if (isLight) Color(0xFFE2E8F0) else Color(0xFF2D2F36)),
-        ) {
-            Column(
-                modifier = Modifier.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+private fun SafarWelcomeDialog(userName: String, isDarkTheme: Boolean, onDismiss: () -> Unit) {
+    val paper = if (isDarkTheme) SafarDarkCard else Color(0xFFFFF9F4)
+    val ink = if (isDarkTheme) SafarDarkInk else Color(0xFF241544)
+    val muted = if (isDarkTheme) SafarDarkMuted else Color(0xFF75616F)
+    val plum = if (isDarkTheme) RoyalPurpleDark else RoyalPurple
+    CompositionLocalProvider(com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides plum) {
+        com.safarparmar.app.ui.theme.SafarComposablesTheme {
+            com.safarparmar.app.ui.components.popups.SafarComposablesAlertDialog(
+                visible = true, onDismissRequest = {},
+                modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(),
+                paneTitle = stringResource(R.string.home_welcome_hello), shape = RoundedCornerShape(28.dp),
+                backgroundColor = paper, contentColor = ink, contentPadding = PaddingValues(24.dp),
             ) {
-                Text(
-                    text = if (userName.isNotBlank()) {
-                        stringResource(R.string.home_welcome_hello_name, userName)
-                    } else {
-                        stringResource(R.string.home_welcome_hello)
-                    },
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
-                    color = titleColor,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_welcome_intro),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = headlineColor,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 19.sp,
-                    )
-                    Text(
-                        text = stringResource(R.string.home_welcome_message),
-                        fontSize = 12.5.sp,
-                        color = bodyColor,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 16.5.sp,
-                    )
-                    Text(
-                        text = stringResource(R.string.home_welcome_journey),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = titleColor,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                Button(
-                    onClick = onDismiss,
-                    style = ButtonStyle.Primary,
-                    buttonSize = ButtonSize.Regular,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_welcome_start),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Image(painterResource(R.drawable.home_welcome_book), contentDescription = null,
+                        modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Fit)
+                    Text(if (userName.isNotBlank()) stringResource(R.string.home_welcome_hello_name, userName)
+                        else stringResource(R.string.home_welcome_hello), color = ink, fontFamily = PoppinsFontFamily,
+                        fontSize = 25.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text((stringResource(R.string.home_welcome_intro) + " " + stringResource(R.string.home_welcome_message))
+                        .replace(Regex("\\s+"), " "), color = muted, fontSize = 13.sp,
+                        lineHeight = 19.sp, textAlign = TextAlign.Start)
+                    Text(stringResource(R.string.home_welcome_journey), color = plum, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+                    Button(onClick = onDismiss, style = ButtonStyle.Ghost, shape = CircleShape,
+                        contentColor = if (isDarkTheme) paper else Color.White,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).background(plum, CircleShape)) {
+                        Text(stringResource(R.string.home_welcome_start), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(8.dp))
+                        ComposablesIcon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }
@@ -872,6 +332,7 @@ fun VideoPlaylistEntryPoint(
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = false,
     showTooltip: Boolean = false,
+    iconSize: androidx.compose.ui.unit.Dp = 24.dp,
 ) {
     val context = LocalContext.current
     fun openPlaylist() {
@@ -902,8 +363,178 @@ fun VideoPlaylistEntryPoint(
             com.composables.ui.components.Icon(
                 imageVector = Icons.Default.PlayCircle,
                 contentDescription = stringResource(R.string.home_watch_video_guide),
-                tint = tint, modifier = Modifier.size(24.dp),
+                tint = tint, modifier = Modifier.size(iconSize),
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeFrostedToolsCard(
+    isDarkTheme: Boolean,
+    isCompactHeight: Boolean,
+    isNarrow: Boolean,
+    buttonColor: Color,
+    currentSlideRoute: String,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showAllTools by remember { mutableStateOf(false) }
+    if (showAllTools) AllToolsSheet(onDismiss = { showAllTools = false }, onNavigate = { showAllTools = false; onNavigate(it) })
+
+
+    val glassShape = RoundedCornerShape(20.dp)
+    val glassBaseColor = if (isDarkTheme) {
+        Color(0xFF14171E).copy(alpha = 0.62f)
+    } else {
+        Color(0xFFFFFFFF).copy(alpha = 0.72f)
+    }
+    val glassBorderBrush = Brush.verticalGradient(
+        colors = if (isDarkTheme) {
+            listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f))
+        } else {
+            listOf(Color.White.copy(alpha = 0.9f), Color.White.copy(alpha = 0.3f))
+        }
+    )
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        // Blur backdrop
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .adaptiveBlur(16.dp)
+                .clip(glassShape)
+                .background(
+                    color = if (isDarkTheme) Color(0xFF14171E).copy(alpha = 0.48f)
+                    else Color(0xFFFFFFFF).copy(alpha = 0.52f),
+                    shape = glassShape,
+                )
+        )
+
+        // Card content
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (isDarkTheme) 10.dp else 4.dp,
+                    shape = glassShape,
+                    spotColor = Color.Black.copy(alpha = if (isDarkTheme) 0.4f else 0.1f),
+                    ambientColor = Color.Black.copy(alpha = if (isDarkTheme) 0.3f else 0.06f),
+                )
+                .clip(glassShape)
+                .background(glassBaseColor)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            buttonColor.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
+                            Color.Transparent,
+                        )
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = glassBorderBrush,
+                    shape = glassShape
+                )
+                .padding(
+                    horizontal = if (isNarrow) 10.dp else 14.dp,
+                    vertical = if (isCompactHeight) 12.dp else 16.dp
+                ),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 4.dp else 6.dp),
+            ) {
+                // Header row with Composables UI Text
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        ComposablesIcon(
+                            imageVector = Icons.Default.Apps,
+                            contentDescription = null,
+                            tint = buttonColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Your tools",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = 0.sp,
+                            color = if (isDarkTheme) Color.White.copy(alpha = 0.9f)
+                            else Color.Black.copy(alpha = 0.8f)
+                        )
+                    }
+                    // "Explore" mini button
+                    Button(
+                        onClick = { showAllTools = true },
+                        style = ButtonStyle.Ghost,
+                        buttonSize = ButtonSize.Small
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                text = "See All",
+                                fontSize = 12.sp,
+                                color = if (isDarkTheme) Color(0xFFB9E4C9) else Color(0xFF123F28),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            ComposablesIcon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = if (isDarkTheme) Color(0xFFB9E4C9) else Color(0xFF123F28),
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Composables UI separator
+                HorizontalSeparator(
+                    modifier = Modifier.padding(vertical = if (isCompactHeight) 2.dp else 4.dp)
+                )
+
+                // Tools grid
+                val rows = toolCards.chunked(4)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 10.dp),
+                ) {
+                    rows.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(if (isNarrow) 6.dp else 8.dp)
+                        ) {
+                            rowItems.forEach { tool ->
+                                val isActive = currentSlideRoute.substringBefore("?") == tool.route.substringBefore("?")
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    ToolImageCard(
+                                        tool = tool,
+                                        isActive = isActive,
+                                        isDarkTheme = isDarkTheme,
+                                        activeBorderColor = buttonColor,
+                                        onClick = { onNavigate(tool.route) },
+                                        modifier = Modifier.fillMaxWidth(0.90f),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -918,7 +549,7 @@ private fun ToolImageCard(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
-    val cardShape = RoundedCornerShape(22.dp)
+    val cardShape = RoundedCornerShape(18.dp)
 
     Column(
         modifier = modifier.bounceClick {
@@ -954,11 +585,7 @@ private fun ToolImageCard(
         }
 
         // Text below the image
-        val labelColor = if (isActive) {
-            Theme[colors][primaryColor]
-        } else {
-            Theme[colors][onPanelColor]
-        }
+        val labelColor = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF102039)
         Text(
             stringResource(tool.labelRes),
             fontSize = 11.sp,

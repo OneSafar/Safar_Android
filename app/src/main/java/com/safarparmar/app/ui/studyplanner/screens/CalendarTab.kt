@@ -137,7 +137,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.safarparmar.app.ui.tutorial.tutorialTarget
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.Saver
+import com.safarparmar.app.ui.adaptive.LocalSafarAdaptiveState
+import com.safarparmar.app.ui.adaptive.usePlannerTopNavigation
+import com.safarparmar.app.ui.adaptive.plannerPanesFit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -156,7 +158,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -233,9 +234,6 @@ import com.safarparmar.app.ui.components.PlanCardSkeleton
 import com.safarparmar.app.ui.components.SafarInlineRefreshIndicator
 import com.safarparmar.app.ui.components.SafarPullRefreshBox
 import com.safarparmar.app.ui.studyplanner.StudyPlannerTab
-import com.safarparmar.app.ui.components.PlanCardSkeleton
-import com.safarparmar.app.ui.components.SafarInlineRefreshIndicator
-import com.safarparmar.app.ui.components.SafarPullRefreshBox
 import com.safarparmar.app.ui.studyplanner.plan.PlanTabScreen
 import com.safarparmar.app.ui.studyplanner.plan.MissedTopicsScreen
 import kotlinx.coroutines.Dispatchers
@@ -259,11 +257,12 @@ import kotlin.math.max
 @Composable
 internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: PlannerActions) {
     val todayK = todayKey()
-    var visibleMonth by rememberSaveable(stateSaver = Saver<YearMonth, String>(save = { it.toString() }, restore = { YearMonth.parse(it) })) { mutableStateOf(YearMonth.now()) }
+    var visibleMonthKey by rememberSaveable(plan.id) { mutableStateOf(YearMonth.now().toString()) }
+    val visibleMonth = YearMonth.parse(visibleMonthKey)
     val locale = LocalLocale.current.platformLocale
     val monthSlots = remember(visibleMonth) { monthCalendarSlots(visibleMonth) }
     val weeks = remember(monthSlots) { monthSlots.chunked(7) }
-    var sheetDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheetDay by rememberSaveable(plan.id) { mutableStateOf<String?>(null) }
     var showUnscheduledTopicsScreen by remember { mutableStateOf(false) }
 
     val isDark = !MaterialTheme.colorScheme.background.isLightBackground()
@@ -276,75 +275,93 @@ internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: P
         }
     }
 
-    sheetDay?.let { day ->
-        SelectedDayLogSheet(
-            dateIso = day,
-            plan = plan,
-            items = state.calendar[day].orEmpty(),
-            actions = actions,
-            onDismiss = { sheetDay = null },
-        )
-    }
+    val adaptive = LocalSafarAdaptiveState.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
-
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CalendarPlainHeader(plan = plan, isLight = isLight, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { visibleMonth = YearMonth.now(); sheetDay = todayK }) { Text(stringResource(R.string.planner_warm_today)) }
-                }
-            }
-
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp)
-                ) {
-                    PlannerMonthGrid(visibleMonth, weeks, locale, todayK, sheetDay, plan, isLight,
-                        dayItems = { state.calendar[it].orEmpty() },
-                        onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
-                        onNext = { visibleMonth = visibleMonth.plusMonths(1) }, onDay = { sheetDay = it })
-                }
-            }
-
-            item {
-                // Flat magazine actions: hairline-separated rows with the colour
-                // carried by the label, not a filled button.
-                Spacer(Modifier.height(10.dp))
-                PlanHairline()
-                CalendarActionRow(
-                    label = stringResource(R.string.planner_view_revision_topics),
-                    accent = PlannerFlatColors.PrimaryAccent,
-                    onClick = { actions.openRevisionTopics() },
-                )
-                PlanHairline(alpha = 0.6f)
-                CalendarActionRow(
-                    label = stringResource(R.string.planner_view_missed_topics),
-                    accent = Color(0xFFDC2626),
-                    onClick = { showUnscheduledTopicsScreen = true },
-                )
-                PlanHairline()
-            }
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useSidePanel = adaptive.plannerPanesFit(maxWidth, maxHeight)
+        if (!useSidePanel) sheetDay?.let { day ->
+            SelectedDayLogSheet(
+                dateIso = day,
+                plan = plan,
+                items = state.calendar[day].orEmpty(),
+                actions = actions,
+                onDismiss = { sheetDay = null },
+            )
         }
 
-        if (showUnscheduledTopicsScreen) {
-            val refs = remember(PlannerReferenceKey(plan.subjects)) { plan.flattenTopics() }
-            val missedTopics = remember(PlannerReferenceKey(refs), todayK) {
-                refs.filter { ref -> ref.topic.isMissed(todayK) }
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (useSidePanel) {
+                TabletPlannerCalendar(
+                    plan = plan,
+                    calendar = state.calendar,
+                    visibleMonth = visibleMonth,
+                    selectedDay = sheetDay,
+                    onPrevious = { visibleMonthKey = visibleMonth.minusMonths(1).toString() },
+                    onNext = { visibleMonthKey = visibleMonth.plusMonths(1).toString() },
+                    onDay = { sheetDay = it },
+                    onToday = { visibleMonthKey = YearMonth.now().toString(); sheetDay = todayK },
+                    actions = actions,
+                    onMissedTopics = { showUnscheduledTopicsScreen = true },
+                )
+            } else LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CalendarPlainHeader(plan, isLight, Modifier.weight(1f))
+                        TextButton(onClick = { visibleMonthKey = YearMonth.now().toString(); sheetDay = todayK }) {
+                            Text(stringResource(R.string.planner_warm_today))
+                        }
+                    }
+                }
+
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        PlannerMonthGrid(visibleMonth, weeks, locale, todayK, sheetDay, plan, isLight,
+                            dayItems = { state.calendar[it].orEmpty() },
+                            onPrevious = { visibleMonthKey = visibleMonth.minusMonths(1).toString() },
+                            onNext = { visibleMonthKey = visibleMonth.plusMonths(1).toString() }, onDay = { sheetDay = it })
+                    }
+                }
+
+                item {
+                    // Flat magazine actions: hairline-separated rows with the colour
+                    // carried by the label, not a filled button.
+                    Spacer(Modifier.height(10.dp))
+                    PlanHairline()
+                    CalendarActionRow(
+                        label = stringResource(R.string.planner_view_revision_topics),
+                        accent = PlannerFlatColors.PrimaryAccent,
+                        onClick = { actions.openRevisionTopics() },
+                    )
+                    PlanHairline()
+                    CalendarActionRow(
+                        label = stringResource(R.string.planner_view_missed_topics),
+                        accent = MaterialTheme.colorScheme.error,
+                        onClick = { showUnscheduledTopicsScreen = true },
+                    )
+                    PlanHairline()
+                }
             }
-            MissedTopicsScreen(
-                plan = plan,
-                missedTopics = missedTopics,
-                actions = actions,
-                onDismiss = { showUnscheduledTopicsScreen = false }
-            )
+
+            if (showUnscheduledTopicsScreen) {
+                val refs = remember(PlannerReferenceKey(plan.subjects)) { plan.flattenTopics() }
+                val missedTopics = remember(PlannerReferenceKey(refs), todayK) {
+                    refs.filter { ref -> ref.topic.isMissed(todayK) }
+                }
+                MissedTopicsScreen(
+                    plan = plan,
+                    missedTopics = missedTopics,
+                    actions = actions,
+                    onDismiss = { showUnscheduledTopicsScreen = false }
+                )
+            }
         }
     }
 }
@@ -462,6 +479,38 @@ internal fun SelectedDayLogSheet(
     actions: PlannerActions,
     onDismiss: () -> Unit,
 ) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = PlannerFlatColors.ComponentBackground,
+    ) {
+        SafarEnableSheetBackdropBlur()
+        SelectedDayTargets(
+            dateIso = dateIso,
+            plan = plan,
+            items = items,
+            actions = actions,
+            modifier = Modifier.fillMaxWidth()
+                .wrapContentWidth(Alignment.CenterHorizontally)
+                .widthIn(max = 600.dp)
+                .heightIn(max = 480.dp)
+                .padding(horizontal = 20.dp),
+        )
+    }
+}
+
+/** Shared day details: a sheet on compact screens and an inline panel on tablets. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SelectedDayTargets(
+    dateIso: String,
+    plan: StudyPlan,
+    items: List<CalendarTopicItem>,
+    actions: PlannerActions,
+    modifier: Modifier = Modifier,
+    embedded: Boolean = false,
+) {
     val todayK = todayKey()
     val planned = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.PLANNED }
     val done = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.DONE }
@@ -512,68 +561,60 @@ internal fun SelectedDayLogSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = PlannerFlatColors.BgCream,
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SafarEnableSheetBackdropBlur()
-        // Everything — header, badges, AND the topic rows — lives in one single
-        // LazyColumn. Nesting a scrollable LazyColumn inside a Modifier.verticalScroll
-        // Column (the old layout) creates two competing vertical-scroll containers;
-        // Compose can't always tell whether a drag should scroll the inner list or
-        // drag the sheet itself, so scrolling through topics could accidentally
-        // swipe the whole sheet closed. A single flat LazyColumn removes the
-        // ambiguity — there is only one scrollable, so the sheet's own
-        // nested-scroll-to-dismiss only kicks in once that one list is at its top.
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentWidth(Alignment.CenterHorizontally)
-                .widthIn(max = 600.dp)
-                .heightIn(max = 480.dp)
-                .padding(horizontal = 20.dp),
-            contentPadding = PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val dateTitle = readableDate(dateIso).split(",").firstOrNull() ?: readableDate(dateIso)
-                    Text(
-                        "Your targets for $dateTitle",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(readableDate(dateIso), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                val dateTitle = readableDate(dateIso).split(",").firstOrNull() ?: readableDate(dateIso)
+                Text(
+                    stringResource(R.string.planner_calendar_targets_for, dateTitle),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(readableDate(dateIso), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
 
-                    // Day load in effort points vs the daily budget (goal × 2):
-                    // "Light day" under budget, "Full day" at/over. Big topics
-                    // count as more, so 2 big topics can already fill a 3-topic day.
-                    run {
-                        val pointsByTopicId = remember(PlannerReferenceKey(plan.subjects)) {
-                            plan.flattenTopics().associate { it.topic.id to it.topic.effortPoints(it.chapter).toFloat() }
+                // Day load in effort points vs the daily budget (goal × 2):
+                // "Light day" under budget, "Full day" at/over. Big topics
+                // count as more, so 2 big topics can already fill a 3-topic day.
+                run {
+                    val pointsByTopicId = remember(PlannerReferenceKey(plan.subjects)) {
+                        plan.flattenTopics().associate { it.topic.id to it.topic.effortPoints(it.chapter).toFloat() }
+                    }
+                    val pendingPoints = items
+                        .filter { calendarTopicStatus(it, dateIso, todayK) != CalendarDateStatus.DONE }
+                        .sumOf { (pointsByTopicId[it.topicId] ?: 2f).toDouble() }
+                    val budget = (plan.dailyGoal ?: 3).coerceAtLeast(1) * 2.0
+                    if (items.isNotEmpty()) {
+                        val label = when {
+                            pendingPoints <= 0.0 -> "All done for this day"
+                            pendingPoints < budget -> "Light day — room for more"
+                            else -> "Full day — big topics count as more"
                         }
-                        val pendingPoints = items
-                            .filter { calendarTopicStatus(it, dateIso, todayK) != CalendarDateStatus.DONE }
-                            .sumOf { (pointsByTopicId[it.topicId] ?: 2f).toDouble() }
-                        val budget = (plan.dailyGoal ?: 3).coerceAtLeast(1) * 2.0
-                        if (items.isNotEmpty()) {
-                            val label = when {
-                                pendingPoints <= 0.0 -> "All done for this day"
-                                pendingPoints < budget -> "Light day — room for more"
-                                else -> "Full day — big topics count as more"
-                            }
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (embedded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DayStatBox(value = planned, label = stringResource(R.string.planner_to_study), color = Blue500, icon = Icons.AutoMirrored.Filled.MenuBook, modifier = Modifier.weight(1f), compact = true)
+                            DayStatBox(value = done, label = stringResource(R.string.common_completed), color = Emerald500, icon = Icons.Rounded.CheckCircle, modifier = Modifier.weight(1f), compact = true)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DayStatBox(value = revisedCount, label = stringResource(R.string.planner_to_revise), color = Orange500, icon = Icons.Default.TrackChanges, modifier = Modifier.weight(1f), compact = true)
+                            DayStatBox(value = missed, label = stringResource(R.string.planner_missed), color = Rose500, icon = Icons.Default.Cancel, modifier = Modifier.weight(1f), compact = true)
                         }
                     }
-
+                } else {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -583,32 +624,32 @@ internal fun SelectedDayLogSheet(
                         DayStatBox(value = revisedCount, label = stringResource(R.string.planner_to_revise), color = Orange500, icon = Icons.Default.TrackChanges, modifier = Modifier.weight(1f))
                         DayStatBox(value = missed, label = stringResource(R.string.planner_missed), color = Rose500, icon = Icons.Default.Cancel, modifier = Modifier.weight(1f))
                     }
+                }
 
-                    HorizontalDivider()
-                    if (items.isEmpty()) {
-                        Text(
-                            "No topics planned for this day.",
-                            modifier = Modifier.padding(vertical = 24.dp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                HorizontalDivider(color = PlannerFlatColors.BorderSoft)
+                if (items.isEmpty()) {
+                    Text(
+                        stringResource(R.string.planner_calendar_no_topics),
+                        modifier = Modifier.padding(vertical = 24.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+        }
 
-            // Compact one-line-per-topic rows: with a full daily goal (e.g. 15
-            // topics/day) the old tall cards (name + subject line + a wrapping row
-            // of action chips each) made this sheet scroll for several screens.
-            // Status is shown as a read-only badge — marking done/revision happens
-            // from the topic's own card, not here — and "Change date" replaces the
-            // old swap-only flow with a real date picker that can move a topic to
-            // any date directly.
-            items(items, key = { it.topicId }) { item ->
-                CompactDayTopicRow(
-                    item = item,
-                    dateIso = dateIso,
-                    onChangeDate = { changeDateTarget = item },
-                )
-            }
+        // Compact one-line-per-topic rows: with a full daily goal (e.g. 15
+        // topics/day) the old tall cards (name + subject line + a wrapping row
+        // of action chips each) made this sheet scroll for several screens.
+        // Status is shown as a read-only badge — marking done/revision happens
+        // from the topic's own card, not here — and "Change date" replaces the
+        // old swap-only flow with a real date picker that can move a topic to
+        // any date directly.
+        items(items, key = { it.topicId }) { item ->
+            CompactDayTopicRow(
+                item = item,
+                dateIso = dateIso,
+                onChangeDate = { changeDateTarget = item },
+            )
         }
     }
 }
@@ -620,6 +661,7 @@ private fun DayStatBox(
     color: Color,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp)) {
         Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -640,7 +682,7 @@ private fun CompactDayTopicRow(
     val topicStatus = calendarTopicStatus(item, dateIso, todayK)
     val revisionTypeLabel = calendarRevisionTypeLabel(item)
     val scheme = MaterialTheme.colorScheme
-    
+
     var showFullName by remember { mutableStateOf(false) }
 
     // Pop-up layer → glass. Each row keeps its status colour as a light tint.
@@ -780,7 +822,7 @@ private fun CalendarActionRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = PlannerFlatColors.BorderSoft,
+            tint = PlannerFlatColors.ProgressTrack,
             modifier = Modifier.size(18.dp),
         )
     }

@@ -55,17 +55,12 @@ import com.safarparmar.app.ui.theme.isLightBackground
 private fun plannerIsDark(scheme: androidx.compose.material3.ColorScheme): Boolean =
     !scheme.background.isLightBackground()
 
-/** Top-edge light border that simulates light hitting the glass, per the recipe. */
-private fun glassBorderBrush(isDark: Boolean): Brush =
-    if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.02f)),
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(Color(0xFFE5E5EA), Color(0xFFD1D1D6)),
-        )
-    }
+/** Glass borders for shared consumers outside the Warm Clarity feature scope. */
+@Composable
+private fun glassBorderBrush(isDark: Boolean): Brush = when {
+    isDark -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0.02f)))
+    else -> Brush.verticalGradient(listOf(Color(0xFFE5E5EA), Color(0xFFD1D1D6)))
+}
 
 private fun glassShadowElevation(isDark: Boolean) = if (isDark) 12.dp else 4.dp
 private fun glassShadowColor(isDark: Boolean) =

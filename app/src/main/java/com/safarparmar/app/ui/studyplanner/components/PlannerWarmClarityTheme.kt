@@ -1,5 +1,16 @@
 package com.safarparmar.app.ui.studyplanner.components
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
+import com.safarparmar.app.ui.theme.RoyalPurple
+import com.safarparmar.app.ui.theme.RoyalPurpleDark
+import com.safarparmar.app.ui.theme.RoyalPurpleSoft
+import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
+
+import com.safarparmar.app.ui.theme.BgDark
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -23,7 +34,7 @@ internal fun plannerButtonForeground(background: Color): Color {
     fun contrast(foreground: Color): Float =
         (maxOf(foreground.luminance(), background.luminance()) + 0.05f) /
             (minOf(foreground.luminance(), background.luminance()) + 0.05f)
-    val plum = Color(0xFF39132E)
+    val plum = Color(0xFF241544)
     return when {
         contrast(plum) >= 4.5f -> plum
         contrast(Color.White) >= 4.5f -> Color.White
@@ -39,14 +50,14 @@ data class PlannerWarmColors(
 )
 
 fun plannerWarmColors(dark: Boolean): PlannerWarmColors = if (dark) PlannerWarmColors(
-    canvas = Color(0xFF211921), card = Color(0xFF342735), ink = Color(0xFFFFF0F6),
-    muted = Color(0xFFCFBECB), action = Color(0xFFF0BEDC), onAction = Color(0xFF39132E),
-    peach = Color(0xFF684047), mint = Color(0xFF28574D), border = Color(0xFF624B60),
+    canvas = BgDark, card = SafarDarkCard, ink = SafarDarkInk,
+    muted = SafarDarkMuted, action = RoyalPurpleDark, onAction = Color(0xFF241544),
+    peach = RoyalPurpleSoftDark, mint = Color(0xFF28574D), border = SafarDarkOutline,
     success = Color(0xFF85DFC0), attention = Color(0xFFFFCF87), error = Color(0xFFFFAAA6),
 ) else PlannerWarmColors(
-    canvas = Color(0xFFFFF5F0), card = Color(0xFFFFFDFC), ink = Color(0xFF39132E),
-    muted = Color(0xFF75616F), action = Color(0xFF542347), onAction = Color.White,
-    peach = Color(0xFFFFCBBE), mint = Color(0xFFC9EFE0), border = Color(0xFFE8D6DE),
+    canvas = Color(0xFFFAF8FF), card = Color(0xFFFFFDFC), ink = Color(0xFF241544),
+    muted = Color(0xFF75616F), action = RoyalPurple, onAction = Color.White,
+    peach = RoyalPurpleSoft, mint = Color(0xFFC9EFE0), border = Color(0xFFE8D6DE),
     success = Color(0xFF146A50), attention = Color(0xFF915400), error = Color(0xFFB52C43),
 )
 
@@ -56,18 +67,19 @@ fun PlannerWarmClarityTheme(
     content: @Composable () -> Unit,
 ) {
     val c = plannerWarmColors(dark)
+    val componentSurface = if (dark) SafarDarkCanvas else c.canvas
     val colors = MaterialTheme.colorScheme.copy(
         primary = c.action, onPrimary = c.onAction,
         primaryContainer = c.peach, onPrimaryContainer = c.ink,
-        secondary = c.success, onSecondary = c.canvas,
+        secondary = c.success, onSecondary = componentSurface,
         secondaryContainer = c.mint, onSecondaryContainer = c.ink,
-        tertiary = c.attention, onTertiary = c.canvas,
+        tertiary = c.attention, onTertiary = componentSurface,
         background = c.canvas, onBackground = c.ink,
         surface = c.card, onSurface = c.ink, surfaceTint = Color.Transparent,
-        surfaceVariant = c.canvas, onSurfaceVariant = c.muted,
-        surfaceDim = c.canvas, surfaceBright = c.card,
+        surfaceVariant = componentSurface, onSurfaceVariant = c.muted,
+        surfaceDim = componentSurface, surfaceBright = c.card,
         inverseSurface = c.ink, inverseOnSurface = c.card,
-        surfaceContainerLowest = c.canvas, surfaceContainerLow = c.canvas,
+        surfaceContainerLowest = componentSurface, surfaceContainerLow = componentSurface,
         surfaceContainer = c.card, surfaceContainerHigh = c.card, surfaceContainerHighest = c.peach,
         outline = c.muted, outlineVariant = c.border, error = c.error,
     )
@@ -84,6 +96,10 @@ fun PlannerWarmClarityTheme(
     CompositionLocalProvider(LocalPlannerWarmClarity provides true, LocalPlannerIsDarkTheme provides dark) {
         MaterialTheme(colorScheme = colors, typography = typography,
             shapes = Shapes(RoundedCornerShape(12.dp), RoundedCornerShape(16.dp), RoundedCornerShape(20.dp), RoundedCornerShape(24.dp), RoundedCornerShape(28.dp)),
-            content = content)
+        ) {
+            CompositionLocalProvider(com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides c.action) {
+                com.safarparmar.app.ui.theme.SafarComposablesTheme { content() }
+            }
+        }
     }
 }

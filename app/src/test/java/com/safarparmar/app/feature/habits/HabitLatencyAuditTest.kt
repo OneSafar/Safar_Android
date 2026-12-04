@@ -90,7 +90,6 @@ class HabitLatencyAuditTest {
         }
     }
 
-    // Regression expectations for the repaired save flow. Not executed as part of the fix request.
     @Test fun `accepted create completes without waiting for a full snapshot`() = runTest {
         val backend = Backend()
         val device = Device(backend)

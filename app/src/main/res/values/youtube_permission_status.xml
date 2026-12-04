@@ -1,0 +1,11 @@
+<resources>
+    <string name="youtube_focus_access_granted">Access granted</string>
+    <string name="youtube_focus_battery_granted">Battery access granted</string>
+    <string name="youtube_focus_battery_granted_body">Background activity is allowed.</string>
+    <string name="youtube_focus_battery_help_title">Keep protection running</string>
+    <string name="youtube_focus_battery_help_body">Allow SAFAR to run in the background.</string>
+    <string name="youtube_focus_battery_steps">Choose Unrestricted or No restrictions, then return to SAFAR.</string>
+    <string name="youtube_focus_open_battery_settings">Open battery settings</string>
+    <string name="youtube_focus_show_details">Show details</string>
+    <string name="youtube_focus_hide_details">Hide details</string>
+</resources>

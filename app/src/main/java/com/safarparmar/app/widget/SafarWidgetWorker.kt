@@ -144,7 +144,7 @@ class SafarWidgetWorker(context: Context, params: WorkerParameters) : CoroutineW
                 kavachUsed = windows.isNotEmpty() || FocusShieldRepository.ShieldPrefs.isActive(applicationContext),
                 completed = counts?.completed ?: previous.completed,
                 pending = counts?.pending ?: previous.pending,
-                nextGoalTitle = nextGoal ?: previous.nextGoalTitle,
+                nextGoalTitle = if (goalResult is Resource.Success) nextGoal else previous.nextGoalTitle,
                 streakDays = streakCount ?: previous.streakDays,
                 userName = firstName ?: previous.userName,
                 updatedAt = if (fresh) now else previous.updatedAt,

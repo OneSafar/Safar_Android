@@ -1,5 +1,14 @@
 package com.safarparmar.app.feature.live.presentation
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
+import com.safarparmar.app.ui.theme.RoyalPurple
+import com.safarparmar.app.ui.theme.RoyalPurpleSoft
+import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
+
 import com.safarparmar.app.performance.decorativeFloat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -97,40 +106,40 @@ import java.time.temporal.ChronoUnit
  */
 object LiveThemeColors {
     // Brand Royal Purple Accents
-    val RoyalPurpleLight = Color(0xFFBE185D)
-    val RoyalPurpleDark = Color(0xFFF472B6)
-    val RoyalPurpleContainerLight = Color(0xFFFCE7F3)
-    val RoyalPurpleContainerDark = Color(0xFF3A1828)
+    val RoyalPurpleLight = RoyalPurple
+    val RoyalPurpleDark = Color(0xFF7B4268)
+    val RoyalPurpleContainerLight = RoyalPurpleSoft
+    val RoyalPurpleContainerDark = RoyalPurpleSoftDark
 
     // Background Canvas
-    val ScreenBgDark = Color(0xFF171014)
-    val ScreenBgLight = Color(0xFFFFF8FA)
+    val ScreenBgDark = SafarDarkCanvas
+    val ScreenBgLight = Color(0xFFFAF8FF)
 
     // Cards & Surfaces
-    val CardBgDark = Color(0xFF21171C) // Elevated card background in dark mode
+    val CardBgDark = SafarDarkCard // Elevated card background in dark mode
     val CardBgLight = Color(0xFFFFFFFF) // Crisp white card in light mode
-    val CardBorderDark = Color(0xFF3A2831) // Subtle dark border
-    val CardBorderLight = Color(0xFFF1D8E3) // Subtle light border
+    val CardBorderDark = SafarDarkOutline // Subtle dark border
+    val CardBorderLight = Color(0xFFEADFE6) // Subtle light border
 
     // Search Bar
-    val SearchBgDark = Color(0xFF14121F)
-    val SearchBgLight = Color(0xFFF3EEF9)
-    val SearchBorderDark = Color(0xFF2B2440)
-    val SearchBorderLight = Color(0xFFE2DCEB)
+    val SearchBgDark = SafarDarkCard
+    val SearchBgLight = Color(0xFFFFFDFC)
+    val SearchBorderDark = SafarDarkOutline
+    val SearchBorderLight = Color(0xFFEADFE6)
 
     // Text & Content Inks
-    val TextPrimaryDark = Color(0xFFF6F4FA)
-    val TextPrimaryLight = Color(0xFF1E1533)
-    val TextSecondaryDark = Color(0xFF9E95B8)
-    val TextSecondaryLight = Color(0xFF6B6282)
+    val TextPrimaryDark = SafarDarkInk
+    val TextPrimaryLight = Color(0xFF241544)
+    val TextSecondaryDark = SafarDarkMuted
+    val TextSecondaryLight = Color(0xFF75616F)
     val TextTertiaryDark = Color(0xFF6A6185)
-    val TextTertiaryLight = Color(0xFF9E95B8)
+    val TextTertiaryLight = Color(0xFFCFBECB)
 
     // Teacher Avatar
-    val AvatarBgDark = Color(0xFF241842)
-    val AvatarBgLight = Color(0xFFECE4F7)
-    val AvatarTextDark = Color(0xFFC084FC)
-    val AvatarTextLight = Color(0xFF581C87)
+    val AvatarBgDark = RoyalPurpleSoftDark
+    val AvatarBgLight = RoyalPurpleSoft
+    val AvatarTextDark = RoyalPurpleSoft
+    val AvatarTextLight = RoyalPurple
 
     // Live Pulse Badge
     val LiveRed = Color(0xFFEF4444)
@@ -686,6 +695,7 @@ fun LiveHeroSessionCard(
     onShare: () -> Unit = {},
     isDarkTheme: Boolean = true,
     modifier: Modifier = Modifier,
+    artworkModifier: Modifier = Modifier,
 ) {
     val cardBg = LiveThemeColors.card(isDarkTheme)
     val cardBorder = LiveThemeColors.cardBorder(isDarkTheme)
@@ -704,6 +714,7 @@ fun LiveHeroSessionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
+                    .then(artworkModifier)
                     .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                     .clickable(onClick = onPlay),
             ) {
@@ -849,6 +860,7 @@ fun CompletedSessionCatchUpCard(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
     isNowPlaying: Boolean = false,
+    artworkModifier: Modifier = Modifier,
 ) {
     val cardBg = LiveThemeColors.card(isDarkTheme)
     val cardBorder = LiveThemeColors.cardBorder(isDarkTheme)
@@ -878,6 +890,7 @@ fun CompletedSessionCatchUpCard(
             Box(
                 modifier = Modifier
                     .size(54.dp)
+                    .then(artworkModifier)
                     .clip(RoundedCornerShape(12.dp))
                     .background(
                         if (!session.thumbnailUrl.isNullOrBlank()) {

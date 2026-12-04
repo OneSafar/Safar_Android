@@ -291,6 +291,9 @@
     <string name="youtube_focus_permissions_required">Permissions chahiye — guide ke liye tap karein</string>
     <string name="youtube_focus_back_permissions">← Permissions par wapas jaayein</string>
     <string name="youtube_focus_add_channel_title">Channel ko theek vaise jodein jaise YouTube dikhaata hai</string>
+    <string name="youtube_focus_channel_handle_placeholder">@handle ya channel link</string>
+    <string name="youtube_focus_channel_name_placeholder">Channel name (optional, jaisa videos ke neeche dikhta hai)</string>
+    <string name="youtube_focus_add_channel_hint">Best match ke liye dono bharein. Sabse aasaan tareeka: jab koi video block ho, “Productive mein jodein” dabaayein, dono apne-aap save ho jaate hain. Shorts har channel ke liye blocked rehte hain.</string>
     <string name="youtube_focus_exact_channel_help">is phone par YouTube jo exact name ya @handle dikhaata hai, vahi jodein.</string>
     <string name="youtube_focus_remove_channel">Channel hataayein</string>
     <string name="youtube_focus_protection_stopping">Protection baar-baar band ho rahi hai?</string>
@@ -299,11 +302,10 @@
     <string name="youtube_focus_mock_permission_title">“SAFAR YouTube Focus” ko device ka full control dein?</string>
     <string name="youtube_focus_read_permission_details">Access allow karne se pehle system permission ki details padh lein.</string>
     <string name="youtube_focus_view_control_screen_body">Screen content padhein aur doosre apps ke upar controls dikhayein.</string>
-    <string name="youtube_focus_channel_unidentified">yeh channel pahacana nahi paaye</string>
-    <string name="youtube_focus_channel_unidentified_body">SAFAR channel name ya handle nahi padh paaya. Player expand karke phir try karein.</string>
-    <string name="youtube_focus_return_home">YouTube Home par jaayein</string>
-    <string name="youtube_focus_shorts_blocked">YouTube Shorts block hain</string>
-    <string name="youtube_focus_shorts_blocked_body">YouTube Focus mein Shorts block rehte hain. chhota break chahiye?</string>
+    <string name="youtube_focus_channel_unidentified">Chaliye, phir try karein</string>
+    <string name="youtube_focus_channel_unidentified_body">Hum is channel ko pehchaan nahi paaye. Back jaayein aur video dobara kholein.</string>
+    <string name="youtube_focus_shorts_blocked">Jahaan the, wahin se shuru karein</string>
+    <string name="youtube_focus_shorts_blocked_body">Back jaakar apna kaam jaari rakhein. Thoda aaraam chahiye? Ek chhota sa break lein.</string>
     <string name="planner_what_are_drafts">Drafts kya hain?</string>
     <string name="planner_drafts_explainer">apna syllabus—subjects, chapters aur topics—banate samay beech mein nikalenge, to woh yahan draft ke roop mein save ho jaayega.\n\nbada mein card tap karke aage bana sakte hain ya adhura syllabus delete kar sakte hain.</string>
     <string name="planner_create_exam_plan">apna exam plan banayein</string>

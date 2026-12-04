@@ -177,6 +177,9 @@ object NetworkModule {
             .build()
 
     @Provides @Singleton fun provideAuthApi(r: Retrofit): AuthApi = r.create(AuthApi::class.java)
+    @Provides @Singleton
+    fun provideShabdkoshApi(r: Retrofit): com.safarparmar.app.feature.shabdkosh.ShabdkoshApi =
+        r.create(com.safarparmar.app.feature.shabdkosh.ShabdkoshApi::class.java)
     @Provides @Singleton fun provideHomeApi(r: Retrofit): HomeApi = r.create(HomeApi::class.java)
     @Provides @Singleton fun provideNishthaApi(r: Retrofit): NishthaApi = r.create(NishthaApi::class.java)
     @Provides @Singleton fun provideJournalApi(r: Retrofit): JournalApi = r.create(JournalApi::class.java)

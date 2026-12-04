@@ -136,7 +136,14 @@ fun LiveSessionsScreen(
     }
 
     // Enter the classroom so live video and comments share the same screen.
-    val onSessionClick: (LiveSession) -> Unit = { session -> onOpenSession(session.id) }
+    val openFromCard = LocalLiveSessionMotion.current?.openFromCard
+    fun openSession(session: LiveSession, replay: Boolean) {
+        if (openFromCard == null) {
+            onOpenSession(session.id)
+        } else {
+            openFromCard(LiveSessionArtwork(session.id, session.thumbnailUrl.takeUnless { replay }, replay))
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -253,9 +260,10 @@ fun LiveSessionsScreen(
                     item(key = "live_hero_${liveSession.id}") {
                         LiveHeroSessionCard(
                             session = liveSession,
-                            onPlay = { onOpenSession(liveSession.id) },
-                            onJoinChat = { onOpenSession(liveSession.id) },
+                            onPlay = { openSession(liveSession, replay = false) },
+                            onJoinChat = { openSession(liveSession, replay = false) },
                             isDarkTheme = isDark,
+                            artworkModifier = liveSessionArtworkBounds(liveSession.id),
                         )
                     }
                 } else if (!uiState.isLoading) {
@@ -284,8 +292,9 @@ fun LiveSessionsScreen(
                     items(filteredCompletedSessions, key = { "catch_up_${it.id}" }) { session ->
                         CompletedSessionCatchUpCard(
                             session = session,
-                            onClick = { onSessionClick(session) },
+                            onClick = { openSession(session, replay = true) },
                             isDarkTheme = isDark,
+                            artworkModifier = liveSessionArtworkBounds(session.id),
                         )
                     }
                 }
@@ -315,8 +324,9 @@ fun LiveSessionsScreen(
                     items(filteredCompletedSessions, key = { "completed_${it.id}" }) { session ->
                         CompletedSessionCatchUpCard(
                             session = session,
-                            onClick = { onSessionClick(session) },
+                            onClick = { openSession(session, replay = true) },
                             isDarkTheme = isDark,
+                            artworkModifier = liveSessionArtworkBounds(session.id),
                         )
                     }
                 }

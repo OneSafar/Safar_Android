@@ -1,74 +1,81 @@
 /* Hallmark · pre-emit critique: P5 H4 E4 S5 R4 V4 */
 package com.safarparmar.app.feature.habits.ui
 
+import com.safarparmar.app.ui.theme.SafarDarkCanvas
+import com.safarparmar.app.ui.theme.SafarDarkCard
+import com.safarparmar.app.ui.theme.SafarDarkInk
+import com.safarparmar.app.ui.theme.SafarDarkMuted
+import com.safarparmar.app.ui.theme.SafarDarkOutline
+import com.safarparmar.app.ui.theme.RoyalPurpleMid
+import com.safarparmar.app.ui.theme.RoyalPurple as BrandRoyalPurple
+import com.safarparmar.app.ui.theme.RoyalPurpleDark
+import com.safarparmar.app.ui.theme.RoyalPurpleSoft
+import com.safarparmar.app.ui.theme.RoyalPurpleSoftDark
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 val LocalHabitDarkTheme = compositionLocalOf { false }
 
-/**
- * Hallmark Locked Design System Tokens for Safar Habit Tracker.
- * Architecture: Workbench / Ledger (Editorial Desk Journal).
- * Base: Warm Cream Paper (#FFFDF6). Accent: Royal Purple (#581C87) <= 3% viewport.
- * Completion: Royal Purple Stamp (#581C87). Trend accent: Deep Orange (#9A3412).
- */
+/** Scoped blush/plum palette shared with Profile, Mehfil and SAFAR tutorials.
+ * Token names are retained for existing components; only color roles change. */
 object HabitColors {
-    // Light palette (Editorial Cream Paper Ledger)
-    val LightBackground = Color(0xFFFAF8F2)       // warm off-white cream paper
-    val LightParchment = Color(0xFFF4F0E7)        // subtle paper tint for tab bars & insets
-    val LightSurface = Color(0xFFFFFEFA)          // crisp card surface
-    val LightTextPrimary = Color(0xFF20221F)       // deep charcoal ink
-    val LightTextSecondary = Color(0xFF70736D)     // graphite pencil muted
-    val LightTextTertiary = Color(0xFF98988F)      // light graphite guide
-    val LightOutline = Color(0xFFE3DED3)          // delicate hairline rule (0.75-1dp)
-    val LightOutlineStrong = Color(0xFFD8D1C5)    // firm hairline rule
-    val LightFocusRing = Color(0xFF682392)        // high-contrast focus indicator
+    // Light palette — blush paper and plum ink
+    val LightBackground = Color(0xFFFAF8FF)
+    val LightParchment = Color(0xFFFFF0F6)
+    val LightSurface = Color(0xFFFFFDFC)
+    val LightTextPrimary = Color(0xFF241544)
+    val LightTextSecondary = Color(0xFF75616F)
+    val LightTextTertiary = Color(0xFF8C7885)
+    val LightOutline = Color(0xFFE8DEE5)
+    val LightOutlineStrong = Color(0xFFCEB9C9)
+    val LightFocusRing = BrandRoyalPurple
 
-    // Accent (Surgical application only: active tab indicator, primary action, focus)
-    val LightRoyalPurple = Color(0xFF682392)       // Deep Royal Purple anchor
-    val LightRoyalPurple2 = Color(0xFF7F36AA)
-    val LightRoyalPurpleBg = Color(0xFFF2E8F7)     // Soft Purple Tint
+    // Primary plum action and lilac selection roles
+    val LightRoyalPurple = BrandRoyalPurple
+    val LightRoyalPurple2 = RoyalPurpleMid
+    val LightRoyalPurpleBg = RoyalPurpleSoft
     val LightOnRoyalPurple = Color(0xFFFFFFFF)
 
     // Secondary analytic accent: reserved for streaks, trend lines, and callouts.
-    val LightDeepOrange = Color(0xFF9A3412)
-    val LightDeepOrangeBg = Color(0xFFFFE7D6)
+    val LightDeepOrange = Color(0xFF9A4E25)
+    val LightDeepOrangeBg = RoyalPurpleSoft
 
-    // Habit Completion: Tactile Royal Purple Stamp
-    val LightCheckDone = Color(0xFF581C87)         // Royal purple completion stamp
-    val LightCheckDoneBg = Color(0xFFF2E8F7)       // Soft purple wash
+    // Completion uses the shared action color and mint wash
+    val LightCheckDone = BrandRoyalPurple
+    val LightCheckDoneBg = Color(0xFFC9EFE0)
     val LightCheckDoneOn = Color(0xFFFFFFFF)
 
     // Destructive
-    val LightError = Color(0xFFA44343)             // Muted Crimson
-    val LightErrorBg = Color(0xFFFAEEEE)
+    val LightError = Color(0xFFB3261E)
+    val LightErrorBg = Color(0xFFFFF0EF)
 
-    // Dark palette (Editorial Dark Slate Ledger)
-    val DarkBackground = Color(0xFF141416)        // deep slate paper
-    val DarkParchment = Color(0xFF1C1D22)         // dark parchment inset
-    val DarkSurface = Color(0xFF22232A)           // elevated slate card
-    val DarkTextPrimary = Color(0xFFF3F4F6)        // crisp light ink
-    val DarkTextSecondary = Color(0xFF9CA3AF)      // muted silver
-    val DarkTextTertiary = Color(0xFF6B7280)
-    val DarkOutline = Color(0xFF2E2F38)           // dark hairline rule
-    val DarkOutlineStrong = Color(0xFF3E404D)
-    val DarkFocusRing = Color(0xFFC084FC)
+    // Dark palette — warm plum surfaces
+    val DarkBackground = Color(0xFF131316)
+    val DarkParchment = SafarDarkCanvas
+    val DarkSurface = SafarDarkCard
+    val DarkTextPrimary = SafarDarkInk
+    val DarkTextSecondary = SafarDarkMuted
+    val DarkTextTertiary = Color(0xFFAF98A8)
+    val DarkOutline = SafarDarkOutline
+    val DarkOutlineStrong = Color(0xFF876B82)
+    val DarkFocusRing = RoyalPurpleDark
 
-    val DarkRoyalPurple = Color(0xFFC084FC)        // lighter purple for dark mode contrast
-    val DarkRoyalPurple2 = Color(0xFFA855F7)
-    val DarkRoyalPurpleBg = Color(0xFF2E1065)
-    val DarkOnRoyalPurple = Color(0xFF141416)
+    val DarkRoyalPurple = RoyalPurpleDark
+    val DarkRoyalPurple2 = Color(0xFFCDBBE9)
+    val DarkRoyalPurpleBg = RoyalPurpleSoftDark
+    val DarkOnRoyalPurple = Color(0xFF241544)
 
-    val DarkDeepOrange = Color(0xFFEA580C)
-    val DarkDeepOrangeBg = Color(0xFF431407)
+    val DarkDeepOrange = Color(0xFFFFB08A)
+    val DarkDeepOrangeBg = RoyalPurpleSoftDark
 
-    val DarkCheckDone = Color(0xFFC084FC)
-    val DarkCheckDoneBg = Color(0xFF2E1065)
-    val DarkCheckDoneOn = Color(0xFF141416)
+    val DarkCheckDone = RoyalPurpleDark
+    val DarkCheckDoneBg = Color(0xFF28574D)
+    val DarkCheckDoneOn = Color(0xFF241544)
 
-    val DarkError = Color(0xFFEF4444)
-    val DarkErrorBg = Color(0xFF450A0A)
+    val DarkError = Color(0xFFFFB4AB)
+    val DarkErrorBg = Color(0xFF43282E)
 
     // Dynamic Getters
     val Background: Color
@@ -135,16 +142,16 @@ object HabitColors {
     val NavyBlue: Color
         @Composable get() = TextPrimary
 
-    // Editorial Ink Density (Shade Washes per Hallmark Approach 2)
-    val InkDensity100 = Color(0xFF581C87)
-    val InkDensity75 = Color(0xFF7E22CE)
-    val InkDensity50 = Color(0xFFC4B5FD)
-    val InkDensity25 = Color(0xFFEDE9FE)
+    // Plum/lilac density ramp for progress and heatmaps
+    val InkDensity100 = BrandRoyalPurple
+    val InkDensity75 = Color(0xFF9471C0)
+    val InkDensity50 = Color(0xFFCDBBE9)
+    val InkDensity25 = RoyalPurpleSoft
 
-    val DarkInkDensity100 = Color(0xFFC084FC)
-    val DarkInkDensity75 = Color(0xFFA855F7)
-    val DarkInkDensity50 = Color(0xFF7E22CE)
-    val DarkInkDensity25 = Color(0xFF3B0764)
+    val DarkInkDensity100 = RoyalPurpleDark
+    val DarkInkDensity75 = Color(0xFFB89CDE)
+    val DarkInkDensity50 = RoyalPurpleMid
+    val DarkInkDensity25 = RoyalPurpleSoftDark
 
     @Composable
     fun getInkDensityColor(ratio: Float): Color {
@@ -162,8 +169,35 @@ object HabitColors {
     fun getInkDensityText(ratio: Float): Color {
         val isDark = LocalHabitDarkTheme.current
         return when {
-            ratio >= 0.99f -> if (isDark) DarkCheckDoneOn else LightCheckDoneOn // White text on 100%
-            else -> if (isDark) DarkTextPrimary else LightTextPrimary // Dark charcoal date on washes
+            ratio >= 0.99f -> if (isDark) DarkCheckDoneOn else LightCheckDoneOn // Contrast foreground on the strongest fill
+            else -> if (isDark) DarkTextPrimary else LightTextPrimary // Shared text color on lighter washes
+        }
+    }
+}
+
+/** Color-only scope: typography, shapes and all component sizing remain inherited. */
+@Composable
+internal fun HabitAccentTheme(isDarkTheme: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalHabitDarkTheme provides isDarkTheme) {
+        val scheme = androidx.compose.material3.MaterialTheme.colorScheme.copy(
+            background = HabitColors.Background, onBackground = HabitColors.TextPrimary,
+            surface = HabitColors.Surface, onSurface = HabitColors.TextPrimary,
+            surfaceVariant = HabitColors.Parchment, onSurfaceVariant = HabitColors.TextSecondary,
+            primary = HabitColors.RoyalPurple, onPrimary = HabitColors.OnRoyalPurple,
+            primaryContainer = HabitColors.RoyalPurpleBg, onPrimaryContainer = HabitColors.TextPrimary,
+            secondary = HabitColors.RoyalPurple2, onSecondary = HabitColors.OnRoyalPurple,
+            secondaryContainer = HabitColors.CheckDoneBg, onSecondaryContainer = HabitColors.TextPrimary,
+            error = HabitColors.Error, errorContainer = HabitColors.ErrorBg,
+            onError = if (isDarkTheme) HabitColors.DarkBackground else Color.White,
+            onErrorContainer = HabitColors.Error,
+            outline = HabitColors.OutlineStrong, outlineVariant = HabitColors.Outline,
+        )
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides HabitColors.RoyalPurple,
+        ) {
+            androidx.compose.material3.MaterialTheme(colorScheme = scheme) {
+                com.safarparmar.app.ui.theme.SafarComposablesTheme { content() }
+            }
         }
     }
 }
