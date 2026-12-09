@@ -132,7 +132,7 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
-        <!-- Safar Today Home Screen Widget -->
+        <!-- Safar light Home Screen widgets. Labels identify the two layouts in the widget picker. -->
         <receiver
             android:name=".widget.SafarTodayWidget"
             android:exported="true"

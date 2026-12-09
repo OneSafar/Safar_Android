@@ -893,6 +893,8 @@ You will automatically enter the chat room once accepted.</string>
     <string name="ekagra_long_session_intro">Hey! Long session ahead? We’ll send a quick check-in every 4 hours so your progress stays on track ✨</string>
     <string name="ekagra_presence_running_body">Your timer is still running. This is only a friendly check-in.</string>
     <string name="ekagra_presence_ranked_body">Tap Yes within 30 minutes to keep earning leaderboard time. Your timer will keep running.</string>
+    <string name="ekagra_daily_limit_title">Amazing work today!</string>
+    <string name="ekagra_daily_limit_body">You’ve already studied for 16 hours today. We care about your health, so take a break and rest up.</string>
     <string name="ekagra_break">Break</string>
     <string name="ekagra_youtube">YouTube</string>
     <string name="ekagra_studying_youtube">Studying on YouTube?</string>

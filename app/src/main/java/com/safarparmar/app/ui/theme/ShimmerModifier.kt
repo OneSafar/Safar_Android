@@ -22,11 +22,14 @@ import kotlin.math.tan
 fun Modifier.shimmer(
     durationMillis: Int = 2500,
     shimmerWidth: Float = 600f,
-    angle: Float = 25f
+    angle: Float = 25f,
+    highlightColor: Color = Color.White.copy(alpha = 0.25f),
 ): Modifier = composed {
     if (!com.safarparmar.app.performance.decorativeMotionEnabled()) return@composed this
     val phase = com.safarparmar.app.performance.rememberDecorationPhase(durationMillis)
-    val colors = androidx.compose.runtime.remember { listOf(Color.Transparent, Color.White.copy(alpha = 0.25f), Color.Transparent) }
+    val colors = androidx.compose.runtime.remember(highlightColor) {
+        listOf(highlightColor.copy(alpha = 0f), highlightColor, highlightColor.copy(alpha = 0f))
+    }
     val slope = androidx.compose.runtime.remember(angle) { tan(Math.toRadians(angle.toDouble())).toFloat() }
     this.drawWithContent {
         drawContent()

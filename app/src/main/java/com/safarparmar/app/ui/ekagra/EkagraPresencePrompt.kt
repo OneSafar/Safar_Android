@@ -14,6 +14,20 @@ import com.safarparmar.app.R
 @Composable
 fun EkagraPresencePrompt(timerService: TimerService?) {
     val service = timerService ?: return
+    val dailyLimitVisible by service.dailyFocusLimitVisible.collectAsStateWithLifecycle()
+    if (dailyLimitVisible) {
+        AlertDialog(
+            onDismissRequest = service::dismissDailyFocusLimit,
+            title = { Text(stringResource(R.string.ekagra_daily_limit_title)) },
+            text = { Text(stringResource(R.string.ekagra_daily_limit_body)) },
+            confirmButton = {
+                Button(style = com.composables.ui.components.ButtonStyle.Ghost, onClick = service::dismissDailyFocusLimit) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        )
+        return
+    }
     val deadline by service.presenceCheckInDeadline.collectAsStateWithLifecycle()
     val dismissed by service.presencePromptDismissed.collectAsStateWithLifecycle()
     if (deadline == null || dismissed) return

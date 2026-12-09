@@ -65,12 +65,13 @@ internal fun PlannerGk5Button(
     enabled: Boolean = true,
     // Lets Compose previews inspect real drawing at a deterministic point in its cycle.
     decorationPhase: (() -> Float)? = null,
+    compact: Boolean = false,
 ) {
     val phase = decorationPhase ?: if (enabled) rememberDecorationPhase(9_000) else ({ 0f })
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     val hovered by interactions.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(if (compact) 20.dp else 28.dp)
     SafarButton(
         onClick = onClick,
         enabled = enabled,
@@ -88,14 +89,14 @@ internal fun PlannerGk5Button(
         interactionSource = interactions,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (compact) 64.dp else 96.dp)
                 .gk5SparkleBackground(phase, hovered && enabled)
-                .padding(horizontal = 16.dp, vertical = 18.dp),
+                .padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 18.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).background(Gk5ButtonColors.white.copy(alpha = 0.26f), RoundedCornerShape(14.dp)),
+                Modifier.size(if (compact) 34.dp else 40.dp).background(Gk5ButtonColors.white.copy(alpha = 0.26f), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.Default.School, contentDescription = null,
@@ -108,7 +109,7 @@ internal fun PlannerGk5Button(
                     style = MaterialTheme.typography.bodySmall)
             }
             Box(
-                Modifier.size(42.dp).background(Gk5ButtonColors.white, CircleShape),
+                Modifier.size(if (compact) 36.dp else 42.dp).background(Gk5ButtonColors.white, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null,

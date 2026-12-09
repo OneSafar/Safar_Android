@@ -32,16 +32,22 @@ import com.safarparmar.app.ui.components.SafarButton
 import com.safarparmar.app.ui.components.SafarOverflowMenu
 import com.safarparmar.app.ui.components.SafarMenuAction
 
+// The approved 952px-wide card went from 310px to 357px, with all the
+// extra height in its artwork. The footer still sizes to its translated text.
+private const val CompactPosterAspectRatio = 952f / (214f + 310f * 0.15f)
+
 @Composable
-internal fun PlannerPosterEntry(onClick: () -> Unit) {
+internal fun PlannerPosterEntry(compact: Boolean = false, onClick: () -> Unit) {
     val strings = rememberBatchStrings()
     SafarButton(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp), contentPadding = PaddingValues(0.dp)) {
         Column(Modifier.fillMaxWidth()) {
-            Image(painterResource(R.drawable.parmar_tracker_poster), contentDescription = null,
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            Image(
+                painterResource(if (compact) R.drawable.parmar_tracker_poster_wide else R.drawable.parmar_tracker_poster),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth().aspectRatio(if (compact) CompactPosterAspectRatio else 16f / 9f),
                 contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
-            Row(Modifier.fillMaxWidth().background(Color(0xFF17212B)).padding(horizontal = 14.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().background(Color(0xFF17212B)).padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(strings.text(R.string.toppers_batch_parmar_topper_batch_tracker), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -54,25 +60,33 @@ internal fun PlannerPosterEntry(onClick: () -> Unit) {
 }
 
 @Composable
-internal fun PlannerGk5Entry(onClick: () -> Unit) {
+internal fun PlannerGk5Entry(compact: Boolean = false, onClick: () -> Unit) {
     val strings = rememberBatchStrings()
     PlannerGk5Button(
         title = strings.text(R.string.gk5_tracker_title),
         subtitle = strings.text(R.string.gk5_tracker_subtitle),
         onClick = onClick,
+        compact = compact,
     )
 }
 
 @Composable
-internal fun PlannerEntryAction(title: String, subtitle: String, icon: ImageVector, primary: Boolean = false, onClick: () -> Unit) {
+internal fun PlannerEntryAction(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    primary: Boolean = false,
+    compact: Boolean = false,
+    onClick: () -> Unit,
+) {
     val coral = MaterialTheme.colorScheme.primary
     val ink = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     SafarButton(onClick = onClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp),
         colors = androidx.compose.material3.ButtonDefaults.buttonColors(
             containerColor = if (primary) coral else MaterialTheme.colorScheme.surface, contentColor = ink),
         border = if (primary) null else BorderStroke(1.dp, PlannerFlatColors.BorderSoft),
-        contentPadding = PaddingValues(16.dp)) {
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 9.dp else 16.dp)) {
+        Box(Modifier.size(if (compact) 40.dp else 46.dp).clip(RoundedCornerShape(14.dp))
             .background(if (primary) Color.White else Color(0xFF6255D9).copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = if (primary) coral else Color(0xFF6255D9), modifier = Modifier.size(24.dp))
         }

@@ -27,8 +27,7 @@ data class KavachContentRules(
     }
 
     fun canInspect(feature: KavachContentFeature): Boolean =
-        enabled(feature) && consented(feature) &&
-            (feature != KavachContentFeature.WEBSITES || domains.isNotEmpty())
+        enabled(feature) && consented(feature)
 }
 
 internal object KavachWebsiteHost {
@@ -49,6 +48,6 @@ internal object KavachWebsiteHost {
         return host
     }
 
-    fun isBlocked(host: String, domains: Set<String>): Boolean =
+    fun isAllowed(host: String, domains: Set<String>): Boolean =
         domains.any { host == it || host.endsWith(".$it") }
 }

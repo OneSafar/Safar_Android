@@ -365,8 +365,6 @@ fun PlanTabScreen(
                 // Completing one revision must advance its cadence rather than mark
                 // the whole topic done and silently remove revisions 2 and 3.
                 actions.completeRevisionForDate(ref.topic.id, today)
-            } else if (plan.revisionPlan == true) {
-                actions.updateTopic(ref.topic.id, status = TopicStatus.DONE)
             } else {
                 completionPromptTopic = ref
             }
@@ -557,15 +555,6 @@ fun PlanTabScreen(
     val agendaItems: LazyListScope.() -> Unit = {
             when (activeTab) {
                 StudyPlannerTab.TODAY -> {
-                    if (plan.revisionPlan == true) {
-                        item(key = "revision_actions") {
-                            com.safarparmar.app.ui.studyplanner.revision.RevisionTodayActions(
-                                showResource = com.safarparmar.app.ui.studyplanner.revision.isNtpcRevisionPreset(plan.revisionPreset) &&
-                                    todayTopics.any { it.subject.name == com.safarparmar.app.ui.studyplanner.revision.NTPC_GENERAL_AWARENESS },
-                                onOpenLog = { actions.setSection(com.safarparmar.app.domain.model.studyplanner.PlannerSection.CALENDAR) },
-                            )
-                        }
-                    }
                     if (todayTopics.isEmpty()) {
                         item(key = "today_empty") {
                             PlanHomeEmptyNote(

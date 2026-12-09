@@ -975,7 +975,6 @@ private fun StudyPlansScreen(
                 activePlanId = activePlanAnchorId,
                 onRefresh = actions::refreshPlans,
                 onNewPlan = { onAdvanceTour(); onNavigate(Routes.CREATE_PLAN) },
-                onNewRevisionPlan = { onAdvanceTour(); onNavigate(Routes.CREATE_REVISION_PLAN) },
                 onDrafts = { onAdvanceTour(); onNavigate("${Routes.CREATE_PLAN}?startAtSaved=true") },
                 onTopperBatch = { onNavigate(Routes.TOPPERS_BATCH) },
                 onGkBatch = { onNavigate(Routes.GK5_BATCH) },
@@ -998,8 +997,8 @@ private fun StudyPlansScreen(
                     LazyColumn(
                         state = examsListState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         item(key = "new_plan") {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1010,13 +1009,17 @@ private fun StudyPlansScreen(
                             }
                         }
 
-                        item(key = "new_revision_plan") {
-                            PlannerEntryAction(
-                                title = stringResource(R.string.revision_plan_create),
-                                subtitle = stringResource(R.string.revision_plan_entry_summary),
-                                icon = Icons.Default.CalendarMonth,
-                                onClick = { onAdvanceTour(); onNavigate(Routes.CREATE_REVISION_PLAN) },
-                            )
+                        item(key = "study_tools") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.planner_warm_study_tools),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                PlannerPosterEntry(compact = true, onClick = { onNavigate(Routes.TOPPERS_BATCH) })
+                            }
+                        }
+                        item(key = "gk5_batch") {
+                            PlannerGk5Entry(compact = true, onClick = { onNavigate(Routes.GK5_BATCH) })
                         }
 
                         // ── Loading skeletons ────────────────────────────────────
@@ -1050,7 +1053,7 @@ private fun StudyPlansScreen(
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = PlannerFlatColors.TextMuted,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                                    modifier = Modifier.padding(top = 2.dp)
                                 )
                             }
                         }
@@ -1067,6 +1070,7 @@ private fun StudyPlansScreen(
                                     planNumber = planNumber,
                                     isActive = plan.id == activePlanAnchorId,
                                     isLight = !isDark,
+                                    compact = true,
                                     modifier = if (plan.id == sharedExamId) {
                                         plannerExamBounds(plan.id, sharedTransitionScope, animatedVisibilityScope)
                                     } else Modifier,
@@ -1077,7 +1081,6 @@ private fun StudyPlansScreen(
                             }
                         }
 
-                        item { Spacer(Modifier.height(12.dp)) }
                         if (state.draftSyllabi.isNotEmpty()) {
                             item(key = "drafts") {
                                 PlannerEntryAction(
@@ -1089,13 +1092,6 @@ private fun StudyPlansScreen(
                             }
                         }
 
-                        item(key = "study_tools") {
-                            Text(stringResource(R.string.planner_warm_study_tools), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
-                            PlannerPosterEntry(onClick = { onNavigate(Routes.TOPPERS_BATCH) })
-                        }
-                        item(key = "gk5_batch") {
-                            PlannerGk5Entry(onClick = { onNavigate(Routes.GK5_BATCH) })
-                        }
                     }
                 }
             }
@@ -1356,6 +1352,7 @@ internal fun PlannerTargetExamRow(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val progress = remember(plan) { plan.rollup() }
     val days = daysUntil(plan.examDate)
@@ -1363,14 +1360,20 @@ internal fun PlannerTargetExamRow(
     val scheme = MaterialTheme.colorScheme
     Card(modifier = modifier, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(
         containerColor = if (isActive) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().padding(if (compact) 14.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(14.dp), color = scheme.primaryContainer) {
-                    Icon(Icons.Default.School, null, Modifier.padding(12.dp).size(24.dp), tint = scheme.onPrimaryContainer)
+                    Icon(Icons.Default.School, null, Modifier.padding(if (compact) 9.dp else 12.dp).size(24.dp), tint = scheme.onPrimaryContainer)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(plan.title.ifBlank { plan.examType.orEmpty() }, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                    val titleStyle = if (compact) {
+                        MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, lineHeight = 23.sp)
+                    } else MaterialTheme.typography.titleLarge
+                    Text(plan.title.ifBlank { plan.examType.orEmpty() }, style = titleStyle, maxLines = 2)
                     plan.examType?.takeIf { it.isNotBlank() && it != plan.title }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
                 }
                 Box {
@@ -1390,7 +1393,7 @@ internal fun PlannerTargetExamRow(
             }).joinToString(" · "),
                 style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LinearProgressIndicator(progress = { progress.overallProgressPercent / 100f }, modifier = Modifier.weight(1f).height(7.dp).clip(CircleShape), color = scheme.secondary, trackColor = scheme.outlineVariant)
+                LinearProgressIndicator(progress = { progress.overallProgressPercent / 100f }, modifier = Modifier.weight(1f).height(if (compact) 5.dp else 7.dp).clip(CircleShape), color = scheme.secondary, trackColor = scheme.outlineVariant)
                 Text("${progress.overallProgressPercent}%", fontWeight = FontWeight.Bold)
             }
             Button(onClick = onOpen, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(18.dp)) {
@@ -1580,7 +1583,6 @@ private fun PlannerHome(
                     // the same target-exam setup screen shown in the product design.
                     PlannerHomeEmptyState(
                         onCreatePlan = { actions.setSection(PlannerSection.YOUR_EXAMS) },
-                        onCreateRevisionPlan = { onNavigate(Routes.CREATE_REVISION_PLAN) },
                     )
                 }
             } else {
@@ -1659,7 +1661,7 @@ private fun PlannerHome(
 }
 
 @Composable
-private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit, onCreateRevisionPlan: () -> Unit) {
+private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
         contentAlignment = Alignment.Center,
@@ -1694,9 +1696,6 @@ private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit, onCreateRevisionPlan
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.planner_create_exam_plan))
-            }
-            OutlinedButton(onClick = onCreateRevisionPlan) {
-                Text(stringResource(R.string.revision_plan_create))
             }
         }
     }

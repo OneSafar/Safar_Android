@@ -4,4 +4,12 @@
     <string name="home_banner_show_youtube_focus">Show YouTube Focus banner</string>
     <string name="home_banner_show_habit_tracker">Show Habit Tracker banner</string>
     <string name="home_banner_timetable_description">Make room for what matters. Give every activity its own time. Open Timetable.</string>
+    <string name="home_banner_ntpc_both">Graduate &amp; Undergraduate</string>
+    <string name="home_banner_ntpc_graduate">Graduate</string>
+    <string name="home_banner_ntpc_undergraduate">Undergraduate</string>
+    <string name="home_banner_ntpc_action">Plan my revision</string>
+    <string name="home_banner_rrb_ntpc_description">RRB NTPC Revision Planner. Graduate and Undergraduate. Plan my revision.</string>
+    <string name="home_promo_youtube_description">YouTube Study Mode. Start studying.</string>
+    <string name="home_promo_habit_description">Habit Tracker. Track my habits.</string>
+    <string name="home_promo_timetable_description">Study Timetable. Plan my week.</string>
 </resources>

@@ -124,6 +124,7 @@ fun SafarNavGraph(
         Routes.HOME,
         Routes.DASHBOARD,
         Routes.STUDY_PLANNER,
+        Routes.REVISION_PLANNER,
         Routes.FOCUS_SHIELD,
         Routes.NISHTHA,
         Routes.ANALYTICS,
@@ -605,15 +606,48 @@ fun SafarNavGraph(
             )
         }
 
-        composable(Routes.CREATE_REVISION_PLAN) {
-            com.safarparmar.app.ui.studyplanner.revision.RevisionPlanScreen(
+        composable(
+            route = Routes.REVISION_PLANNER_ROUTE,
+            arguments = listOf(
+                navArgument("planId") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("revisionOnly") { type = NavType.BoolType; defaultValue = true },
+            ),
+        ) { entry ->
+            val revisionViewModel: com.safarparmar.app.ui.studyplanner.StudyPlannerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+            val refreshPlans by entry.savedStateHandle.getStateFlow("refreshRevisionPlans", false).collectAsStateWithLifecycle()
+            LaunchedEffect(refreshPlans) {
+                if (refreshPlans) {
+                    entry.savedStateHandle["refreshRevisionPlans"] = false
+                    revisionViewModel.refreshPlans()
+                }
+            }
+            com.safarparmar.app.ui.studyplanner.revision.RevisionPlannerScreen(
+                viewModel = revisionViewModel,
+                planId = entry.arguments?.getString("planId"),
+                dark = isDarkTheme,
                 onBack = ::safeBack,
-                onSaved = { planId ->
-                    navController.navigate("${Routes.STUDY_PLANNER}?planId=$planId&showDailyTodoSetup=false") {
-                        popUpTo(Routes.CREATE_REVISION_PLAN) { inclusive = true }
-                    }
-                },
+                onOpenPlan = { navController.navigate(Routes.revisionPlan(it)) },
+                onChooseExam = { navigate("${Routes.CREATE_REVISION_PLAN}/${it.routeKey}") },
             )
+        }
+
+        composable("${Routes.CREATE_REVISION_PLAN}/{ntpcExam}") { entry ->
+            val exam = com.safarparmar.app.ui.studyplanner.revision.NtpcRevisionExam.entries
+                .firstOrNull { it.routeKey == entry.arguments?.getString("ntpcExam") }
+            if (exam == null || !com.safarparmar.app.ui.studyplanner.revision.RrbRevisionWindow.isOpen(exam)) {
+                LaunchedEffect(Unit) { safeBack() }
+            } else {
+                com.safarparmar.app.ui.studyplanner.revision.RevisionPlanScreen(
+                    ntpcExam = exam,
+                    onBack = ::safeBack,
+                    onSaved = { planId ->
+                        navController.previousBackStackEntry?.savedStateHandle?.set("refreshRevisionPlans", true)
+                        navController.navigate(Routes.revisionPlan(planId)) {
+                            popUpTo(entry.destination.id) { inclusive = true }
+                        }
+                    },
+                )
+            }
         }
 
         composable(

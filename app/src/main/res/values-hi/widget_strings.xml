@@ -32,12 +32,12 @@
     <string name="widget_bento_shield_off">तैयार</string>
     <string name="widget_bento_shield_saved">%1$s सुरक्षित</string>
     <string name="widget_bento_shield_ready">कवच चालू करें</string>
-    <string name="widget_bento_all_goals_done">सभी लक्ष्य पूरे! 🎉</string>
+    <string name="widget_bento_all_goals_done">सभी लक्ष्य पूरे!</string>
     <string name="widget_bento_add_goal">आज का लक्ष्य जोड़ें</string>
-    <string name="widget_bento_action_focus">⏱️ एकाग्र</string>
-    <string name="widget_bento_action_kavach">🛡️ कवच</string>
-    <string name="widget_bento_action_goals">📋 लक्ष्य</string>
-    <string name="widget_bento_action_planner">📅 प्लानर</string>
+    <string name="widget_bento_action_focus">एकाग्र</string>
+    <string name="widget_bento_action_kavach">कवच</string>
+    <string name="widget_bento_action_goals">लक्ष्य</string>
+    <string name="widget_bento_action_planner">प्लानर</string>
     <string name="widget_bento_streak">%1$d दिन</string>
     <string name="widget_bento_greeting">%1$s · Safar</string>
 </resources>

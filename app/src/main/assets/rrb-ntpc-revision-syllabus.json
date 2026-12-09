@@ -1,0 +1,1329 @@
+{
+  "id": "rrb-ntpc-atomic-syllabus",
+  "name": "RRB NTPC Atomic Syllabus Tracker",
+  "examBody": "Railway Recruitment Board",
+  "category": "Railways",
+  "description": "Granular atomic syllabus tracker for RRB NTPC covering Mathematics, General Intelligence and Reasoning, and General Awareness.",
+  "estimatedTopics": 582,
+  "recommendedDailyGoal": 4,
+  "tags": [
+    "RRB",
+    "NTPC",
+    "Railways",
+    "Mathematics",
+    "Reasoning",
+    "General Awareness",
+    "Government Exams"
+  ],
+  "subjects": [
+    {
+      "name": "Mathematics",
+      "color": "#f59e0b",
+      "chapters": [
+        {
+          "name": "Number System",
+          "topics": [
+            "Classification of Numbers (Real, Imaginary, Rational & Decimals)",
+            "Classification of Numbers (Integers, Even, Odd, Primes & Co-Primes)",
+            "Recurring decimal to fraction conversion (Vinculum Bar)",
+            "Prime factorization",
+            "Number of factors / divisors (Total & Prime Factors)",
+            "Number of factors / divisors (Odd & Even Factors)",
+            "Sum of factors",
+            "Factorial & Number of Zeroes",
+            "Divisibility Rules (Powers of 2 & 5, Digital Sum of 3 & 9)",
+            "Divisibility Rules (Prime Rules for 7, 11 & 13)",
+            "Divisibility Rules (Composite Numbers 72, 88 & 99)",
+            "Divisibility Rules (Finding Missing Digits x & y)",
+            "Divisibility of Expressions",
+            "Reversing the digits of a 2 or 3 digit No.",
+            "Unit digit & Cyclicity / Repetition of Power",
+            "Remainder",
+            "Remainder Cyclicity (when M^n is divided by any no.) & totient method",
+            "Chinese remainder theorem & Advanced Theorems (Fermat & Euler)",
+            "Successive remainder & Misc. Questions"
+          ]
+        },
+        {
+          "name": "HCF & LCM",
+          "topics": [
+            "LCM (3 Methods) & (LCM × n + R)",
+            "Same positive / negative Remainders (LCM × n - R)",
+            "Application of LCM (bells ring together type Ques)",
+            "Methods of finding HCF, LCM & HCF of fractions",
+            "Greatest no. leaving same Remainder",
+            "Misc ques ( HCF × LCM of a & b = a × b )"
+          ]
+        },
+        {
+          "name": "Percentage",
+          "topics": [
+            "Percentage basic concepts (Fraction to Percentage Equivalents)",
+            "Percentage basic concepts (Multiplying Factors & Percentage Shifts)",
+            "Questions on basics of % (Passing & Failing Marks)",
+            "Questions on basics of % (Venn Diagrams Passed & Failed)",
+            "Successive percentage changes",
+            "Effective % change & A = B * C type (Product Constancy & Consumption)",
+            "Effective % change & A = B * C type (Area, Volume & Revenue Changes)",
+            "A = B + C type (including income expenditure ques.)",
+            "Misc. ques (Fresh & Dry Fruit Problems)",
+            "Misc. ques (Taxation & Commission Problems)",
+            "Election based question"
+          ]
+        },
+        {
+          "name": "Simple Interest",
+          "topics": [
+            "Basic understanding & ques based on P, R, T (Standard Formulas)",
+            "Basic understanding & ques based on P, R, T (Variable Rate & Time)",
+            "Multiplying factor based ques. (How many times sum will become)",
+            "Misc. Questions on Simple Interest"
+          ]
+        },
+        {
+          "name": "Compound Interest",
+          "topics": [
+            "Basic understanding (Annual & Fractional Compounding)",
+            "Basic understanding (Half-Yearly & Quarterly Compounding)",
+            "Tree Method",
+            "How many times of principal, GP (Principal Multipliers in N Years)",
+            "How many times of principal, GP (Equal Ratio Growth Intervals)",
+            "D2 & (SI & CI difference for 2 Years)",
+            "D3 & (SI & CI difference for 3 Years)"
+          ]
+        },
+        {
+          "name": "Installments",
+          "topics": [
+            "CI installments",
+            "SI installments including finding rate of installments"
+          ]
+        },
+        {
+          "name": "Profit & Loss",
+          "topics": [
+            "Basic understanding including Unitary method (CP, SP & Basic P/L)",
+            "Change in P/L due to change in SP",
+            "Same SP or CP",
+            "SP/CP questions & P/L in terms of SP & CP",
+            "Cheating ways using small weight & impurities",
+            "Misc. Questions (Combined Transactions & Lots)",
+            "Misc. Questions (Advanced Profit & Loss Variations)"
+          ]
+        },
+        {
+          "name": "Discount",
+          "topics": [
+            "SP, CP, MP basic questions (Markup Percentage & Profit)",
+            "SP, CP, MP basic questions (Relation between CP, MP & SP)",
+            "SP, CP, MP basic questions (Cash Discount & Trade Margins)",
+            "Successive discount",
+            "Giving items free",
+            "Misc. Questions on Discount"
+          ]
+        },
+        {
+          "name": "Ratio & Proportion",
+          "topics": [
+            "Ratio Basic understanding (Simplification & Sub-Duplicate)",
+            "Ratio Basic understanding (Cross Multiplication Method)",
+            "Merging Ratios",
+            "Initial and final ratios (Addition & Subtraction Shifts)",
+            "Initial and final ratios (Income, Expenditure & Savings)",
+            "Product & division of Ratios",
+            "Proportion",
+            "Variation",
+            "Misc. Questions (including Coins)"
+          ]
+        },
+        {
+          "name": "Partnership",
+          "topics": [
+            "Basic understanding (Profit Proportional to Capital & Time)",
+            "Misc. ques (Working & Sleeping Partners)"
+          ]
+        },
+        {
+          "name": "Average",
+          "topics": [
+            "Average Basics",
+            "Effect on Average due to Addition & Removal",
+            "Effect on Average due to Replacement",
+            "Problems on Ages",
+            "Impact on Average by change in number",
+            "Average when number in AP (Consecutive Numbers & Series)",
+            "Average when number in AP (Symmetric Terms & Middle Value)",
+            "Deviation from Average",
+            "Misc. question (Batting & Bowling Averages)",
+            "Misc. question (Temperature & Group Spending)"
+          ]
+        },
+        {
+          "name": "Mixture & Alligation",
+          "topics": [
+            "Weighted Average",
+            "Alligation",
+            "Cases of mixing different quantities",
+            "Misc. Question (Population Increase & Animal Heads/Legs)",
+            "Misc. Question (Repeated Removal & Replacement of Liquids)"
+          ]
+        },
+        {
+          "name": "Time & Work",
+          "topics": [
+            "LCM method (Basic Work & Rate Calculations)",
+            "LCM method (Ques of Pipe & Cistern)",
+            "Efficiency (Ques of Pipe & Cistern)",
+            "Work and wages (including tank capacity)",
+            "MDH formula",
+            "Work in Men-days units (Men, Women & Boys Equivalence)",
+            "Work in Men-days units (Leaving & Joining Midway)",
+            "Misc. questions and standard result (Ques of Pipe & Cistern)"
+          ]
+        },
+        {
+          "name": "Time, Speed & Distance",
+          "topics": [
+            "Formula and Unit conversion",
+            "Relation between Time, Speed & Distance (Constant Distance)",
+            "Relation between Time, Speed & Distance (Constant Time)",
+            "Speed & Time plus minus",
+            "Average speed",
+            "Relative speed",
+            "Problems on trains",
+            "Boat & Stream",
+            "Races (Linear Races & Head Starts)",
+            "Races (Circular Tracks & Meeting Points)",
+            "Misc. (Bus Stoppage Time Calculations)",
+            "Misc. (Escalators & Moving Walkways)"
+          ]
+        },
+        {
+          "name": "Algebra",
+          "topics": [
+            "Square identities in 2 variables (a+b)^2 & (a-b)^2",
+            "Square identities in 2 variables (Difference of Squares a^2 - b^2)",
+            "Squaring and adding & Completing the square",
+            "Cube identities in 2 variables (Sum & Difference of Cubes a^3 ± b^3)",
+            "Cube identities in 2 variables (Cube of Binomial (a±b)^3)",
+            "Cube identities in 2 variables (Cubic Simplification & Evaluation)",
+            "a^n ± b^n (Factorization for n = 3, 4, 5...)",
+            "a^n ± b^n (Divisibility Properties by a ± b)",
+            "x^4 + x^2 y^2 + y^4 type question",
+            "x^n ± 1/x^n (Reciprocal Squares x^2 + 1/x^2)",
+            "x^n ± 1/x^n (Reciprocal Cubes x^3 ± 1/x^3)",
+            "x^n ± 1/x^n (Reciprocal Higher Powers x^5, x^7)",
+            "x + 1/x special cases",
+            "Sum of squares is equal to zero",
+            "Componendo- Dividendo",
+            "Square identites in 3 variables",
+            "a^3 + b^3 + c^3 - 3abc = 0 when a+b+c = 0 or a=b=c",
+            "All forms of a^3 + b^3 + c^3 - 3abc (Standard Expanded Forms)",
+            "All forms of a^3 + b^3 + c^3 - 3abc (Difference Form with Squares)",
+            "Value putting",
+            "Symmetrical and cyclic expressions",
+            "Maxima and minima",
+            "Rare identies including (a +1) X (b+ 1) and cube of 3 variables",
+            "Misc. questions (Nested Radicals & Surds Algebra)",
+            "Misc. questions (Advanced Algebraic Patterns)"
+          ]
+        },
+        {
+          "name": "Equations",
+          "topics": [
+            "Introduction (Solving Linear equations in 1 & 2 variables)",
+            "Introduction (Solving Linear equations in 3 variables)",
+            "Graphical representation of linear equation & no. of solutions",
+            "Quadratic equation (Roots & Factorization Method)",
+            "Quadratic equation (Sum & product of roots)",
+            "Quadratic equation (Forming Equation from Roots)",
+            "Maximum/Minimum value",
+            "Nature of roots (Discriminant Analysis)",
+            "Nature of roots (conjugate pairs & sign of roots)",
+            "Remainder theorem (Polynomial Evaluation)",
+            "Factor theorem (synthetic and long division)",
+            "Higher Degree equation SoR & PoR"
+          ]
+        },
+        {
+          "name": "AP GP HP",
+          "topics": [
+            "AP understanding & questions",
+            "GP & HP understanding & questions"
+          ]
+        },
+        {
+          "name": "Surds & Indices",
+          "topics": [
+            "Basic formulas (Laws of Indices & Powers)",
+            "Basic formulas (Surds Multiplication & Order)",
+            "Basic formulas (Exponential Equations)",
+            "Comparision of surds (Equalizing Order)",
+            "Comparision of surds (Constant Sum & Product)",
+            "Rationalisation (Monomial & Simple Binomial Surds)",
+            "Rationalisation (Surd Fractions & Telescoping Roots)",
+            "Square root of surd (Binomial Form sqrt(a ± sqrt(b)))",
+            "Square root of surd including (√a + √b + √c)^2"
+          ]
+        },
+        {
+          "name": "Simplification",
+          "topics": [
+            "VBODMAS",
+            "Frequently asked Fixed patterns including, 1/diff[first-last] under root patterns",
+            "Summation series & Comparision of fractions",
+            "Misc. (including addition of multiple fractions)"
+          ]
+        },
+        {
+          "name": "Plane Geometry",
+          "topics": [
+            "Lines & Angles (Complementary, Supplementary & Vertically Opposite)",
+            "Lines & Angles (Parallel Lines, Transversals & Alternate Angles)",
+            "Triangle basic concepts (Types of Triangles & Angle Sum)",
+            "Side angle relation (Sine-Cosine Rule & Projection)",
+            "Pythagoreas theorem (Right Triangles & Triplets)",
+            "Pythagoreas based imp. results (Altitude & Median Squared Relations)",
+            "Possible length of third side of triangle",
+            "Congruency of triangles",
+            "Thales and Mid point theorem",
+            "Similarity of triangles (Criteria & Area Ratio Theorem)",
+            "Special cases of Similar triangles (Right-Angled Altitude Cases)",
+            "Special cases of Similar triangles (Intercepts & Transversal Lines)",
+            "Similarity in RAT due to altitude",
+            "Cross between parallel Lines / Z shape",
+            "Square in a Triangle & Inscribed Figures",
+            "Intersecting chords & Secant Similarity",
+            "Common tangents & Circle-Triangle Configurations",
+            "Centroid (Median) & Area division by median",
+            "Median special results (Apollonius Theorem & Squared Relations)",
+            "Orthocenter (Altitude)",
+            "Incenter (Angle BIC = 90 + A/2 & Inradius)",
+            "Angle Bisector (Internal & External Division Theorem)",
+            "Circumcenter (Angle BOC = 2A & Circumradius)",
+            "Euler Line (Centroid, Orthocenter & Circumcenter)",
+            "Centers of triangle in Right angle triangle",
+            "Centers of triangle in Isosceles",
+            "Centers of triangle in Equilateral triangle",
+            "Inradius, Circumradius & area relation",
+            "Ex radius - area relation",
+            "Quadilateral (Parallelogram Properties & Diagonals)",
+            "Quadilateral (Rectangle & Square Theorems)",
+            "Quadilateral (Rhombus Perpendicular Diagonals)",
+            "Quadilateral (Trapezium & Kite Properties)",
+            "Polygons (Interior & Exterior Angles Sum)",
+            "Polygons (Regular Polygons, Diagonals & Area)",
+            "Introduction of Circle & Chords-length",
+            "Circle Chord & angles (Angle at Center & Circumference)",
+            "Cyclic quadilateral (Opposite Angles Sum 180°)",
+            "Angles btw intersecting chords (Internal & External)",
+            "Alternate segment theorem",
+            "Tangent",
+            "Direct common tangent",
+            "Transversal tangent",
+            "Misc. Theorems & results (Stewart's & Ceva's Theorems)",
+            "Misc. Theorems & results (Advanced Circle & Triangle Problems)"
+          ]
+        },
+        {
+          "name": "Mass Point Geometry",
+          "topics": [
+            "Understanding the concept of MPG"
+          ]
+        },
+        {
+          "name": "Mensuration 2D",
+          "topics": [
+            "Triangle Area & Perimeter",
+            "Area division by base (Proportional Base Areas)",
+            "Area division by median (Median Triangle Partitions)",
+            "Area comparison based on sine rule",
+            "Figures between same parallel lines",
+            "Misc. ques (Inscribed & Overlapping Shaded Areas)",
+            "Misc. ques (Fencing, Boundaries & Unit Costs)",
+            "General Quadilateral & Ptolmey's theorm",
+            "Parallelogram",
+            "Quadrilaterals (Rhombus based questions)",
+            "Quadrilaterals (Rectangle based questions)",
+            "Square including area of path",
+            "Trapezium & Kite including Tangential quadrilateral",
+            "Polygons (Hexagon & Octagon)",
+            "Circle & Ring",
+            "Sector & segment",
+            "Leaf & circle similarity",
+            "Rope tied around circle questions",
+            "Rotating Wheels & Distance Calculations",
+            "Packed Circles (Circles in Polygons & Squares)",
+            "Circle Misc. Questions (Advanced Boundary Problems)",
+            "Maxima & Minima, Sq. inside Sq., triang. Inside triangle"
+          ]
+        },
+        {
+          "name": "Mensuration 3D",
+          "topics": [
+            "Understanding & formula of all the 3D shapes including prism & pyramids",
+            "Cuboid & Cube",
+            "Cuboid & cube (Joined cubes situations)",
+            "Cuboid & cube (Open box volume)",
+            "Cylinder",
+            "Cylinder: Figure scooped out & pipe",
+            "Cone, including Cone forming by a sector",
+            "Spheres & hemispheres",
+            "Hemispherical bowl & Hollow Shells",
+            "Mix Practice (Melting & Recasting Solids)",
+            "Mix Practice (Rise in Water Level in Tanks)",
+            "Tetrahedron, Square Pyramid & Hexagonal Pyramid",
+            "Prism with misc. base eg.swimming pool type ques",
+            "Rolling & Rotating cylinder & cone",
+            "Frustum of cone",
+            "Frustum of other pyramids",
+            "Change in TSA due to cutting (Cylinder & Sphere Cuts)",
+            "Change in TSA due to cutting (Quarter & Sliced Solids)",
+            "Figure inside figure (Inscribed 3D Solids)",
+            "Figure inside figure (Circumscribed 3D Solids)",
+            "Eular Polyhedral formula",
+            "3D Misc. question"
+          ]
+        },
+        {
+          "name": "Trigonometry",
+          "topics": [
+            "Trigonometric ratios",
+            "3 Basic identities (sin^2 + cos^2 = 1 Applications)",
+            "3 Basic identities (sec^2 - tan^2 = 1 & cosec^2 - cot^2 = 1)",
+            "Identites based on reciprocal pair",
+            "Squaring & adding of trigonometric equations",
+            "Sine-cosine value table",
+            "Value putting in Trigonometry",
+            "Trigonometric function (range & graph)",
+            "Complementary function pairs",
+            "Quadrant system",
+            "Sum to product & product to sum formulas",
+            "tan-cot formulas",
+            "Multiple, Sub-multiple angles",
+            "Imp. Formula & extra results",
+            "Degree-Radian, (theta, arc, radius relation)",
+            "Range of function & Maxima-Minima",
+            "Misc. concepts on Trigonometry"
+          ]
+        },
+        {
+          "name": "Height & Distance",
+          "topics": [
+            "Side ratios in triangle & Practice test",
+            "Terminology & Questions including boat, lake and tree situations",
+            "Misc. Questions (complementary angles h = sqrt(ab))",
+            "Standard results (boat, lake reflection & h cot etc.)"
+          ]
+        },
+        {
+          "name": "Co-ordinate Geometry",
+          "topics": [
+            "Understanding Quadrant, point reflection & distance formula",
+            "Internal- external division",
+            "Slope of line",
+            "Equation of line in diff. Forms (slope point, intercept)",
+            "Triangles & Quadilaterals (area, type of figure)",
+            "Area of enclosed region",
+            "All center of triangle(centroid, circumcenter, orthocenter, incenter)",
+            "Misc. formulas (angle b/w line, foot perpendicular, distance b/w two lines, etc.)"
+          ]
+        },
+        {
+          "name": "Statistics",
+          "topics": [
+            "Ungrouped data",
+            "Grouped data & Formula based question"
+          ]
+        },
+        {
+          "name": "Permutation & Combination",
+          "topics": [
+            "Rule of addition & Multiplication (Fundamental Counting Principles)",
+            "Rule of addition & Multiplication (Word Formations & Restrictions)",
+            "P & C formulas & questions (Linear Permutations)",
+            "P & C formulas & questions (Combinations nCr Selection)",
+            "P & C formulas & questions (Circular Arrangements & Geometry)",
+            "Calculation practice (P & C)"
+          ]
+        },
+        {
+          "name": "Probability",
+          "topics": [
+            "Basics of Probability (Coins, Dice & Cards)",
+            "Rule of addition and multiplication in Probability",
+            "Odds in favour and odds against",
+            "Misc. concept & practice (Set theory & venn diagram)",
+            "Mutually exclusive event & independent events",
+            "Exhaustive events & total probability",
+            "Conditional Probability & Bayes' theorem (reverse probability)"
+          ]
+        },
+        {
+          "name": "Data Interpretation",
+          "topics": [
+            "Table Chart",
+            "Bar Graph",
+            "Pie Chart",
+            "Line Graph",
+            "Caselet DI"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "General Intelligence and Reasoning",
+      "color": "#8b5cf6",
+      "chapters": [
+        {
+          "name": "Verbal & Analytical Reasoning",
+          "topics": [
+            "Analogies (Letter, Number, Word Analogies)",
+            "Alphabetical and Number Series Completion",
+            "Coding and Decoding (Letter, Number, Substitution)",
+            "Mathematical Operations & Symbol Substitution",
+            "Relationships & Blood Relations Test",
+            "Syllogism (Statements and Conclusions)",
+            "Jumbling & Word Formation",
+            "Venn Diagrams & Set Relations",
+            "Data Interpretation and Sufficiency",
+            "Conclusions and Decision Making",
+            "Similarities and Differences / Classification",
+            "Analytical Reasoning & Order/Ranking",
+            "Directions & Distance Sense Test",
+            "Statement - Arguments and Assumptions"
+          ]
+        },
+        {
+          "name": "Non-Verbal Reasoning",
+          "topics": [
+            "Mirror and Water Images",
+            "Paper Folding and Cutting",
+            "Embedded and Hidden Figures",
+            "Figure Completion and Series",
+            "Cubes and Dice (Opposite Faces, Open Dice)",
+            "Counting of Figures (Triangles, Squares, Rectangles)"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "General Science",
+      "color": "#10b981",
+      "chapters": [
+        {
+          "name": "Physics: Mechanics, Work & Energy",
+          "topics": [
+            "Units and Dimensions, Measuring Instruments",
+            "Motion in a Straight Line, Velocity, Acceleration & Graphs",
+            "Newton's Laws of Motion, Momentum & Friction",
+            "Work, Kinetic Energy, Potential Energy & Power",
+            "Universal Law of Gravitation, 'g', Mass vs Weight, Free Fall & Escape Velocity"
+          ]
+        },
+        {
+          "name": "Physics: Matter, Heat & Waves",
+          "topics": [
+            "Pressure in Fluids, Archimedes' Principle & Buoyancy",
+            "Heat, Temperature Scales, Thermal Expansion & Modes of Heat Transfer",
+            "Wave Motion, Frequency, Wavelength & Sound Velocity",
+            "Echo, Ultrasound, Sonar & Human Ear Structure"
+          ]
+        },
+        {
+          "name": "Physics: Optics & Electromagnetism",
+          "topics": [
+            "Light Reflection, Plane and Spherical Mirrors (Concave/Convex)",
+            "Light Refraction, Lenses, Power of Lens & Human Eye Defects (Myopia/Hypermetropia)",
+            "Dispersion of Light, Rainbow & Scattering of Light",
+            "Electric Current, Potential Difference, Ohm's Law & Resistance in Series/Parallel",
+            "Heating Effect of Current, Electric Power & Domestic Circuits",
+            "Magnetic Field Lines, Right Hand Thumb Rule & Electromagnetic Induction"
+          ]
+        },
+        {
+          "name": "Chemistry: Matter & Atomic Structure",
+          "topics": [
+            "States of Matter, Physical & Chemical Changes, Solutions, Suspensions & Colloids",
+            "Laws of Chemical Combination, Atoms, Molecules & Mole Concept",
+            "Structure of Atom: Thomson, Rutherford, Bohr Models, Isotopes & Isobars",
+            "Valency, Chemical Formulae Writing & Balancing Chemical Equations"
+          ]
+        },
+        {
+          "name": "Chemistry: Periodic Table & Chemical Reactions",
+          "topics": [
+            "Modern Periodic Table: Groups, Periods & Periodic Trends (Atomic Radius, Valency, Metallic Character)",
+            "Types of Chemical Reactions (Combination, Decomposition, Displacement, Redox)",
+            "Acids, Bases, Indicators & pH Scale Applications in Daily Life",
+            "Salts: Common Salt, Bleaching Powder, Baking Soda, Washing Soda & Plaster of Paris",
+            "Metals and Non-Metals: Physical/Chemical Properties, Reactivity Series & Corrosion Prevention",
+            "Carbon and Its Compounds: Covalent Bonding, Allotropes of Carbon, Hydrocarbons & Functional Groups"
+          ]
+        },
+        {
+          "name": "Biology: Cell, Tissues & Human Physiology",
+          "topics": [
+            "Cell: Structural & Functional Unit of Life, Organelles & Mitosis/Meiosis",
+            "Plant and Animal Tissues (Meristematic, Permanent, Epithelial, Connective, Muscular, Nervous)",
+            "Human Digestive System, Enzymes & Nutrition",
+            "Human Respiratory System & Gas Exchange",
+            "Human Circulatory System: Heart, Blood Groups, Blood Vessels & Lymph",
+            "Human Excretory System: Kidneys, Nephron & Dialysis",
+            "Human Nervous System: Brain, Spinal Cord, Reflex Arc & Sense Organs",
+            "Endocrine System: Hormones & Feedback Mechanisms"
+          ]
+        },
+        {
+          "name": "Biology: Genetics, Diseases & Environment",
+          "topics": [
+            "Plant Physiology: Photosynthesis, Transpiration, Translocation & Plant Hormones",
+            "Reproduction in Plants & Animals, Human Reproductive System",
+            "Heredity, Mendel's Laws & Sex Determination",
+            "Infectious Diseases (Bacterial, Viral, Protozoan, Fungal) & Immunity/Vaccines",
+            "Deficiency Diseases, Balanced Diet, Vitamins & Minerals",
+            "Ecosystem, Food Chains, Ozone Depletion & Waste Management"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "General Awareness - Static GK",
+      "color": "#8b5cf6",
+      "chapters": [
+        {
+          "name": "Ancient History",
+          "topics": [
+            {
+              "name": "Pre-historic period",
+              "size": "big"
+            },
+            {
+              "name": "Stone Age culture",
+              "size": "big"
+            },
+            {
+              "name": "Indus Valley Civilization",
+              "size": "big"
+            },
+            {
+              "name": "Early Vedic age",
+              "size": "big"
+            },
+            {
+              "name": "Later Vedic age",
+              "size": "big"
+            },
+            {
+              "name": "Rise of Jainism",
+              "size": "big"
+            },
+            {
+              "name": "Rise of Buddhism",
+              "size": "big"
+            },
+            {
+              "name": "Mahajanapadas",
+              "size": "big"
+            },
+            {
+              "name": "Rise of Magadha",
+              "size": "big"
+            },
+            {
+              "name": "Maurya Empire: Chandragupta",
+              "size": "big"
+            },
+            {
+              "name": "Maurya Empire: Bindusara",
+              "size": "big"
+            },
+            {
+              "name": "Maurya Empire: Ashoka",
+              "size": "big"
+            },
+            {
+              "name": "Shunga Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Kushan Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Satavahana Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Gupta Empire (The Golden Age)",
+              "size": "big"
+            },
+            {
+              "name": "Harshavardhana",
+              "size": "big"
+            },
+            {
+              "name": "Post-Gupta period",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Medieval History",
+          "topics": [
+            {
+              "name": "Early medieval India",
+              "size": "big"
+            },
+            {
+              "name": "The Rajputs",
+              "size": "big"
+            },
+            {
+              "name": "Delhi Sultanate: Slave Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Delhi Sultanate: Khilji Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Delhi Sultanate: Tughlaq Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Delhi Sultanate: Sayyid Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Delhi Sultanate: Lodi Dynasty",
+              "size": "big"
+            },
+            {
+              "name": "Vijayanagara Empire",
+              "size": "big"
+            },
+            {
+              "name": "Bahmani Kingdom",
+              "size": "big"
+            },
+            {
+              "name": "Bhakti Movement",
+              "size": "big"
+            },
+            {
+              "name": "Sufi Movement",
+              "size": "big"
+            },
+            {
+              "name": "Mughal Empire: Babur to Aurangzeb",
+              "size": "big"
+            },
+            {
+              "name": "Decline of Mughals",
+              "size": "big"
+            },
+            {
+              "name": "Rise of regional powers",
+              "size": "big"
+            },
+            {
+              "name": "Maratha Empire: Shivaji",
+              "size": "big"
+            },
+            {
+              "name": "Maratha Empire: Successors of Shivaji",
+              "size": "big"
+            },
+            {
+              "name": "Advent of Europeans: Portuguese",
+              "size": "big"
+            },
+            {
+              "name": "Advent of Europeans: Dutch",
+              "size": "big"
+            },
+            {
+              "name": "Advent of Europeans: French",
+              "size": "big"
+            },
+            {
+              "name": "Advent of Europeans: British",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Modern History",
+          "topics": [
+            {
+              "name": "Expansion of British power in India",
+              "size": "big"
+            },
+            {
+              "name": "Consolidation of British power in India",
+              "size": "big"
+            },
+            {
+              "name": "Revolt of 1857 causes",
+              "size": "big"
+            },
+            {
+              "name": "Revolt of 1857 consequences",
+              "size": "big"
+            },
+            {
+              "name": "Socio-religious reform movements",
+              "size": "big"
+            },
+            {
+              "name": "Formation of Indian National Congress",
+              "size": "big"
+            },
+            {
+              "name": "Moderate phase (1885-1905)",
+              "size": "big"
+            },
+            {
+              "name": "Extremist phase",
+              "size": "big"
+            },
+            {
+              "name": "Partition of Bengal",
+              "size": "big"
+            },
+            {
+              "name": "Gandhian Era: Non-Cooperation Movement",
+              "size": "big"
+            },
+            {
+              "name": "Gandhian Era: Civil Disobedience Movement",
+              "size": "big"
+            },
+            {
+              "name": "Gandhian Era: Quit India Movement",
+              "size": "big"
+            },
+            {
+              "name": "Revolutionary movements",
+              "size": "big"
+            },
+            {
+              "name": "Indian National Army (Netaji Subhas Chandra Bose)",
+              "size": "big"
+            },
+            {
+              "name": "Freedom movement 1939-1947",
+              "size": "big"
+            },
+            {
+              "name": "Indian Independence",
+              "size": "big"
+            },
+            {
+              "name": "Integration of Princely States (Sardar Patel)",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Physical Geography",
+          "topics": [
+            {
+              "name": "Solar System",
+              "size": "big"
+            },
+            {
+              "name": "Structure of the Earth",
+              "size": "big"
+            },
+            {
+              "name": "Landforms: Mountains",
+              "size": "big"
+            },
+            {
+              "name": "Landforms: Plateaus",
+              "size": "big"
+            },
+            {
+              "name": "Landforms: Plains",
+              "size": "big"
+            },
+            {
+              "name": "Rivers",
+              "size": "big"
+            },
+            {
+              "name": "Lakes",
+              "size": "big"
+            },
+            {
+              "name": "Drainage systems",
+              "size": "big"
+            },
+            {
+              "name": "Climate",
+              "size": "big"
+            },
+            {
+              "name": "Weather",
+              "size": "big"
+            },
+            {
+              "name": "The monsoon system",
+              "size": "big"
+            },
+            {
+              "name": "Oceans",
+              "size": "big"
+            },
+            {
+              "name": "Ocean currents",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Indian Geography",
+          "topics": [
+            {
+              "name": "Physiographic divisions of India",
+              "size": "big"
+            },
+            {
+              "name": "Major Indian rivers",
+              "size": "big"
+            },
+            {
+              "name": "Indian river systems",
+              "size": "big"
+            },
+            {
+              "name": "Climate of India",
+              "size": "big"
+            },
+            {
+              "name": "Soil types of India",
+              "size": "big"
+            },
+            {
+              "name": "Natural vegetation of India",
+              "size": "big"
+            },
+            {
+              "name": "Agriculture in India",
+              "size": "big"
+            },
+            {
+              "name": "Major cropping patterns",
+              "size": "big"
+            },
+            {
+              "name": "Minerals of India",
+              "size": "big"
+            },
+            {
+              "name": "Natural resources of India",
+              "size": "big"
+            },
+            {
+              "name": "Population of India",
+              "size": "big"
+            },
+            {
+              "name": "Census of India",
+              "size": "big"
+            },
+            {
+              "name": "Demography of India",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "World Geography",
+          "topics": [
+            "Continents of the world",
+            "Oceans of the world",
+            "Major mountain ranges",
+            "Deserts",
+            "World climate zones",
+            "Important world geography facts"
+          ]
+        },
+        {
+          "name": "Constitutional Framework",
+          "topics": [
+            "Making of the Constitution",
+            "Constituent Assembly",
+            "Preamble",
+            "Salient features of the Constitution",
+            "Fundamental Rights",
+            "Fundamental Duties",
+            "Directive Principles of State Policy"
+          ]
+        },
+        {
+          "name": "Union & State Government",
+          "topics": [
+            {
+              "name": "President of India and their powers",
+              "size": "big"
+            },
+            {
+              "name": "Vice-President of India and their powers",
+              "size": "big"
+            },
+            {
+              "name": "Prime Minister",
+              "size": "big"
+            },
+            {
+              "name": "Council of Ministers",
+              "size": "big"
+            },
+            {
+              "name": "Parliament: Lok Sabha",
+              "size": "big"
+            },
+            {
+              "name": "Parliament: Rajya Sabha",
+              "size": "big"
+            },
+            {
+              "name": "State Government: Governor",
+              "size": "big"
+            },
+            {
+              "name": "State Government: Chief Minister",
+              "size": "big"
+            },
+            {
+              "name": "State Legislature",
+              "size": "big"
+            },
+            {
+              "name": "Judiciary: Supreme Court",
+              "size": "big"
+            },
+            {
+              "name": "Judiciary: High Courts",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Constitutional & Statutory Bodies",
+          "topics": [
+            "Election Commission of India",
+            "UPSC",
+            "SSC",
+            "Comptroller and Auditor General (CAG)",
+            "Finance Commission",
+            "NITI Aayog",
+            "Panchayati Raj",
+            "Urban Local Bodies"
+          ]
+        },
+        {
+          "name": "Amendments & Special Provisions",
+          "topics": [
+            {
+              "name": "Important Constitutional Amendments",
+              "size": "small"
+            },
+            {
+              "name": "Emergency provisions",
+              "size": "small"
+            },
+            {
+              "name": "Schedules of the Constitution",
+              "size": "small"
+            },
+            {
+              "name": "Articles of the Constitution",
+              "size": "small"
+            }
+          ]
+        },
+        {
+          "name": "Basic Economic Concepts",
+          "topics": [
+            "Microeconomics basics",
+            "Macroeconomics basics",
+            "National Income concepts",
+            "GDP and GNP concepts",
+            "Capitalist economy",
+            "Socialist economy",
+            "Mixed economy"
+          ]
+        },
+        {
+          "name": "Indian Economy",
+          "topics": [
+            "Five-Year Plans",
+            "Planning bodies",
+            "Agriculture sector overview",
+            "Industrial sector overview",
+            "Poverty",
+            "Unemployment",
+            "Inflation",
+            "Union Budget basics",
+            "Fiscal policy"
+          ]
+        },
+        {
+          "name": "Banking & Finance",
+          "topics": [
+            "RBI basics",
+            "Monetary policy basics",
+            "Structure of banking in India",
+            "Financial institutions",
+            "SEBI",
+            "Stock exchange basics"
+          ]
+        },
+        {
+          "name": "Physics",
+          "topics": [
+            {
+              "name": "Units",
+              "size": "big"
+            },
+            {
+              "name": "Measurements",
+              "size": "big"
+            },
+            {
+              "name": "Motion",
+              "size": "big"
+            },
+            {
+              "name": "Force",
+              "size": "big"
+            },
+            {
+              "name": "Newton's laws of motion",
+              "size": "big"
+            },
+            {
+              "name": "Work",
+              "size": "big"
+            },
+            {
+              "name": "Energy",
+              "size": "big"
+            },
+            {
+              "name": "Power",
+              "size": "big"
+            },
+            {
+              "name": "Heat basics",
+              "size": "big"
+            },
+            {
+              "name": "Light basics",
+              "size": "big"
+            },
+            {
+              "name": "Sound basics",
+              "size": "big"
+            },
+            {
+              "name": "Electricity basics",
+              "size": "big"
+            },
+            {
+              "name": "Magnetism basics",
+              "size": "big"
+            }
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "topics": [
+            "States of matter",
+            "Atomic structure",
+            "Periodic table basics",
+            "Acids",
+            "Bases",
+            "Salts",
+            "Chemical reactions basics",
+            "Everyday-life chemistry"
+          ]
+        },
+        {
+          "name": "Biology",
+          "topics": [
+            "Cell structure",
+            "Classification of living organisms",
+            "Human body organ systems",
+            "Plant kingdom basics",
+            "Common diseases",
+            "Nutrition",
+            "Genetics basic concepts"
+          ]
+        },
+        {
+          "name": "Science & Technology (Static)",
+          "topics": [
+            {
+              "name": "Important scientific inventions",
+              "size": "small"
+            },
+            {
+              "name": "Important scientific discoveries",
+              "size": "small"
+            },
+            {
+              "name": "Space technology basics (ISRO milestones)",
+              "size": "small"
+            },
+            {
+              "name": "Defence technology basics",
+              "size": "small"
+            }
+          ]
+        },
+        {
+          "name": "Sports GK",
+          "topics": [
+            {
+              "name": "Major sports tournaments",
+              "size": "small"
+            },
+            {
+              "name": "Major sports trophies",
+              "size": "small"
+            },
+            {
+              "name": "Sports terms",
+              "size": "small"
+            },
+            {
+              "name": "Sports associated countries",
+              "size": "small"
+            },
+            {
+              "name": "Famous sportspersons and static achievements",
+              "size": "small"
+            }
+          ]
+        },
+        {
+          "name": "Art & Culture",
+          "topics": [
+            "Classical dance forms of India",
+            "Folk dance forms of India",
+            "Indian music traditions",
+            "Indian art traditions",
+            "Fairs",
+            "Festivals",
+            "Handicrafts"
+          ]
+        },
+        {
+          "name": "Miscellaneous Static GK",
+          "topics": [
+            "Important books (static)",
+            "Important authors (static)",
+            "Static Awards",
+            "Static Honours",
+            "National symbol: Flag",
+            "National symbol: Anthem",
+            "National symbol: Emblem",
+            "National symbol: Animal and Bird",
+            "Important days (static list)"
+          ]
+        },
+        {
+          "name": "India & the World",
+          "topics": [
+            {
+              "name": "India and neighbouring countries",
+              "size": "small"
+            },
+            {
+              "name": "Major international organisations",
+              "size": "small"
+            },
+            {
+              "name": "India's role in international organisations",
+              "size": "small"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Current Affairs",
+      "color": "#ec4899",
+      "chapters": [
+        {
+          "name": "National Current Affairs",
+          "topics": [
+            "Recent government schemes",
+            "Recent government policies",
+            "Union Budget decisions",
+            "Cabinet decisions",
+            "Key appointments in government bodies",
+            "Key appointments in constitutional bodies",
+            "State election updates",
+            "National election updates"
+          ]
+        },
+        {
+          "name": "International Current Affairs",
+          "topics": [
+            "International summits (G20, SCO, BRICS, UN)",
+            "International conferences",
+            "India's bilateral relations",
+            "India's multilateral relations",
+            "Heads of major international bodies"
+          ]
+        },
+        {
+          "name": "Awards, Books & Sports (Current)",
+          "topics": [
+            "Recent national awards",
+            "Recent international awards",
+            "Recently released notable books",
+            "Recently released notable authors",
+            "Recent sports events",
+            "Recent sports winners",
+            "Recent sports host nations"
+          ]
+        },
+        {
+          "name": "Science, Defence & Economy (Current)",
+          "topics": [
+            "Recent ISRO and space missions",
+            "Recent tech launches",
+            "Recent defence deals",
+            "Recent military exercises",
+            "Recent RBI policy updates",
+            "Recent economic indicators"
+          ]
+        },
+        {
+          "name": "Important Days & Obituaries (Current)",
+          "topics": [
+            {
+              "name": "Recently observed important days",
+              "size": "small"
+            },
+            {
+              "name": "Recently observed important themes",
+              "size": "small"
+            },
+            {
+              "name": "Notable personalities who passed away recently",
+              "size": "small"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

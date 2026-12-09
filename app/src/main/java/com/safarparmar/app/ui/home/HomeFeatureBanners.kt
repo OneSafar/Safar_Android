@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -16,7 +17,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -28,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,7 +45,9 @@ import androidx.compose.ui.unit.dp
 import com.composables.ui.components.ButtonStyle
 import com.composables.ui.components.IconButton
 import com.safarparmar.app.R
+import com.safarparmar.app.performance.LocalMotionPolicy
 import com.safarparmar.app.ui.navigation.Routes
+import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun HomeFeatureBanners(
@@ -137,40 +146,82 @@ internal fun HomeFeatureBanners(
     }
 }
 
-@Composable
-internal fun V5HomeFeatureBanners(onNavigate: (String) -> Unit, modifier: Modifier = Modifier, autoRotate: Boolean = true) {
-    val pager = rememberPagerState(pageCount = { 3 })
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(pager, lifecycle, autoRotate) {
-        if (autoRotate) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (isActive) {
-                delay(5_000L)
-                pager.animateScrollToPage((pager.currentPage + 1) % pager.pageCount)
-            }
-        }
+internal data class HomePromo(
+    val artwork: Int,
+    val description: Int,
+    val route: String,
+)
+
+internal fun homePromos(): List<HomePromo> = buildList {
+    if (ntpcRevisionBannerAudience() != null) {
+        add(HomePromo(R.drawable.home_promo_rrb_ntpc, R.string.home_banner_rrb_ntpc_description, Routes.REVISION_PLANNER))
     }
-    val descriptions = listOf(
-        stringResource(R.string.home_banner_youtube_focus_description),
-        stringResource(R.string.home_banner_habit_tracker_description),
-        stringResource(R.string.home_banner_timetable_description),
+    add(HomePromo(R.drawable.home_promo_youtube_study_mode, R.string.home_promo_youtube_description, Routes.YOUTUBE_STUDY_MODE_V2))
+    add(HomePromo(R.drawable.home_promo_habit_tracker, R.string.home_promo_habit_description, Routes.HABIT_TRACKER))
+    add(HomePromo(R.drawable.home_promo_timetable, R.string.home_promo_timetable_description, Routes.TIMETABLE))
+}
+
+@Composable
+internal fun HomePromoBanner(promo: HomePromo, onNavigate: (String) -> Unit) {
+    val description = stringResource(promo.description)
+    Image(
+        painter = painterResource(promo.artwork),
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = Modifier.fillMaxSize()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button) { onNavigate(promo.route) }
+            .semantics { contentDescription = description },
     )
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(
-            state = pager,
-            userScrollEnabled = true,
-            pageSpacing = 12.dp,
-            modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().testTag("home-promo-carousel"),
-        ) { page ->
-            Image(
-                painter = painterResource(when (page) { 0 -> R.drawable.home_banner_youtube_focus; 1 -> R.drawable.home_banner_habit_tracker; else -> R.drawable.home_banner_timetable }),
-                contentDescription = descriptions[page],
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().aspectRatio(3f)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button) {
-                        onNavigate(when (page) { 0 -> Routes.YOUTUBE_STUDY_MODE_V2; 1 -> Routes.HABIT_TRACKER; else -> Routes.TIMETABLE })
-                    },
-            )
+}
+
+@Composable
+internal fun V5HomeFeatureBanners(
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    autoRotate: Boolean = true,
+) {
+    val promos = homePromos()
+    val pager = rememberPagerState(pageCount = { promos.size })
+    var visible by remember { mutableStateOf(false) }
+    RotateHomeFeatureBanners(pager, visible, promos.first().route == Routes.REVISION_PLANNER, autoRotate)
+    HorizontalPager(
+        state = pager,
+        pageSpacing = 12.dp,
+        modifier = modifier.widthIn(max = 600.dp).fillMaxWidth().aspectRatio(3f)
+            .testTag("home-promo-carousel")
+            .onVisibilityChanged(minFractionVisible = 0.65f) { visible = it },
+    ) { page ->
+        HomePromoBanner(promos[page], onNavigate)
+    }
+}
+
+@Composable
+internal fun RotateHomeFeatureBanners(
+    pager: PagerState,
+    visible: Boolean,
+    revisionFirst: Boolean,
+    enabled: Boolean = true,
+    defaultDwellMillis: Long = 5_000L,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val animate = LocalMotionPolicy.current.animationsEnabled
+    val page = pager.settledPage
+    LaunchedEffect(pager, lifecycle, visible, revisionFirst, enabled, animate, page, defaultDwellMillis) {
+        if (!visible || !enabled || !animate) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (isActive && pager.pageCount > 1) {
+                snapshotFlow { pager.isScrollInProgress }.first { scrolling -> !scrolling }
+                val dwell = when {
+                    revisionFirst && page == 0 -> 5_000L
+                    revisionFirst -> 4_000L
+                    else -> defaultDwellMillis
+                }
+                delay(dwell)
+                if (!pager.isScrollInProgress && pager.settledPage == page) {
+                    pager.animateScrollToPage((page + 1) % pager.pageCount)
+                }
+            }
         }
     }
 }

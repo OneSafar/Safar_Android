@@ -57,13 +57,11 @@ class KavachContentDeviceTest {
             }
             runBlocking {
                 repo.setContentRule(KavachContentFeature.INSTAGRAM_REELS, enabled = true, acceptDisclosure = true)
-                repo.setContentRule(KavachContentFeature.WEBSITES, enabled = true, acceptDisclosure = true)
-                repo.addBlockedDomain("instagram.com")
             }
             try {
                 runBlocking {
                     withTimeout(5_000) {
-                        repo.contentRules.first { rules -> KavachContentFeature.entries.all(rules::canInspect) }
+                        repo.contentRules.first { rules -> rules.canInspect(KavachContentFeature.INSTAGRAM_REELS) }
                     }
                 }
 
@@ -72,40 +70,13 @@ class KavachContentDeviceTest {
                 val reelsStarted = SystemClock.elapsedRealtime()
                 await("Reels block sheet") { hasLabel(context.getString(R.string.kavach_reels_blocked)) }
                 Log.i("SafarContentSmoke", "Reels sheet observed ${SystemClock.elapsedRealtime() - reelsStarted} ms after tap")
-                click(R.string.kavach_leave_reels)
-                SystemClock.sleep(500)
-                await("Reels exit or fallback") {
-                    nodes().any { it.packageName?.toString() == "com.instagram.android" &&
-                        it.viewIdResourceName == "com.instagram.android:id/clips_tab" &&
-                        !it.isSelected } ||
-                        hasLabel(context.getString(R.string.kavach_content_return_to_safar))
-                }
-
-                chrome("https://www.google.com/search?q=Instagram")
-                await("Google search result") { nodes().any { it.viewIdResourceName == "com.android.chrome:id/url_bar" } }
-                SystemClock.sleep(1_150)
-                assertFalse(hasLabel(context.getString(R.string.kavach_leave_site)))
-                clickNode("Chrome address bar") { it.viewIdResourceName == "com.android.chrome:id/url_bar" }
-                await("Chrome address editing") {
-                    nodes().firstOrNull { it.viewIdResourceName == "com.android.chrome:id/url_bar" && it.isFocused }
-                        ?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
-                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "instagram.com")
-                        }) == true
-                }
-                SystemClock.sleep(1_150)
-                assertFalse(hasLabel(context.getString(R.string.kavach_leave_site)))
-                shell("input keyevent KEYCODE_BACK")
-
-                val chromeStarted = SystemClock.elapsedRealtime()
-                chrome("https://www.instagram.com/")
-                await("blocked Instagram domain") { hasLabel(context.getString(R.string.kavach_leave_site)) }
-                Log.i("SafarContentSmoke", "Website sheet observed ${SystemClock.elapsedRealtime() - chromeStarted} ms after launch")
-                click(R.string.kavach_leave_site)
-                SystemClock.sleep(500)
-                await("website exit or fallback") {
-                    nodes().any { it.viewIdResourceName == "com.android.chrome:id/url_bar" } ||
-                        nodes().any { it.packageName?.toString() == "com.instagram.android" } ||
-                        hasLabel(context.getString(R.string.kavach_content_return_to_safar))
+                click(R.string.common_ok)
+                await("Instagram Profile or Safar after the Reels exit") {
+                    val foreground = foregroundPackage()
+                    !hasLabel(context.getString(R.string.kavach_reels_blocked)) &&
+                        (foreground == context.packageName || foreground == "com.instagram.android" &&
+                            nodes().any { it.viewIdResourceName == "com.instagram.android:id/profile_tab" &&
+                                (it.isSelected || it.parent?.isSelected == true) })
                 }
 
                 instrumentation.runOnMainSync {
@@ -117,12 +88,58 @@ class KavachContentDeviceTest {
                 instrumentation.runOnMainSync { youtube.setEnabled(false) }
                 runBlocking {
                     repo.setContentRule(KavachContentFeature.INSTAGRAM_REELS, enabled = false, acceptDisclosure = false)
-                    repo.setContentRule(KavachContentFeature.WEBSITES, enabled = false, acceptDisclosure = false)
-                    repo.removeBlockedDomain("instagram.com")
                 }
             }
         }
     }
+
+    @Test fun chromeAllowsListedSitesAndReturnsToSafarForUnlistedSites() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("chromeSmoke") == "true")
+        assertTrue("Enable the Safar accessibility service first", YoutubeStudyV2HealthMonitor.isAccessibilityEnabled(context))
+        await("Safar accessibility connection", timeoutMs = 45_000) {
+            YoutubeStudyV2AccessibilityService.connection.value
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            lateinit var repo: FocusShieldRepository
+            scenario.onActivity { repo = it.focusShieldRepository }
+            val initialRules = runBlocking { repo.contentRules.first() }
+            assumeTrue("Run on a test profile with Chrome blocking off", !initialRules.websitesEnabled)
+            assumeTrue("Run without an existing example.com entry", "example.com" !in initialRules.domains)
+            runBlocking {
+                repo.addAllowedDomain("example.com")
+                repo.setContentRule(KavachContentFeature.WEBSITES, enabled = true, acceptDisclosure = true)
+                withTimeout(5_000) {
+                    repo.contentRules.first { it.canInspect(KavachContentFeature.WEBSITES) && "example.com" in it.domains }
+                }
+            }
+            try {
+                chrome("https://example.com/")
+                await("allowed Chrome address") {
+                    nodes().any { it.viewIdResourceName == "com.android.chrome:id/url_bar" &&
+                        it.text?.toString()?.contains("example.com") == true }
+                }
+                SystemClock.sleep(1_200)
+                assertTrue(foregroundPackage() == "com.android.chrome")
+
+                chrome("https://example.org/")
+                await("return to Safar for unlisted domain") { foregroundPackage() == context.packageName }
+
+                runBlocking {
+                    repo.removeAllowedDomain("example.com")
+                    withTimeout(5_000) { repo.contentRules.first { "example.com" !in it.domains } }
+                }
+                chrome("https://example.com/")
+                await("return to Safar after removing the allowed domain") { foregroundPackage() == context.packageName }
+            } finally {
+                runBlocking {
+                    repo.setContentRule(KavachContentFeature.WEBSITES, enabled = false, acceptDisclosure = false)
+                    repo.removeAllowedDomain("example.com")
+                }
+            }
+        }
+    }
+
+    private fun foregroundPackage() = automation.rootInActiveWindow?.packageName?.toString()
 
     private fun chrome(url: String) = shell("am start -W -a android.intent.action.VIEW -d $url -p com.android.chrome")
 

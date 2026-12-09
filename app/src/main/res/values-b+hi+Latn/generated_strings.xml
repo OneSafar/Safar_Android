@@ -1305,6 +1305,8 @@
     <string name="ekagra_select_tag_color">is tag ke liye rang chunein:</string>
     <string name="ekagra_collapse">chhota karein</string>
     <string name="ekagra_presence_ranked_body">Leaderboard time jaari rakhne ke liye 30 minute ke andar Yes dabayein. Timer chalta rahega.</string>
+    <string name="ekagra_daily_limit_title">Aaj aapne kamaal kar diya!</string>
+    <string name="ekagra_daily_limit_body">Aap aaj 16 ghante padh chuke hain. Humein aapki sehat ki fikr hai, isliye ab thoda aaram karein.</string>
     <string name="live_catch_up">session chhoot gaya? neeche dekhkar poora kar lein</string>
     <string name="live_recordings">Dhyan recordings</string>
     <string name="live_join_community">Safar Dhyan community se judein</string>

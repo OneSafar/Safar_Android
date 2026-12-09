@@ -17,7 +17,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -41,15 +40,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import coil.compose.AsyncImage
 import com.safarparmar.app.R
 import com.safarparmar.app.data.local.SafarDataStore
@@ -57,8 +55,7 @@ import com.safarparmar.app.domain.model.Goal
 import com.safarparmar.app.ui.dashboard.DashboardUiState
 import com.safarparmar.app.ui.navigation.Routes
 import com.safarparmar.app.util.bounceClick
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import androidx.compose.ui.layout.onVisibilityChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -79,83 +76,89 @@ fun HomeScreenTabletDashboard(
     modifier: Modifier = Modifier,
     onAllTools: () -> Unit = {},
 ) {
-    val haptic = LocalHapticFeedback.current
     val canvasBg = if (isDarkTheme) Color(0xFF131316) else Color(0xFFFAF7F2)
-
     val dateFormatted = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(canvasBg)
-            .padding(horizontal = 24.dp)
-            .padding(top = 10.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+    BoxWithConstraints(
+        modifier.fillMaxSize().background(canvasBg).padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
-        // ── 1. Top Bar: Date & Actions (Butterfly, Video, Bell, Avatar) ──
-        TabletTopBar(
-            dateText = dateFormatted,
-            isDarkTheme = isDarkTheme,
-            userName = userName,
-            userAvatar = userAvatar,
-            unreadNotifications = unreadNotifications,
-            onOpenAnnouncements = onOpenAnnouncements,
-            onNavigate = onNavigate,
-            dataStore = dataStore,
-        )
+        val largeText = LocalDensity.current.fontScale > 1.25f
+        val detailed = maxWidth >= 800.dp && maxHeight >= 780.dp && !largeText
+        val gridHeight = when {
+            maxWidth >= 1000.dp -> 265.dp
+            maxWidth >= 720.dp -> 375.dp
+            else -> 485.dp
+        }
+        val showTools = !largeText && maxHeight >= gridHeight + (if (detailed) 625.dp else 290.dp)
+        val bannerHeight = when {
+            detailed -> 168.dp
+            maxHeight < 320.dp -> 112.dp
+            largeText -> 164.dp
+            else -> 132.dp
+        }
 
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
-        ) {
-            // ── 2. Hero Banner: 2-Page Expanded Carousel (Habit Tracker & YouTube Focus) ──
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TabletTopBar(
+                dateText = dateFormatted,
+                isDarkTheme = isDarkTheme,
+                userName = userName,
+                userAvatar = userAvatar,
+                unreadNotifications = unreadNotifications,
+                onOpenAnnouncements = onOpenAnnouncements,
+                onNavigate = onNavigate,
+                dataStore = dataStore,
+            )
             TabletHeroBannersCarousel(
                 isDarkTheme = isDarkTheme,
                 onNavigate = onNavigate,
+                bannerHeight = bannerHeight,
             )
-
-            // Keep both cards readable as the sidebar and window change width.
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                if (maxWidth < 800.dp) {
-                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        TabletTodaysFocusCard(
-                            goals = dashboardUiState.todayGoals, isDarkTheme = isDarkTheme,
-                            onToggleGoal = onToggleGoal, onViewPlan = { onNavigate(Routes.STUDY_PLANNER) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TabletStudyStreakCard(
-                            uiState = dashboardUiState, isDarkTheme = isDarkTheme,
-                            onViewHabitTracker = { onNavigate(Routes.HABIT_TRACKER) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        TabletTodaysFocusCard(
-                            goals = dashboardUiState.todayGoals, isDarkTheme = isDarkTheme,
-                            onToggleGoal = onToggleGoal, onViewPlan = { onNavigate(Routes.STUDY_PLANNER) },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                        TabletStudyStreakCard(
-                            uiState = dashboardUiState, isDarkTheme = isDarkTheme,
-                            onViewHabitTracker = { onNavigate(Routes.HABIT_TRACKER) },
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
+            if (detailed) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    TabletTodaysFocusCard(
+                        goals = dashboardUiState.todayGoals,
+                        isDarkTheme = isDarkTheme,
+                        onToggleGoal = onToggleGoal,
+                        onViewPlan = { onNavigate(Routes.STUDY_PLANNER) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    TabletStudyStreakCard(
+                        uiState = dashboardUiState,
+                        isDarkTheme = isDarkTheme,
+                        onViewHabitTracker = { onNavigate(Routes.HABIT_TRACKER) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onNavigate(Routes.DASHBOARD) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.dashboard_today_goals)) }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = { onNavigate(Routes.HABIT_TRACKER) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.nav_habit_tracker)) }
+                    if (!showTools) {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = onAllTools,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.shabdkosh_all_tools)) }
                     }
                 }
             }
-
-            // ── 4. Modules & Tools: 8 Rounded App Cards in 4x2 Grid ───────
-            TabletModulesAndToolsSection(
-                isDarkTheme = isDarkTheme,
-                onNavigate = onNavigate,
-                onAllTools = onAllTools,
-            )
+            if (showTools) {
+                TabletModulesAndToolsSection(isDarkTheme, onNavigate, onAllTools)
+            } else if (detailed) {
+                androidx.compose.material3.OutlinedButton(onClick = onAllTools, modifier = Modifier.heightIn(min = 48.dp)) {
+                    androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.shabdkosh_all_tools))
+                }
+            }
         }
     }
 }
@@ -595,42 +598,34 @@ private fun TabletYouTubeFocusHeroBanner(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2c. Tablet Hero Banners Carousel (2 full-width pages)
+// 2c. Tablet Hero Banners Carousel
 // ─────────────────────────────────────────────────────────────────────────────
 
 @Composable
 private fun TabletHeroBannersCarousel(
     isDarkTheme: Boolean,
     onNavigate: (String) -> Unit,
+    bannerHeight: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
-    val pagerState = rememberPagerState(pageCount = { 2 })
+    val promos = homePromos()
+    val pagerState = rememberPagerState(pageCount = { promos.size })
     val scope = rememberCoroutineScope()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-
-    LaunchedEffect(pagerState, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (isActive) {
-                delay(6_000L)
-                if (!pagerState.isScrollInProgress) {
-                    pagerState.animateScrollToPage((pagerState.currentPage + 1) % pagerState.pageCount)
-                }
-            }
-        }
-    }
+    var visible by remember { mutableStateOf(false) }
+    RotateHomeFeatureBanners(pagerState, visible, promos.first().route == Routes.REVISION_PLANNER, defaultDwellMillis = 6_000L)
 
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         HorizontalPager(
             state = pagerState,
             pageSpacing = 16.dp,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.widthIn(max = bannerHeight * 3).fillMaxWidth().aspectRatio(3f)
+                .onVisibilityChanged(minFractionVisible = 0.65f) { visible = it },
         ) { page ->
-            ScaledTabletHomeBanner(habitTracker = page == 0, isDarkTheme = isDarkTheme, onNavigate = onNavigate)
+            HomePromoBanner(promos[page], onNavigate)
         }
 
         // Carousel Indicator Controls: < . . >
@@ -656,7 +651,7 @@ private fun TabletHeroBannersCarousel(
                 )
             }
 
-            repeat(2) { pageIndex ->
+            repeat(pagerState.pageCount) { pageIndex ->
                 val isSelected = pagerState.currentPage == pageIndex
                 val dotWidth by animateDpAsState(
                     targetValue = if (isSelected) 22.dp else 8.dp,

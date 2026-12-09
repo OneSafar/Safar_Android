@@ -49,6 +49,9 @@ internal fun TabletPlannerCalendar(
     onToday: () -> Unit,
     actions: PlannerActions,
     onMissedTopics: () -> Unit,
+    onOpenRevisionLog: (() -> Unit)? = null,
+    mutating: Boolean = false,
+    error: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
@@ -134,14 +137,16 @@ internal fun TabletPlannerCalendar(
                                 items = calendar[selectedDay].orEmpty(),
                                 actions = actions,
                                 embedded = true,
+                                mutating = mutating,
+                                error = error,
                                 modifier = Modifier.weight(1f).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp),
                             )
                         }
                         HorizontalDivider(color = PlannerFlatColors.BorderSoft)
                         // Keep both existing calendar actions reachable without scrolling the month.
                         Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                            TextButton(onClick = actions::openRevisionTopics, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.planner_view_revision_topics))
+                            TextButton(onClick = onOpenRevisionLog ?: actions::openRevisionTopics, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(if (onOpenRevisionLog == null) R.string.planner_view_revision_topics else R.string.revision_plan_log))
                             }
                             TextButton(onClick = onMissedTopics, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.planner_view_missed_topics), color = scheme.error)

@@ -2092,6 +2092,8 @@
     <string name="common_open_menu">मेन्यू खोलें</string>
     <string name="ekagra_presence_question">अभी भी पढ़ रहे हैं?</string>
     <string name="ekagra_presence_ranked_body">लीडरबोर्ड का समय जारी रखने के लिए 30 मिनट के भीतर हाँ दबाएँ। आपका टाइमर चलता रहेगा।</string>
+    <string name="ekagra_daily_limit_title">आज आपने कमाल कर दिया!</string>
+    <string name="ekagra_daily_limit_body">आप आज 16 घंटे पढ़ चुके हैं। हमें आपकी सेहत की फ़िक्र है, इसलिए अब थोड़ा आराम करें।</string>
     <string name="ekagra_presence_confirm_body">आपकी पुष्टि तक टाइमर रुका रहेगा।</string>
     <string name="ekagra_timer_paused">एकाग्र टाइमर रुक गया</string>
     <string name="ekagra_presence_missed_body">आपका चेक-इन छूट गया। तैयार हों तो इसी सेशन को दोबारा शुरू करें।</string>

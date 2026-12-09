@@ -90,48 +90,15 @@ class SafarBentoWidget : AppWidgetProvider() {
             views.setViewVisibility(R.id.bento_content, if (value == null) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.bento_sign_in, if (value == null) View.VISIBLE else View.GONE)
 
-            // Header Greeting & Title
-            val title = if (!snapshot?.userName.isNullOrBlank()) {
-                context.getString(R.string.widget_bento_greeting, snapshot.userName)
-            } else {
-                context.getString(R.string.widget_bento_title)
-            }
-            views.setTextViewText(R.id.bento_title, title)
-
-            // Streak Badge
-            val streak = snapshot?.streakDays ?: 0
-            if (streak > 0) {
-                views.setViewVisibility(R.id.bento_streak_pill, View.VISIBLE)
-                views.setTextViewText(R.id.bento_streak_text, "🔥 " + context.getString(R.string.widget_bento_streak, streak))
-            } else {
-                views.setViewVisibility(R.id.bento_streak_pill, View.GONE)
-            }
-
-            // Focus Hub
-            val focusSeconds = snapshot?.focusSeconds
-            views.setTextViewText(R.id.bento_focus_time, duration(context, focusSeconds))
-            if (focusSeconds != null && focusSeconds > 0) {
-                views.setTextViewText(R.id.bento_focus_sub, context.getString(R.string.widget_bento_focus_target, 5))
-                val pct = ((focusSeconds.toFloat() / (5 * 3600f)) * 100f).toInt().coerceIn(0, 100)
-                views.setProgressBar(R.id.bento_focus_progress, 100, pct, false)
-            } else {
-                views.setTextViewText(R.id.bento_focus_sub, context.getString(R.string.widget_bento_focus_empty))
-                views.setProgressBar(R.id.bento_focus_progress, 100, 0, false)
-            }
-
-            // Kavach Shield Hub
-            val isShieldOn = snapshot?.kavachUsed == true
-            if (isShieldOn) {
-                views.setTextViewText(R.id.bento_kavach_status, context.getString(R.string.widget_bento_shield_on))
-                views.setTextViewText(
-                    R.id.bento_kavach_sub,
-                    context.getString(R.string.widget_bento_shield_saved, duration(context, snapshot.protectedSeconds)),
-                )
-                views.setTextViewText(R.id.bento_kavach_indicator, "🛡️ " + context.getString(R.string.widget_bento_shield_on))
-            } else {
-                views.setTextViewText(R.id.bento_kavach_status, context.getString(R.string.widget_bento_shield_off))
-                views.setTextViewText(R.id.bento_kavach_sub, context.getString(R.string.widget_bento_shield_ready))
-                views.setTextViewText(R.id.bento_kavach_indicator, "🛡️ " + context.getString(R.string.widget_bento_shield_off))
+            views.setTextViewText(R.id.bento_focus_time, duration(context, snapshot?.focusSeconds))
+            val shieldLabel = context.getString(
+                if (snapshot?.kavachUsed == true) R.string.widget_bento_shield_on else R.string.widget_bento_shield_off,
+            )
+            views.setTextViewText(R.id.bento_kavach_status, if (snapshot != null) shieldLabel else "—")
+            if (snapshot?.kavachUsed == true) {
+                views.setContentDescription(R.id.bento_kavach_card, context.getString(
+                    R.string.widget_bento_shield_saved, duration(context, snapshot.protectedSeconds),
+                ))
             }
 
             // Priority Goal Card
@@ -146,7 +113,8 @@ class SafarBentoWidget : AppWidgetProvider() {
                 else -> context.getString(R.string.widget_bento_add_goal)
             }
             views.setTextViewText(R.id.bento_goal_title, goalText)
-            views.setTextViewText(R.id.bento_goal_count, if (total > 0) "$completed/$total" else "—")
+            views.setImageViewBitmap(R.id.bento_goal_ring, SafarTodayWidget.goalRing(context, completed, total))
+            views.setTextViewText(R.id.bento_goal_count, SafarTodayWidget.goalFraction(context, completed, total))
 
             // Status / Last Updated Info
             val status = when {

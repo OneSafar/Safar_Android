@@ -40,17 +40,27 @@ class ShabdkoshJourneyTest {
         compose.setContent {
             SafarTheme(darkTheme = true) {
                 var open by remember { mutableStateOf(false) }
+                var showTools by remember { mutableStateOf(false) }
                 PlumPhoneHome(
                     isDarkTheme = true,
                     onNavigate = { if (it == SHABDKOSH_TOOL) open = true },
                     onMenu = {},
                     autoRotateCarousels = false,
+                    onAllTools = { showTools = true },
                     actions = {},
+                )
+                if (showTools) AllToolsSheet(
+                    onDismiss = { showTools = false },
+                    onNavigate = { route -> showTools = false; open = route == SHABDKOSH_TOOL },
                 )
                 if (open) ShabdkoshSheet(onDismiss = { open = false }, onPostInMehfil = { shared = it }, viewModel = model)
             }
         }
-        compose.onNodeWithText("Shabdkosh").performScrollTo().performClick()
+        if (compose.onAllNodesWithText("Shabdkosh").fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithText("Your tools").performClick()
+            compose.onNodeWithTag("home-all-tools-list").performScrollToNode(hasText("Shabdkosh"))
+        }
+        compose.onNodeWithText("Shabdkosh").performClick()
         compose.onNodeWithText("128 of 352 votes").assertExists()
         compose.onNodeWithText("Concise").performScrollTo().performClick()
         compose.onNodeWithText("Vote for Concise").performScrollTo().performClick()
@@ -92,9 +102,11 @@ class ShabdkoshJourneyTest {
                 }
             }
         }
-        compose.onNodeWithText("Shabdkosh").performScrollTo().performClick()
+        compose.onNodeWithText("All tools").performClick()
+        compose.onNodeWithTag("home-all-tools-list").performScrollToNode(hasText("Shabdkosh"))
+        compose.onNodeWithText("Shabdkosh").performClick()
         compose.runOnIdle { assertEquals(SHABDKOSH_TOOL, opened) }
-        compose.onNodeWithText("All tools").performScrollTo().performClick()
+        compose.onNodeWithText("All tools").performClick()
         compose.onNodeWithTag("home-all-tools-list").performScrollToNode(hasText("Leaderboard"))
         compose.onNodeWithText("Leaderboard").performClick()
         compose.runOnIdle { assertEquals(Routes.LEADERBOARD, opened) }

@@ -81,6 +81,7 @@ class TimerService : Service() {
         const val FOCUS_SHIELD_ACTIVE_NOTIFICATION_ID = 1004
         const val PRESENCE_NOTIFICATION_ID = 1005
         const val POMODORO_TRANSITION_NOTIFICATION_ID = 1006
+        private const val DAILY_FOCUS_NOTIFICATION_ID = 1008
         const val ACTION_PLAY_PAUSE = "com.safar.ekagra.ACTION_PLAY_PAUSE"
         const val ACTION_DECLINE_PRESENCE = "com.safar.ekagra.ACTION_DECLINE_PRESENCE"
         const val ACTION_CONFIRM_PRESENCE = "com.safar.ekagra.ACTION_CONFIRM_PRESENCE"
@@ -219,6 +220,9 @@ class TimerService : Service() {
     private var persistenceWriterJob: Job? = null
     private var lastPeriodicStateWriteElapsedMs = 0L
     private val rankedTracker by lazy { RankedFocusTracker(focusApi, scope) }
+    private val dailyFocusReminder by lazy { DailyFocusReminder(this, focusApi, scope, ::showDailyFocusLimit) }
+    private val _dailyFocusLimitVisible = MutableStateFlow(false)
+    internal val dailyFocusLimitVisible: StateFlow<Boolean> = _dailyFocusLimitVisible
     val rankedStatus: StateFlow<RankedFocusStatus> get() = rankedTracker.status
     private var breakActionId: String? = null
     fun currentSessionId(): String? = autoSaveMetadata?.clientSessionId ?: breakActionId
@@ -518,7 +522,11 @@ class TimerService : Service() {
     //    in the background. Never over our own UI. ──────────────────────────────
     private var appInForeground = true
     private var startedActivityCount = 0
-    private var timerSessionActive = false
+    private val _sessionActive = MutableStateFlow(false)
+    internal val sessionActive: StateFlow<Boolean> = _sessionActive
+    private var timerSessionActive: Boolean
+        get() = _sessionActive.value
+        set(value) { _sessionActive.value = value }
 
     private val activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStarted(activity: Activity) {
@@ -664,6 +672,8 @@ class TimerService : Service() {
                     if (timerSessionActive || closingSession) return@collect
                 }
                 signedInUserId = user
+                dailyFocusReminder.setOwner(user)
+                dismissDailyFocusLimit()
                 if (user.isNullOrBlank()) restoredOwner = null
                 recoveryReady = false
                 runCatching {
@@ -1182,6 +1192,7 @@ class TimerService : Service() {
             focusShieldRepository().endQuickUnlockForEkagraResume()
         }
         syncRankedFocus()
+        if (_timerMode.value != TimerMode.BREAK) checkDailyFocusLimit()
         // MediaPlayer setup can do synchronous URI work. Finish it before asking
         // Android to start Kavach's foreground service, whose deadline is short.
         startMusic(currentMusicUrl)
@@ -1247,6 +1258,8 @@ class TimerService : Service() {
 
         if (result.completed) {
             val progress = durableFocusProgress()
+            val nowMs = System.currentTimeMillis()
+            dailyFocusReminder.check(nowMs, progress.actualSeconds, currentSessionId(), result.completedAtMs ?: nowMs)
             _isRunning.value = false
             timerSessionActive = false
             closingSession = true
@@ -1749,6 +1762,31 @@ class TimerService : Service() {
             }
         } finally {
             reconcilingElapsedTime = false
+            if (_isRunning.value && _timerMode.value != TimerMode.BREAK && !destroyingService) {
+                checkDailyFocusLimit()
+            }
+        }
+    }
+
+    private fun checkDailyFocusLimit() {
+        dailyFocusReminder.check(System.currentTimeMillis(), durableFocusProgress().actualSeconds, currentSessionId())
+    }
+
+    internal fun dismissDailyFocusLimit() {
+        _dailyFocusLimitVisible.value = false
+    }
+
+    private fun showDailyFocusLimit() {
+        _dailyFocusLimitVisible.value = true
+        scope.launch {
+            SafarNotificationManager(applicationContext).show(
+                title = getString(R.string.ekagra_daily_limit_title),
+                body = getString(R.string.ekagra_daily_limit_body),
+                channelId = ekagraAlertChannel(),
+                deepLink = "safar://ekagra",
+                notificationId = DAILY_FOCUS_NOTIFICATION_ID,
+                priority = NotificationCompat.PRIORITY_HIGH,
+            )
         }
     }
 

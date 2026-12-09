@@ -26,4 +26,16 @@ class EkagraJournalHistoryTest {
     @Test fun breaksDoNotBecomeFocusTime() {
         assertTrue(mergeJournalHistory(EkagraAnalyticsStats(), listOf(pending.copy(mode = "short"))).focusSessions.isEmpty())
     }
+
+    @Test fun pendingFocusUsesTheRestOfTodaysBudgetAndResetsAtMidnightIst() {
+        val server = EkagraAnalyticsStats(totalFocusMinutes = 950, focusSessions = listOf(
+            EkagraAnalyticsFocusSession(id = "server", endedAt = "2026-09-23T10:20:00Z", actualSeconds = 950 * 60),
+        ))
+        val afterMidnight = pending.copy(clientSessionId = "local-2", endedAt = "2026-09-23T19:00:00Z",
+            actualDurationMinutes = 60, actualDurationSeconds = 3600)
+        val result = mergeJournalHistory(server, listOf(pending, afterMidnight))
+        assertEquals(990, result.totalFocusMinutes)
+        assertEquals(600, result.focusSessions.single { it.id == pending.clientSessionId }.actualSeconds)
+        assertEquals(1800, result.focusSessions.single { it.id == afterMidnight.clientSessionId }.actualSeconds)
+    }
 }

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kavach_block_reels">Instagram Reels block karein</string>
-    <string name="kavach_block_websites">Chrome mein websites block karein</string>
-    <string name="kavach_manage_domains">Blocked domains manage karein</string>
+    <string name="kavach_block_websites">Chrome mein sirf chuni hui sites allow karein</string>
+    <string name="kavach_manage_domains">Allowed websites</string>
     <string name="kavach_content_needs_accessibility">Accessibility chahiye</string>
-    <string name="kavach_no_domains">Websites block karne ke liye ek domain add karein.</string>
+    <string name="kavach_no_domains">List khaali ho to Kavach Chrome ki sabhi websites block karega.</string>
     <string name="kavach_reels_disclosure">Instagram khula ho to Safar Android Accessibility se Reels viewer pehchanta hai. Yeh detection aapke device par hoti hai. Ise yahan ya Android Accessibility settings mein band kar sakte hain.</string>
-    <string name="kavach_websites_disclosure">Safar Android Accessibility se Chrome ke khule tab ka address padhkar use aapke blocked domains se match karta hai. Yeh detection aapke device par hoti hai. Ise yahan ya Android Accessibility settings mein band kar sakte hain.</string>
+    <string name="kavach_websites_disclosure">Safar Android Accessibility se Chrome ke khule tab ko aapki allowed list se milata hai. Site list mein na ho ya verify na ho sake to aap Safar par lautenge. Yeh check aapke device par hota hai. Ise yahan ya Android settings mein band karein.</string>
     <string name="kavach_content_agree">Agree karke on karein</string>
     <string name="kavach_content_cancel">Cancel</string>
     <string name="kavach_content_done">Done</string>
@@ -14,8 +14,8 @@
     <string name="kavach_add_domain">Domain add karein</string>
     <string name="kavach_add_instagram_domain">Instagram add karein</string>
     <string name="kavach_remove_domain">%1$s hataayein</string>
-    <string name="kavach_reels_blocked">Reels se thoda break</string>
-    <string name="kavach_reels_block_body">Aapne filhaal Reels side mein rakhi hain. Aapke messages aur Instagram ke baaki features yahin hain.</string>
+    <string name="kavach_reels_blocked">Reels blocked</string>
+    <string name="kavach_reels_block_body">Instagram ki feed aur messages ab bhi available hain.</string>
     <string name="kavach_leave_reels">Reels se bahar jaayein</string>
     <string name="kavach_website_blocked">%1$s blocked hai</string>
     <string name="kavach_website_block_body">Yeh domain aapki Kavach blocklist mein hai.</string>
@@ -23,4 +23,6 @@
     <string name="kavach_content_return_to_safar">Safar par lautein</string>
     <string name="kavach_content_accessibility_description">Safar Accessibility se aapke chune hue YouTube, Instagram Reels aur Chrome website rules apply karta hai.</string>
     <string name="youtube_focus_turn_on_reminder">Please Focus Mode on karein. Back jaakar Focus Mode on karein.</string>
+    <string name="kavach_reels_go_to_profile">Profile par jaayein</string>
+    <string name="kavach_website_allowlist_notice">Kavach sirf aapki allowed list ki websites kholta hai.</string>
 </resources>

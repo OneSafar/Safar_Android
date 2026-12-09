@@ -54,7 +54,7 @@
     <string name="ekagra_tutorial_end_title">Finish when you are done</string>
     <string name="ekagra_tutorial_end_body">End opens a confirmation before you organize your session. We have advanced the practice timer so no waiting is needed.</string>
     <string name="ekagra_tutorial_end_confirm_title">Confirm the end</string>
-    <string name="ekagra_tutorial_end_confirm_body">Continue ends the timer and opens the session save flow. Cancel lets you keep focusing. Next demonstrates Continue.</string>
+    <string name="ekagra_tutorial_end_confirm_body">Yes ends the timer and opens the save screen. No lets you keep focusing.</string>
     <string name="ekagra_tutorial_save_title">Name and organize your work</string>
     <string name="ekagra_tutorial_save_body">Add an optional session name and subject tag. You can save on its own or link a goal before saving. This example is sample data only.</string>
     <string name="ekagra_tutorial_save_confirm_title">Check before saving</string>
@@ -118,7 +118,7 @@
     <string name="ekagra_tutorial_break_running_instruction">End the break to return to focus.</string>
     <string name="ekagra_tutorial_resumed_instruction">Use Break when you need a rest.</string>
     <string name="ekagra_tutorial_end_instruction">Choose End when your work is finished.</string>
-    <string name="ekagra_tutorial_end_confirm_instruction">Choose Continue to finish the session.</string>
+    <string name="ekagra_tutorial_end_confirm_instruction">Choose Yes to finish the session.</string>
     <string name="ekagra_tutorial_save_instruction">Add a name and tag, then save.</string>
     <string name="ekagra_tutorial_save_confirm_instruction">Check the details, then confirm.</string>
     <string name="ekagra_tutorial_history_instruction">Review your saved focus time here.</string>

@@ -217,6 +217,8 @@ class StudyPlannerViewModel @Inject constructor(
         const val EXTRA_TOPICS_CHAPTER = "Custom"
     }
 
+    private val revisionOnly = savedStateHandle.get<Boolean>("revisionOnly") == true
+
     private val _uiState = MutableStateFlow(StudyPlannerUiState())
     val uiState = _uiState.asStateFlow()
     /** Persisted "active" plan anchor — same red-dot marker the Dashboard uses. */
@@ -277,6 +279,7 @@ class StudyPlannerViewModel @Inject constructor(
         .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
 
     init {
+        if (revisionOnly) initialLandingResolved = true
         refreshPlans()
         // The creation flow owns its template request; the existing-plan screen does not display templates.
         val planId = savedStateHandle.get<String>("planId")
@@ -457,7 +460,7 @@ class StudyPlannerViewModel @Inject constructor(
     override fun refreshPlans() {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, error = null) }
-            launch {
+            if (!revisionOnly) launch {
                 when (val drafts = repo.getSavedSyllabi()) {
                     is Resource.Success -> _uiState.update { it.copy(draftSyllabi = drafts.data.filter { s -> s.isDraft }) }
                     else -> Unit
@@ -465,14 +468,15 @@ class StudyPlannerViewModel @Inject constructor(
             }
             when (val r = repo.listPlans()) {
                 is Resource.Success -> {
-                    _uiState.update { it.copy(plans = r.data, loading = false) }
+                    val plans = r.data.filter { (it.revisionPlan == true) == revisionOnly }
+                    _uiState.update { it.copy(plans = plans, loading = openPlanJob?.isActive == true) }
                     // Existing users should land on their daily plan, rather than the
                     // plan-creation/picker screen. Resolve this only once per feature
                     // visit so closePlan() remains a reliable way to reach the picker.
                     if (!initialLandingResolved) {
                         initialLandingResolved = true
                         if (_uiState.value.selectedPlan == null) {
-                            r.data.firstOrNull()?.let { openPlan(it.id) }
+                            plans.firstOrNull()?.let { openPlan(it.id) }
                         }
                     }
                 }
@@ -519,7 +523,11 @@ class StudyPlannerViewModel @Inject constructor(
             }
             when (val r = repo.getPlan(planId)) {
                 is Resource.Success -> {
-                    dataStore.setPlannerActivePlanId(planId)
+                    if ((r.data.revisionPlan == true) != revisionOnly) {
+                        _uiState.update { it.copy(selectedPlan = null, loading = false, section = PlannerSection.YOUR_EXAMS) }
+                        return@launch
+                    }
+                    if (!revisionOnly) dataStore.setPlannerActivePlanId(planId)
                     val digest = r.data.rolloverDigest
                     val rolloverMessage = digest
                         ?.takeIf { it.movedCount > 0 && it.undoToken.isNotBlank() }
@@ -2040,7 +2048,7 @@ class StudyPlannerViewModel @Inject constructor(
             else -> Unit
         }
         when (val plansResult = repo.listPlans()) {
-            is Resource.Success -> _uiState.update { it.copy(plans = plansResult.data) }
+            is Resource.Success -> _uiState.update { it.copy(plans = plansResult.data.filter { plan -> (plan.revisionPlan == true) == revisionOnly }) }
             else -> Unit
         }
         when (val calendar = repo.getCalendar(planId)) {

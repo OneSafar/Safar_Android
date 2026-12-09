@@ -384,7 +384,10 @@ data class PlanPreviewRequest(
     val revisionPreset: String? = null,
     val today: String? = null,
     val timezone: String? = null,
+    val revisionStudyDates: List<RevisionStudyDateRequest>? = null,
 )
+
+data class RevisionStudyDateRequest(val subject: String, val chapter: String, val topic: String, val date: String)
 
 data class SavedSyllabus(
     val id: String,
@@ -433,6 +436,7 @@ data class PlanPreviewResult(
     val calendarPreview: CalendarMap = emptyMap(),
     val warnings: List<String> = emptyList(),
     val revisionPlan: Boolean? = null,
+    val revisionStudyDatesApplied: Int? = null,
 )
 
 data class PlanPreviewSummary(

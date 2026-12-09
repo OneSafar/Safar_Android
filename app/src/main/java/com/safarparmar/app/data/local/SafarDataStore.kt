@@ -162,8 +162,8 @@ class SafarDataStore @Inject constructor(
         val KAVACH_REELS_ENABLED = booleanPreferencesKey("kavach_reels_enabled")
         val KAVACH_WEBSITES_ENABLED = booleanPreferencesKey("kavach_websites_enabled")
         val KAVACH_REELS_CONSENT = booleanPreferencesKey("kavach_reels_disclosure_v1")
-        val KAVACH_WEBSITES_CONSENT = booleanPreferencesKey("kavach_websites_disclosure_v1")
-        val KAVACH_BLOCKED_DOMAINS = stringSetPreferencesKey("kavach_blocked_domains")
+        val KAVACH_WEBSITES_CONSENT = booleanPreferencesKey("kavach_websites_allowlist_disclosure_v2")
+        val KAVACH_ALLOWED_DOMAINS = stringSetPreferencesKey("kavach_allowed_domains")
         val FOCUS_SHIELD_LAST_BLOCK_COUNT = intPreferencesKey("focus_shield_last_block_count")
         val FOCUS_SHIELD_EMERGENCY_UNLOCKS_PER_SESSION = intPreferencesKey("focus_shield_emergency_unlocks_per_session")
         val FOCUS_SHIELD_EMERGENCY_UNLOCK_SECONDS      = intPreferencesKey("focus_shield_emergency_unlock_seconds")
@@ -443,10 +443,10 @@ class SafarDataStore @Inject constructor(
         .map {
             KavachContentRules(
                 reelsEnabled = it[Keys.KAVACH_REELS_ENABLED] == true,
-                websitesEnabled = it[Keys.KAVACH_WEBSITES_ENABLED] == true,
+                websitesEnabled = it[Keys.KAVACH_WEBSITES_ENABLED] == true && it[Keys.KAVACH_WEBSITES_CONSENT] == true,
                 reelsConsent = it[Keys.KAVACH_REELS_CONSENT] == true,
                 websitesConsent = it[Keys.KAVACH_WEBSITES_CONSENT] == true,
-                domains = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty(),
+                domains = it[Keys.KAVACH_ALLOWED_DOMAINS].orEmpty(),
             )
         }.distinctUntilChanged()
 
@@ -461,13 +461,13 @@ class SafarDataStore @Inject constructor(
         }
     }
 
-    suspend fun addKavachBlockedDomain(input: String) {
+    suspend fun addKavachAllowedDomain(input: String) {
         val host = KavachWebsiteHost.parse(input) ?: return
-        context.dataStore.edit { it[Keys.KAVACH_BLOCKED_DOMAINS] = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty() + host }
+        context.dataStore.edit { it[Keys.KAVACH_ALLOWED_DOMAINS] = it[Keys.KAVACH_ALLOWED_DOMAINS].orEmpty() + host }
     }
 
-    suspend fun removeKavachBlockedDomain(host: String) {
-        context.dataStore.edit { it[Keys.KAVACH_BLOCKED_DOMAINS] = it[Keys.KAVACH_BLOCKED_DOMAINS].orEmpty() - host }
+    suspend fun removeKavachAllowedDomain(host: String) {
+        context.dataStore.edit { it[Keys.KAVACH_ALLOWED_DOMAINS] = it[Keys.KAVACH_ALLOWED_DOMAINS].orEmpty() - host }
     }
 
     val focusShieldScheduleEnabled: Flow<Boolean> = context.dataStore.data

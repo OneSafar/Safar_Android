@@ -35,9 +35,13 @@ fun TextInputDialog(
     initialValue: String = "",
     confirmLabel: String = "Save",
     emptyHint: String = "Please type a name first",
+    validationMessage: (String) -> String? = { null },
     onConfirm: (String) -> Unit,
 ) {
     var text by remember(initialValue) { mutableStateOf(initialValue) }
+    val trimmed = text.trim()
+    val issue = validationMessage(trimmed)
+    val canSave = trimmed.length >= 2 && issue == null
     PlannerDialog(
         onDismissRequest = onDismiss,
         title = title,
@@ -46,12 +50,13 @@ fun TextInputDialog(
                 text,
                 { text = it },
                 label = { Text(label) },
-                supportingText = { if (text.isBlank()) Text(emptyHint) },
+                supportingText = { (issue ?: emptyHint.takeIf { trimmed.isEmpty() })?.let { Text(it) } },
+                isError = issue != null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
-                    onDone = { if (text.trim().length >= 2) onConfirm(text.trim()) },
+                    onDone = { if (canSave) onConfirm(trimmed) },
                 ),
             )
         },
@@ -61,8 +66,8 @@ fun TextInputDialog(
         confirmButton = {
             PlannerDialogAction(
                 text = confirmLabel,
-                onClick = { onConfirm(text.trim()) },
-                enabled = text.trim().length >= 2,
+                onClick = { onConfirm(trimmed) },
+                enabled = canSave,
             )
         },
     )
