@@ -125,12 +125,12 @@ class FocusShieldViewModel @Inject constructor(
         viewModelScope.launch { repo.setContentRule(feature, enabled, acceptDisclosure) }
     }
 
-    fun addBlockedDomain(host: String) {
-        viewModelScope.launch { repo.addBlockedDomain(host) }
+    fun addAllowedDomain(host: String) {
+        viewModelScope.launch { repo.addAllowedDomain(host) }
     }
 
-    fun removeBlockedDomain(host: String) {
-        viewModelScope.launch { repo.removeBlockedDomain(host) }
+    fun removeAllowedDomain(host: String) {
+        viewModelScope.launch { repo.removeAllowedDomain(host) }
     }
 
     init {

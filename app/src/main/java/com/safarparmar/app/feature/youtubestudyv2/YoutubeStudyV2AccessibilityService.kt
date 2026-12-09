@@ -274,7 +274,7 @@ class YoutubeStudyV2AccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        contentMonitor.requestScan()
+        contentMonitor.requestScan(event)
         if (!preferences.enabled.value) {
             return
         }

@@ -54,7 +54,7 @@
     <string name="ekagra_tutorial_end_title">Kaam hone par finish karein</string>
     <string name="ekagra_tutorial_end_body">End se session organize karne se pehle confirmation khulta hai. Practice time aage badha diya hai, wait nahi karna padega.</string>
     <string name="ekagra_tutorial_end_confirm_title">End confirm karein</string>
-    <string name="ekagra_tutorial_end_confirm_body">Continue se timer end hokar save flow khulta hai. Cancel se focus continue karein. Next, Continue dikhayega.</string>
+    <string name="ekagra_tutorial_end_confirm_body">Yes se timer khatam hota hai aur save screen khulti hai. No se focus jaari rakhein.</string>
     <string name="ekagra_tutorial_save_title">Apne kaam ko naam dein</string>
     <string name="ekagra_tutorial_save_body">Optional session name aur subject tag add karein. Alag save karein ya pehle goal link karein. Yeh sirf sample data hai.</string>
     <string name="ekagra_tutorial_save_confirm_title">Save se pehle check karein</string>
@@ -118,7 +118,7 @@
     <string name="ekagra_tutorial_break_running_instruction">Focus par lautne ke liye break end karein.</string>
     <string name="ekagra_tutorial_resumed_instruction">Rest chahiye toh Break chunein.</string>
     <string name="ekagra_tutorial_end_instruction">Kaam finish hone par End chunein.</string>
-    <string name="ekagra_tutorial_end_confirm_instruction">Session finish karne ke liye Continue chunein.</string>
+    <string name="ekagra_tutorial_end_confirm_instruction">Session khatam karne ke liye Yes chunein.</string>
     <string name="ekagra_tutorial_save_instruction">Naam aur tag add karke save karein.</string>
     <string name="ekagra_tutorial_save_confirm_instruction">Details check karke confirm karein.</string>
     <string name="ekagra_tutorial_history_instruction">Apna saved focus time yahan dekhein.</string>

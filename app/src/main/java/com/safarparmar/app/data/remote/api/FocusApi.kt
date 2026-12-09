@@ -21,8 +21,19 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import com.google.gson.annotations.SerializedName
+
+data class DailyFocusBudgetResponse(
+    @SerializedName("dayStartMs") val dayStartMs: Long,
+    @SerializedName("limitSeconds") val limitSeconds: Int,
+    @SerializedName("creditedSeconds") val creditedSeconds: Int,
+    @SerializedName("sessionIds") val sessionIds: Set<String>,
+)
 
 interface FocusApi {
+    @GET("ekagra-sessions/daily-focus-budget")
+    suspend fun getDailyFocusBudget(): Response<DailyFocusBudgetResponse>
+
     @POST("ekagra-sessions/ranked-session")
     suspend fun updateRankedFocus(@Body request: com.safarparmar.app.data.remote.dto.RankedFocusRequest): Response<com.safarparmar.app.data.remote.dto.RankedFocusResponse>
 

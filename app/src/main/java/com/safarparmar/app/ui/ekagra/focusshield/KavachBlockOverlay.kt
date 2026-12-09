@@ -14,6 +14,7 @@ import android.util.TypedValue
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -25,7 +26,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.TextViewCompat
 import com.safarparmar.app.ui.theme.RoyalPurple
-import com.safarparmar.app.ui.theme.RoyalPurpleInk
 import com.safarparmar.app.ui.theme.RoyalPurpleMid
 
 /**
@@ -129,6 +129,8 @@ class KavachBlockOverlay(
         opaqueBackground: Boolean = false,
         /** Show a spinner: the sheet is reporting work in progress, not a final verdict. */
         showProgress: Boolean = false,
+        dismissOnOutsideTap: Boolean = false,
+        dismissOnAction: Boolean = true,
     ) {
         val alreadyShowing: Boolean
         synchronized(stateLock) {
@@ -136,7 +138,7 @@ class KavachBlockOverlay(
             if (!alreadyShowing && !accessibilityOverlay && !FocusShieldPermissionHelper.hasOverlayPermission(context)) return
             content = OverlayContent(
                 title, subtitle, buttonText, onAction, quickUnlockMinutes, classificationOptions, onQuickUnlock,
-                onDismiss, opaqueBackground, showProgress
+                onDismiss, opaqueBackground, showProgress, dismissOnOutsideTap, dismissOnAction,
             )
             currentBlockedPackage = blockedPackage
             currentQuickUnlockOrigin = quickUnlockOrigin
@@ -169,6 +171,13 @@ class KavachBlockOverlay(
     private fun showInternal() {
         if (overlayView != null) return          // guard against race
 
+        val keepSystemNavigation = content.dismissOnOutsideTap
+        val flags = if (keepSystemNavigation) {
+            // The sheet still receives touches, while Android retains navigation focus.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        } else {
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -179,14 +188,14 @@ class KavachBlockOverlay(
             else
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_PHONE,
-            // We WANT the view to receive touches (the button) so we do NOT
-            // set FLAG_NOT_FOCUSABLE.  FLAG_LAYOUT_IN_SCREEN draws behind the
-            // status bar for a truly full-screen scrim.
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            flags,
             PixelFormat.TRANSLUCENT,
         )
         params.gravity = Gravity.CENTER
+        if (keepSystemNavigation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            params.setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.mandatorySystemGestures())
+            params.setFitInsetsIgnoringVisibility(true)
+        }
 
         val view = buildBottomSheetView()
         runCatching { windowManager.addView(view, params) }
@@ -245,12 +254,16 @@ class KavachBlockOverlay(
     }
 
     private fun attachSheetToRoot(uiContext: Context, root: FrameLayout) {
+        root.setOnClickListener {
+            if (content.dismissOnOutsideTap) runPrimaryAction()
+        }
         val density = uiContext.resources.displayMetrics.density
         val dp = { value: Int -> (value * density + 0.5f).toInt() }
 
 
         // ── Bottom sheet card ──
         val sheet = LinearLayout(uiContext).apply {
+            isClickable = content.dismissOnOutsideTap
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             background = GradientDrawable().apply {
@@ -430,11 +443,7 @@ class KavachBlockOverlay(
             }
             isClickable = true
             isFocusable = true
-            setOnClickListener {
-                val action = content.onAction
-                dismiss()
-                action()
-            }
+            setOnClickListener { runPrimaryAction() }
         }
         sheet.addView(
             button,
@@ -523,12 +532,13 @@ class KavachBlockOverlay(
 
         // ── Anchor sheet to bottom with dynamic 3-button vs gesture nav padding ──
         val baseBottomPadding = dp(28)
-        val fallbackNavHeight = if (!isGestureNavigation(context)) getNavigationBarHeight(context) else 0
+        val navigationFitted = content.dismissOnOutsideTap
+        val fallbackNavHeight = if (!navigationFitted && !isGestureNavigation(context)) getNavigationBarHeight(context) else 0
         sheet.setPadding(dp(24), dp(10), dp(24), baseBottomPadding + fallbackNavHeight)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            val bottomInset = if (navBars.bottom > 0) navBars.bottom else fallbackNavHeight
+            val bottomInset = if (navigationFitted) 0 else navBars.bottom.takeIf { it > 0 } ?: fallbackNavHeight
             sheet.setPadding(dp(24), dp(10), dp(24), baseBottomPadding + bottomInset)
             insets
         }
@@ -545,7 +555,7 @@ class KavachBlockOverlay(
 
     /** Opaque blocks hide the content behind them completely; otherwise a 60% black scrim. */
     private fun scrimColor(): Int =
-        if (content.opaqueBackground) RoyalPurpleInk.toArgb() else Color.argb(153, 0, 0, 0)
+        if (content.opaqueBackground) Color.BLACK else Color.argb(153, 0, 0, 0)
 
     private fun isGestureNavigation(ctx: Context): Boolean = runCatching {
         Settings.Secure.getInt(ctx.contentResolver, "navigation_mode", 0) == 2
@@ -567,6 +577,13 @@ class KavachBlockOverlay(
         runCatching { context.startActivity(homeIntent) }
     }
 
+    private fun runPrimaryAction() {
+        if (!isShowing) return
+        val action = content.onAction
+        if (content.dismissOnAction) dismiss()
+        action()
+    }
+
     private data class OverlayContent(
         val title: String,
         val subtitle: String,
@@ -578,5 +595,7 @@ class KavachBlockOverlay(
         val onDismiss: (() -> Unit)? = null,
         val opaqueBackground: Boolean = false,
         val showProgress: Boolean = false,
+        val dismissOnOutsideTap: Boolean = false,
+        val dismissOnAction: Boolean = true,
     )
 }

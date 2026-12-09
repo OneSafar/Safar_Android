@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.safarparmar.app.R
 import com.safarparmar.app.ui.navigation.Routes
+import com.safarparmar.app.ui.studyplanner.revision.NtpcRevisionExam
+import com.safarparmar.app.ui.studyplanner.revision.RrbRevisionWindow
 import androidx.appcompat.app.AppCompatDelegate
 import com.safarparmar.app.ui.components.LanguageSelectionDialog
 import com.safarparmar.app.ui.theme.SafarSemanticColors
@@ -107,6 +109,7 @@ val drawerSections = listOf(
                 Routes.STUDY_PLANNER,
                 requiresPremium = true,
             ),
+            DrawerItem(R.string.revision_planner_nav, Icons.Default.CheckCircle, Routes.REVISION_PLANNER),
             DrawerItem(R.string.module_ekagra, Icons.Default.Timer, Routes.EKAGRA),
             DrawerItem(R.string.nav_habit_tracker, Icons.Default.CheckCircle, Routes.HABIT_TRACKER),
             DrawerItem(R.string.nav_youtube_study_mode, Icons.Default.PlayCircle, Routes.YOUTUBE_STUDY_MODE_V2),
@@ -128,8 +131,7 @@ val drawerSections = listOf(
         icon = Icons.Default.VolunteerActivism,
         items = listOf(
             DrawerItem(R.string.module_nishtha, Icons.Default.SelfImprovement, Routes.NISHTHA),
-            // Calm Centre is held for a later update: label the entry just "Dhyan" until it ships.
-            DrawerItem(if (com.safarparmar.app.ui.calmcentre.CalmCentreFeature.ENABLED) R.string.nav_dhyan_calm_centre else R.string.module_dhyan, Icons.Default.Spa, Routes.DHYAN),
+            DrawerItem(R.string.module_dhyan, Icons.Default.Spa, Routes.DHYAN),
             DrawerItem(R.string.nav_live_sessions, Icons.Default.LiveTv, Routes.LIVE_SESSIONS_ROOT),
             DrawerItem(R.string.module_mehfil, Icons.Default.Groups, Routes.MEHFIL),
             DrawerItem(R.string.nav_study_circle, Icons.Default.GroupWork, Routes.STUDY_CIRCLES),
@@ -320,8 +322,11 @@ private fun LegacySafarDrawer(
 
                     // Section Lists (Study & Productivity, Well-being & Community)
                     drawerSections.forEachIndexed { sIdx, section ->
+                        val visibleItems = section.items.filter {
+                            it.route != Routes.REVISION_PLANNER || NtpcRevisionExam.entries.any { exam -> RrbRevisionWindow.isOpen(exam) }
+                        }
                         val expanded = expandedSections[section.id] == true
-                        val sectionHasSelection = section.items.any { item ->
+                        val sectionHasSelection = visibleItems.any { item ->
                             isDrawerItemSelected(item = item, currentBase = currentBase)
                         }
 
@@ -370,7 +375,7 @@ private fun LegacySafarDrawer(
                                                 .padding(top = 2.dp),
                                             verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
-                                            section.items.forEach { item ->
+                                            visibleItems.forEach { item ->
                                                 DrawerNavRow(
                                                     item            = item,
                                                     currentRoute    = currentRoute,

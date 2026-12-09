@@ -141,6 +141,7 @@ fun EkagraScreen(
     val secondsLeft       by (timerService?.secondsLeft        ?: fallbackSecondsLeft).collectAsStateWithLifecycle()
     val totalSeconds      by (timerService?.totalSeconds       ?: fallbackTotalSeconds).collectAsStateWithLifecycle()
     val timerRunning      by (timerService?.isRunning          ?: fallbackTimerRunning).collectAsStateWithLifecycle()
+    val canEndSession    by (timerService?.sessionActive ?: fallbackTimerRunning).collectAsStateWithLifecycle()
     val timerMode         by (timerService?.timerMode          ?: fallbackTimerMode).collectAsStateWithLifecycle()
     EkagraBackgroundAccessPrompt(
         sessionId = timerService?.currentSessionId(),
@@ -160,6 +161,9 @@ fun EkagraScreen(
     var showKavachActiveSession  by remember { mutableStateOf(false) }
     var showThemeDialog          by remember { mutableStateOf(false) }
     var showEndSessionConfirmDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(canEndSession) {
+        if (!canEndSession) showEndSessionConfirmDialog = false
+    }
     var showAudioLibraryPanel    by remember { mutableStateOf(false) }
     var showOrganizeSheet        by remember { mutableStateOf(false) }
     var showTopicStudySheet      by remember { mutableStateOf(false) }
@@ -754,7 +758,10 @@ fun EkagraScreen(
                         secondsLeft  = secondsLeft,
                         blockedCount = blockedHitCount,
                         onBack       = { showKavachActiveSession = false },
-                        onEndSession = { showKavachActiveSession = false; showEndSessionConfirmDialog = true },
+                        onEndSession = {
+                            showKavachActiveSession = false
+                            showEndSessionConfirmDialog = timerService?.sessionActive?.value == true
+                        },
                     )
                 }
                 else -> {
@@ -764,7 +771,7 @@ fun EkagraScreen(
                             selectedTheme = it
                             showThemeDialog = false
                         }, onDismiss = { showThemeDialog = false })
-                    if (showEndSessionConfirmDialog) {
+                    if (showEndSessionConfirmDialog && canEndSession) {
                         com.safarparmar.app.ui.components.popups.SafarComposablesAlertDialog(
                             visible = true,
                             onDismissRequest = { showEndSessionConfirmDialog = false },
@@ -786,10 +793,10 @@ fun EkagraScreen(
                                 com.composables.ui.components.Button(style = com.composables.ui.components.ButtonStyle.Ghost,
                                     onClick = {
                                         showEndSessionConfirmDialog = false
-                                        endCurrentSession()
+                                        if (timerService?.sessionActive?.value == true) endCurrentSession()
                                     }
                                 ) {
-                                    Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.common_continue), fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.common_yes), fontWeight = FontWeight.Bold)
                                 }
                             },
                             negativeButton= {
@@ -1544,6 +1551,7 @@ fun EkagraScreen(
                                             }
                                         },
                                         canStartBreak = !isBrowsingOtherMode && (timerMode == TimerMode.FOCUS || timerMode == TimerMode.POMODORO) && timerService?.isActive() == true,
+                                        canEndSession = canEndSession,
                                         isBrowsingOtherMode = isBrowsingOtherMode,
                                         activeModeLabel = stringResource(timerMode.labelRes),
                                         onStartBreak  = {
@@ -1551,8 +1559,10 @@ fun EkagraScreen(
                                             timerService?.startBreak(TimerMode.BREAK, breakMinutes * 60)
                                         },
                                         onReset       = {
-                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            showEndSessionConfirmDialog = true
+                                            if (timerService?.sessionActive?.value == true) {
+                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                showEndSessionConfirmDialog = true
+                                            }
                                         },
                                         onGoToDuration = { tabBackStack.select(EkagraNavTab.DURATION) },
                                         shieldState   = shieldState,

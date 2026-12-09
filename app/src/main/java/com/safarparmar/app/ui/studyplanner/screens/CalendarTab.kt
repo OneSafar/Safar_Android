@@ -255,7 +255,22 @@ import java.util.Locale
 import kotlin.math.max
 
 @Composable
-internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: PlannerActions) {
+internal fun CalendarTab(
+    plan: StudyPlan,
+    state: StudyPlannerUiState,
+    actions: PlannerActions,
+    onOpenRevisionLog: (() -> Unit)? = null,
+) {
+    CalendarTabContent(plan, state, actions, onOpenRevisionLog)
+}
+
+@Composable
+private fun CalendarTabContent(
+    plan: StudyPlan,
+    state: StudyPlannerUiState,
+    actions: PlannerActions,
+    onOpenRevisionLog: (() -> Unit)?,
+) {
     val todayK = todayKey()
     var visibleMonthKey by rememberSaveable(plan.id) { mutableStateOf(YearMonth.now().toString()) }
     val visibleMonth = YearMonth.parse(visibleMonthKey)
@@ -285,6 +300,8 @@ internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: P
                 plan = plan,
                 items = state.calendar[day].orEmpty(),
                 actions = actions,
+                mutating = state.mutating,
+                error = state.error,
                 onDismiss = { sheetDay = null },
             )
         }
@@ -302,6 +319,9 @@ internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: P
                     onToday = { visibleMonthKey = YearMonth.now().toString(); sheetDay = todayK },
                     actions = actions,
                     onMissedTopics = { showUnscheduledTopicsScreen = true },
+                    onOpenRevisionLog = onOpenRevisionLog,
+                    mutating = state.mutating,
+                    error = state.error,
                 )
             } else LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -336,9 +356,9 @@ internal fun CalendarTab(plan: StudyPlan, state: StudyPlannerUiState, actions: P
                     Spacer(Modifier.height(10.dp))
                     PlanHairline()
                     CalendarActionRow(
-                        label = stringResource(R.string.planner_view_revision_topics),
+                        label = stringResource(if (onOpenRevisionLog == null) R.string.planner_view_revision_topics else R.string.revision_plan_log),
                         accent = PlannerFlatColors.PrimaryAccent,
-                        onClick = { actions.openRevisionTopics() },
+                        onClick = onOpenRevisionLog ?: actions::openRevisionTopics,
                     )
                     PlanHairline()
                     CalendarActionRow(
@@ -477,6 +497,8 @@ internal fun SelectedDayLogSheet(
     plan: StudyPlan,
     items: List<CalendarTopicItem>,
     actions: PlannerActions,
+    mutating: Boolean,
+    error: String?,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -491,6 +513,8 @@ internal fun SelectedDayLogSheet(
             plan = plan,
             items = items,
             actions = actions,
+            mutating = mutating,
+            error = error,
             modifier = Modifier.fillMaxWidth()
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 600.dp)
@@ -510,12 +534,18 @@ internal fun SelectedDayTargets(
     actions: PlannerActions,
     modifier: Modifier = Modifier,
     embedded: Boolean = false,
+    mutating: Boolean = false,
+    error: String? = null,
 ) {
     val todayK = todayKey()
     val planned = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.PLANNED }
     val done = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.DONE }
     val missed = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.OVERDUE }
     val revisedCount = items.count { calendarTopicStatus(it, dateIso, todayK) == CalendarDateStatus.REVISE }
+    val revisionPlan = plan.revisionPlan == true
+    val firstMoveDate = LocalDate.parse(todayK)
+    val examDate = parsePlannerDate(plan.examDate)
+    val canMove = !revisionPlan || examDate == null || firstMoveDate < examDate
     var changeDateTarget by remember { mutableStateOf<CalendarTopicItem?>(null) }
 
     changeDateTarget?.let { target ->
@@ -525,14 +555,20 @@ internal fun SelectedDayTargets(
                 .toInstant()
                 .toEpochMilli()
         }
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        val datePickerState = if (revisionPlan) {
+            com.safarparmar.app.ui.studyplanner.revision.rememberRevisionDateState(
+                firstMoveDate, parsePlannerDate(dateIso), examDate,
+            )
+        } else rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        val selectedDate = datePickerState.selectedDateMillis?.let {
+            Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+        }
         DatePickerDialog(
             onDismissRequest = { changeDateTarget = null },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            val newDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        selectedDate?.let { newDate ->
                             if (target.status == TopicStatus.REVISION_NEEDED &&
                                 target.revisionReminderDates.orEmpty().any { it.take(10) == dateIso }
                             ) {
@@ -551,6 +587,9 @@ internal fun SelectedDayTargets(
                         }
                         changeDateTarget = null
                     },
+                    enabled = selectedDate != null && (!revisionPlan ||
+                        (!mutating && canMove && selectedDate >= firstMoveDate && selectedDate.toString() != dateIso &&
+                            (examDate == null || selectedDate < examDate))),
                 ) { Text(stringResource(R.string.common_move)) }
             },
             dismissButton = {
@@ -576,6 +615,7 @@ internal fun SelectedDayTargets(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(readableDate(dateIso), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                if (revisionPlan && error != null) Text(error, color = MaterialTheme.colorScheme.error)
 
                 // Day load in effort points vs the daily budget (goal × 2):
                 // "Light day" under budget, "Full day" at/over. Big topics
@@ -637,17 +677,20 @@ internal fun SelectedDayTargets(
             }
         }
 
-        // Compact one-line-per-topic rows: with a full daily goal (e.g. 15
-        // topics/day) the old tall cards (name + subject line + a wrapping row
-        // of action chips each) made this sheet scroll for several screens.
-        // Status is shown as a read-only badge — marking done/revision happens
-        // from the topic's own card, not here — and "Change date" replaces the
-        // old swap-only flow with a real date picker that can move a topic to
-        // any date directly.
         items(items, key = { it.topicId }) { item ->
+            val onToggleDone: ((Boolean) -> Unit)? = if (revisionPlan) { done ->
+                if (item.status == TopicStatus.REVISION_NEEDED) {
+                    if (done) actions.completeRevisionSession(item.topicId, dateIso)
+                } else {
+                    actions.updateTopic(item.topicId, status = if (done) TopicStatus.DONE else TopicStatus.TODO)
+                }
+            } else null
             CompactDayTopicRow(
                 item = item,
                 dateIso = dateIso,
+                canMove = !revisionPlan || (canMove && item.status != TopicStatus.DONE),
+                onToggleDone = onToggleDone,
+                completionEnabled = !mutating,
                 onChangeDate = { changeDateTarget = item },
             )
         }
@@ -676,6 +719,9 @@ private fun DayStatBox(
 private fun CompactDayTopicRow(
     item: CalendarTopicItem,
     dateIso: String,
+    canMove: Boolean,
+    onToggleDone: ((Boolean) -> Unit)?,
+    completionEnabled: Boolean,
     onChangeDate: () -> Unit,
 ) {
     val todayK = todayKey()
@@ -708,8 +754,13 @@ private fun CompactDayTopicRow(
                     .background(topicStatus.color),
             )
             Spacer(Modifier.width(12.dp))
-            CalendarStatusBadge(topicStatus)
-            Spacer(Modifier.width(16.dp))
+            if (onToggleDone == null) {
+                CalendarStatusBadge(topicStatus)
+                Spacer(Modifier.width(16.dp))
+            } else {
+                Checkbox(checked = item.status == TopicStatus.DONE, enabled = completionEnabled, onCheckedChange = onToggleDone,
+                    modifier = Modifier.semantics { contentDescription = item.topicName })
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     item.topicName,
@@ -737,8 +788,19 @@ private fun CompactDayTopicRow(
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            ChangeDatePill(onClick = onChangeDate)
+            if (canMove) {
+                if (onToggleDone == null) {
+                    Spacer(Modifier.width(12.dp))
+                    ChangeDatePill(onClick = onChangeDate)
+                } else {
+                    com.composables.ui.components.IconButton(
+                        onClick = onChangeDate, enabled = completionEnabled, style = com.composables.ui.components.ButtonStyle.Ghost,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(Icons.Default.CalendarMonth, stringResource(R.string.planner_change_date), tint = scheme.primary)
+                    }
+                }
+            }
         }
     }
 }

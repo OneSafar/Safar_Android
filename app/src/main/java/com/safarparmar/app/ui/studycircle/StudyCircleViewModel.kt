@@ -318,20 +318,28 @@ class StudyCircleViewModel @Inject constructor(
     }
 
     fun loadDetail(circleId: String, refresh: Boolean = false) = viewModelScope.launch {
+        if (_detail.value.actionInProgress) return@launch
         _detail.value = _detail.value.copy(loading = !refresh, refreshing = refresh, error = null)
         try {
             val circle = async { timedApiCall("Study Circle") { api.getCircle(circleId) } }
             val board = async { timedApiCall("Leaderboard") { api.getLeaderboard(circleId) } }
             val circleResult = circle.await()
+            if (circleResult is Resource.Success) {
+                _detail.update { current ->
+                    if (current.actionInProgress) current else current.copy(
+                        circle = circleResult.data.circle,
+                        leaderboard = current.leaderboard.takeIf { current.circle?.id == circleId },
+                        loading = false,
+                    )
+                }
+            }
             val boardResult = board.await()
-            if (circleResult is Resource.Success && boardResult is Resource.Success) {
-                _detail.value = StudyCircleDetailState(circle = circleResult.data.circle, leaderboard = boardResult.data)
-            } else {
-                _detail.value = _detail.value.copy(
-                    error = (circleResult as? Resource.Error)?.message
-                        ?: (boardResult as? Resource.Error)?.message
-                        ?: "This Study Circle could not be loaded.",
-                )
+            _detail.update { current ->
+                if (current.actionInProgress) current
+                else if (circleResult is Resource.Error) current.copy(error = circleResult.message)
+                else if (boardResult is Resource.Success && current.circle?.id == circleId) {
+                    current.copy(leaderboard = boardResult.data)
+                } else current
             }
         } finally {
             _detail.value = _detail.value.copy(loading = false, refreshing = false)
@@ -353,12 +361,17 @@ class StudyCircleViewModel @Inject constructor(
         }
     }
 
-    fun leaveCircle(onLeft: () -> Unit) {
+    fun leaveCircle(onLeft: () -> Unit, onError: (String) -> Unit) {
         val circle = _detail.value.circle ?: return
         val circleId = circle.id
         detailAction {
-            when (val result = safeApiCall { api.leaveCircle(circleId) }) {
+            val result = withTimeoutOrNull(REQUEST_TIMEOUT_MS) { safeApiCall { api.leaveCircle(circleId) } }
+            when (result) {
                 is Resource.Success -> {
+                    if (result.data.left != true) {
+                        onError("Could not confirm that you left. Please try again.")
+                        return@detailAction
+                    }
                     _message.value = if (circle.memberCount <= 1) "Circle archived" else "You left the circle"
                     _hub.update { hub ->
                         hub.copy(
@@ -373,8 +386,8 @@ class StudyCircleViewModel @Inject constructor(
                     onLeft()
                     loadHub(refresh = true)
                 }
-                is Resource.Error -> _message.value = result.message
-                else -> Unit
+                is Resource.Error -> onError(result.message)
+                else -> onError("Could not confirm that you left. Please try again.")
             }
         }
     }
@@ -462,6 +475,7 @@ class StudyCircleViewModel @Inject constructor(
     }
 
     private fun detailAction(block: suspend () -> Unit) = viewModelScope.launch {
+        if (_detail.value.actionInProgress) return@launch
         _detail.value = _detail.value.copy(actionInProgress = true)
         try { block() } finally { _detail.value = _detail.value.copy(actionInProgress = false) }
     }

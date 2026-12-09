@@ -1,38 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Light Mode Surfaces (Warm Cream/Parchment palette) -->
-    <color name="widget_background">#FAF8F5</color>
+    <!-- The widgets use Safar’s light palette in every launcher theme. -->
+    <color name="widget_background">#FAF8FF</color>
     <color name="widget_surface">#FFFFFF</color>
-    <color name="widget_surface_subtle">#F4EEFA</color>
-    <color name="widget_surface_kavach">#FFF4EE</color>
-    <color name="widget_surface_dock">#F2EDF7</color>
-
-    <!-- Typography -->
-    <color name="widget_text">#1D1726</color>
-    <color name="widget_secondary">#665D72</color>
-    <color name="widget_tertiary">#8D839B</color>
-
-    <!-- Brand Violet Accents -->
-    <color name="widget_accent">#6B3296</color>
-    <color name="widget_accent_subtle">#8E4BBF</color>
-    <color name="widget_tint">#EFE6F7</color>
-    <color name="widget_divider">#E4DDE9</color>
-    <color name="widget_panel_border">#E2DAE7</color>
-
-    <!-- Kavach Orange / Shield -->
-    <color name="widget_orange">#C2410C</color>
-    <color name="widget_orange_tint">#FBE8DE</color>
-
-    <!-- Success Green / Streaks -->
-    <color name="widget_green">#047857</color>
-    <color name="widget_green_tint">#D1FAE5</color>
-
-    <!-- Planner Blue -->
-    <color name="widget_blue">#1D4ED8</color>
-    <color name="widget_blue_tint">#DBEAFE</color>
-
-    <!-- Existing Aliases for Backward Compatibility -->
-    <color name="widget_focus_surface">#F4EEFA</color>
+    <color name="widget_surface_subtle">#EEE5FD</color>
+    <color name="widget_surface_kavach">#EEE5FD</color>
+    <color name="widget_surface_dock">#EEE5FD</color>
+    <color name="widget_text">#241544</color>
+    <color name="widget_secondary">#635575</color>
+    <color name="widget_tertiary">#635575</color>
+    <color name="widget_accent">#512395</color>
+    <color name="widget_accent_subtle">#512395</color>
+    <color name="widget_tint">#EEE5FD</color>
+    <color name="widget_divider">#D8C8EF</color>
+    <color name="widget_panel_border">#D8C8EF</color>
+    <color name="widget_orange">#512395</color>
+    <color name="widget_orange_tint">#EEE5FD</color>
+    <color name="widget_green">#512395</color>
+    <color name="widget_green_tint">#EEE5FD</color>
+    <color name="widget_blue">#512395</color>
+    <color name="widget_blue_tint">#EEE5FD</color>
+    <color name="widget_focus_surface">#EEE5FD</color>
     <color name="widget_goals_surface">#FFFFFF</color>
-    <color name="widget_progress_track">#EFE8F5</color>
+    <color name="widget_progress_track">#EEE5FD</color>
 </resources>

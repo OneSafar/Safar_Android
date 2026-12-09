@@ -56,23 +56,20 @@ class SafarTodayWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             views.setViewVisibility(R.id.widget_content, if (value == null) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.widget_sign_in, if (value == null) View.VISIBLE else View.GONE)
-            views.setViewVisibility(R.id.widget_kavach, if (snapshot?.kavachUsed == true) View.VISIBLE else View.GONE)
             views.setTextViewText(R.id.widget_focus_value, duration(context, snapshot?.focusSeconds))
-            views.setTextViewText(R.id.widget_kavach_value, duration(context, snapshot?.protectedSeconds))
-            views.setTextViewText(R.id.widget_goal_summary, context.getString(
-                R.string.widget_goal_summary, snapshot?.completed?.toString() ?: "—", snapshot?.pending?.toString() ?: "—",
-            ))
+            val shieldLabel = context.getString(
+                if (snapshot?.kavachUsed == true) R.string.widget_bento_shield_on else R.string.widget_bento_shield_off,
+            )
+            views.setTextViewText(R.id.widget_kavach_value, if (snapshot != null) shieldLabel else "—")
+            if (snapshot?.kavachUsed == true) {
+                views.setContentDescription(R.id.widget_kavach, context.getString(
+                    R.string.widget_bento_shield_saved, duration(context, snapshot.protectedSeconds),
+                ))
+            }
             val completed = snapshot?.completed ?: 0
             val total = completed + (snapshot?.pending ?: 0)
             views.setImageViewBitmap(R.id.widget_goal_ring, goalRing(context, completed, total))
-            views.setTextViewText(R.id.widget_goal_fraction, context.getString(
-                R.string.widget_goal_fraction,
-                snapshot?.completed?.toString() ?: "—",
-                if (snapshot?.completed != null && snapshot.pending != null) total.toString() else "—",
-            ))
-            val percentage = if (total > 0) java.text.NumberFormat.getPercentInstance(context.resources.configuration.locales[0])
-                .format(completed.toDouble() / total) else "—"
-            views.setTextViewText(R.id.widget_goal_percent, percentage)
+            views.setTextViewText(R.id.widget_goal_fraction, goalFraction(context, completed, total))
             val status = when {
                 value == null -> context.getString(R.string.widget_sign_in)
                 snapshot?.stale == true -> context.getString(R.string.widget_stale)
@@ -91,7 +88,7 @@ class SafarTodayWidget : AppWidgetProvider() {
         }
 
         /** RemoteViews cannot host a custom View; send only the small ring bitmap. */
-        private fun goalRing(context: Context, completed: Int, total: Int): android.graphics.Bitmap {
+        internal fun goalRing(context: Context, completed: Int, total: Int): android.graphics.Bitmap {
             val size = 168
             val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
             val canvas = android.graphics.Canvas(bitmap)
@@ -109,6 +106,9 @@ class SafarTodayWidget : AppWidgetProvider() {
             }
             return bitmap
         }
+
+        internal fun goalFraction(context: Context, completed: Int, total: Int): String =
+            if (total > 0) context.getString(R.string.widget_goal_fraction, completed.toString(), total.toString()) else "—"
 
         private fun duration(context: Context, seconds: Long?): String {
             if (seconds == null) return "—"

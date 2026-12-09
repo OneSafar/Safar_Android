@@ -54,7 +54,7 @@
     <string name="ekagra_tutorial_end_title">काम होने पर समाप्त करें</string>
     <string name="ekagra_tutorial_end_body">End से session व्यवस्थित करने से पहले पुष्टि खुलती है। अभ्यास का समय आगे बढ़ा दिया है, इंतज़ार नहीं करना पड़ेगा।</string>
     <string name="ekagra_tutorial_end_confirm_title">समाप्त करने की पुष्टि</string>
-    <string name="ekagra_tutorial_end_confirm_body">Continue से timer खत्म होकर save flow खुलता है। Cancel से पढ़ाई जारी रखें। Next, Continue दिखाएगा।</string>
+    <string name="ekagra_tutorial_end_confirm_body">हाँ चुनने पर टाइमर खत्म होगा और सेव करने की स्क्रीन खुलेगी। नहीं चुनने पर पढ़ाई जारी रहेगी।</string>
     <string name="ekagra_tutorial_save_title">पढ़ाई को नाम दें</string>
     <string name="ekagra_tutorial_save_body">चाहें तो session का नाम और विषय tag जोड़ें। अलग save करें या पहले goal जोड़ें। यह केवल अभ्यास का डेटा है।</string>
     <string name="ekagra_tutorial_save_confirm_title">Save करने से पहले जाँचें</string>
@@ -118,7 +118,7 @@
     <string name="ekagra_tutorial_break_running_instruction">फ़ोकस पर लौटने के लिए ब्रेक समाप्त करें।</string>
     <string name="ekagra_tutorial_resumed_instruction">आराम चाहिए तो Break चुनें।</string>
     <string name="ekagra_tutorial_end_instruction">काम पूरा होने पर End चुनें।</string>
-    <string name="ekagra_tutorial_end_confirm_instruction">Session समाप्त करने के लिए Continue चुनें।</string>
+    <string name="ekagra_tutorial_end_confirm_instruction">सेशन खत्म करने के लिए हाँ चुनें।</string>
     <string name="ekagra_tutorial_save_instruction">नाम और tag जोड़ें, फिर save करें।</string>
     <string name="ekagra_tutorial_save_confirm_instruction">जानकारी जाँचें, फिर पुष्टि करें।</string>
     <string name="ekagra_tutorial_history_instruction">अपना saved फ़ोकस समय यहाँ देखें।</string>

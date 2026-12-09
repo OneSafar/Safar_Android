@@ -380,7 +380,14 @@ data class PlanPreviewRequest(
     /** false = "Same every day": server strips all weights so each day holds
      *  exactly [dailyGoal] topics. Omitted/true = weighted planning. */
     val weightedPlanning: Boolean? = null,
+    val revisionPlan: Boolean? = null,
+    val revisionPreset: String? = null,
+    val today: String? = null,
+    val timezone: String? = null,
+    val revisionStudyDates: List<RevisionStudyDateRequest>? = null,
 )
+
+data class RevisionStudyDateRequest(val subject: String, val chapter: String, val topic: String, val date: String)
 
 data class SavedSyllabus(
     val id: String,
@@ -428,6 +435,8 @@ data class PlanPreviewResult(
     val summary: PlanPreviewSummary,
     val calendarPreview: CalendarMap = emptyMap(),
     val warnings: List<String> = emptyList(),
+    val revisionPlan: Boolean? = null,
+    val revisionStudyDatesApplied: Int? = null,
 )
 
 data class PlanPreviewSummary(

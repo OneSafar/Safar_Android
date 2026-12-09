@@ -1485,6 +1485,11 @@ fun StudyCircleDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<ConfirmAction?>(null) }
+    var leaveError by remember { mutableStateOf<String?>(null) }
+    val requestLeave = {
+        leaveError = null
+        confirm = ConfirmAction.Leave
+    }
     var overflowExpanded by remember { mutableStateOf(false) }
     var renameDialogOpen by remember { mutableStateOf(false) }
     val pendingDmRequests by viewModel.pendingDmRequests.collectAsStateWithLifecycle()
@@ -1570,76 +1575,80 @@ fun StudyCircleDetailScreen(
                         if (state.refreshing) CircularProgressIndicator(Modifier.size(19.dp), strokeWidth = 2.dp, color = CirclePrimary)
                         else Icon(Icons.Default.Refresh, stringResource(R.string.common_refresh), tint = CircleWorkspaceColors.TextDark)
                     }
-                    if (state.circle?.role == "owner" || isAdmin) {
-                        Box {
-                            IconButton(onClick = { overflowExpanded = true }) {
-                                Icon(Icons.Default.MoreVert, stringResource(R.string.common_more_options), tint = CircleWorkspaceColors.TextDark)
+                    val role = state.circle?.role
+                    val canLeave = role == "owner" || role == "member"
+                    if (state.circle != null && (canLeave || isAdmin)) {
+                        DropdownMenu(
+                            expanded = overflowExpanded,
+                            onDismissRequest = { overflowExpanded = false },
+                            anchor = {
+                                IconButton(onClick = { overflowExpanded = true }, enabled = !state.actionInProgress) {
+                                    Icon(Icons.Default.MoreVert, stringResource(R.string.common_more_options), tint = CircleWorkspaceColors.TextDark)
+                                }
+                            },
+                        ) {
+                            if (isAdmin) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (state.circle?.isPinned == true) R.string.study_circle_unpin_official
+                                                else R.string.study_circle_pin_official
+                                            )
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (state.circle?.isPinned == true) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                                            contentDescription = null,
+                                            tint = CirclePrimary,
+                                        )
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        state.circle?.let { c ->
+                                            viewModel.togglePinCircle(c.id, c.isPinned)
+                                        }
+                                    },
+                                    enabled = !state.actionInProgress,
+                                )
                             }
-                            DropdownMenu(
-                                expanded = overflowExpanded,
-                                onDismissRequest = { overflowExpanded = false },
-                            ) {
-                                if (isAdmin) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                stringResource(
-                                                    if (state.circle?.isPinned == true) R.string.study_circle_unpin_official
-                                                    else R.string.study_circle_pin_official
-                                                )
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                if (state.circle?.isPinned == true) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                                                contentDescription = null,
-                                                tint = CirclePrimary,
-                                            )
-                                        },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            state.circle?.let { c ->
-                                                viewModel.togglePinCircle(c.id, c.isPinned)
-                                            }
-                                        },
-                                        enabled = !state.actionInProgress,
-                                    )
-                                }
-                                if (state.circle?.role == "owner") {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.study_circle_edit_name)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Edit, contentDescription = null, tint = CirclePrimary)
-                                        },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            renameDialogOpen = true
-                                        },
-                                        enabled = !state.actionInProgress,
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.study_circle_delete_circle), color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                        },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            confirm = ConfirmAction.Delete
-                                        },
-                                        enabled = !state.actionInProgress,
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.study_circle_leave_circle), color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = {
-                                            Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                        },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            confirm = ConfirmAction.Leave
-                                        },
-                                        enabled = !state.actionInProgress,
-                                    )
-                                }
+                            if (role == "owner") {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.study_circle_edit_name)) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Edit, contentDescription = null, tint = CirclePrimary)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        renameDialogOpen = true
+                                    },
+                                    enabled = !state.actionInProgress,
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.study_circle_delete_circle), color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        confirm = ConfirmAction.Delete
+                                    },
+                                    enabled = !state.actionInProgress,
+                                )
+                            }
+                            if (canLeave) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.study_circle_leave_circle), color = MaterialTheme.colorScheme.error) },
+                                    leadingIcon = {
+                                        Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                    },
+                                    onClick = {
+                                        overflowExpanded = false
+                                        requestLeave()
+                                    },
+                                    enabled = !state.actionInProgress,
+                                )
                             }
                         }
                     }
@@ -1689,7 +1698,7 @@ fun StudyCircleDetailScreen(
                     onNavigate(Routes.PREMIUM)
                 },
                 onRemove = { userId, name -> confirm = ConfirmAction.Remove(userId, name) },
-                onLeave = { confirm = ConfirmAction.Leave },
+                onLeave = requestLeave,
             )
         }
     }
@@ -1811,20 +1820,41 @@ fun StudyCircleDetailScreen(
         AlertDialog(
             onDismissRequest = { if (!state.actionInProgress) confirm = null },
             title = { Text(title, fontWeight = FontWeight.Bold) },
-            text = { Text(description, color = CircleWorkspaceColors.TextMuted, fontSize = 13.5.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(description, color = CircleWorkspaceColors.TextMuted, fontSize = 13.5.sp)
+                    if (action == ConfirmAction.Leave) {
+                        leaveError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.5.sp) }
+                    }
+                }
+            },
             confirmButton = {
                 Button(
                     onClick = {
                         when (action) {
                             ConfirmAction.Delete -> viewModel.deleteCircle { confirm = null; onBack() }
                             is ConfirmAction.Remove -> { viewModel.removeMember(action.userId, action.name); confirm = null }
-                            ConfirmAction.Leave -> viewModel.leaveCircle { confirm = null; onBack() }
+                            ConfirmAction.Leave -> {
+                                leaveError = null
+                                viewModel.leaveCircle(
+                                    onLeft = { confirm = null; onBack() },
+                                    onError = { leaveError = it },
+                                )
+                            }
                         }
                     },
                     enabled = !state.actionInProgress,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     shape = RoundedCornerShape(10.dp),
                 ) {
+                    if (action == ConfirmAction.Leave && state.actionInProgress) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = MaterialTheme.colorScheme.onError,
+                            strokeWidth = 2.dp,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         when (action) {
                             ConfirmAction.Delete -> stringResource(R.string.study_circle_delete_circle)
@@ -2513,38 +2543,35 @@ internal fun LeaderboardMemberRow(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (isSelf) {
-                Box {
-                    IconButton(
-                        onClick = { selfMenuExpanded = true },
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Icon(
-                            Icons.Default.MoreHoriz,
-                            contentDescription = stringResource(R.string.common_more_options),
-                            tint = if (isSelf) Color(0xFFEBD8E4) else CircleWorkspaceColors.TextMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = selfMenuExpanded,
-                        onDismissRequest = { selfMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.study_circle_leave_circle), color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ExitToApp,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            onClick = {
-                                selfMenuExpanded = false
-                                onLeave()
-                            },
-                            enabled = !busy,
-                        )
-                    }
+                DropdownMenu(
+                    expanded = selfMenuExpanded,
+                    onDismissRequest = { selfMenuExpanded = false },
+                    anchor = {
+                        IconButton(onClick = { selfMenuExpanded = true }, enabled = !busy) {
+                            Icon(
+                                Icons.Default.MoreHoriz,
+                                contentDescription = stringResource(R.string.common_more_options),
+                                tint = Color(0xFFEBD8E4),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.study_circle_leave_circle), color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ExitToApp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        },
+                        onClick = {
+                            selfMenuExpanded = false
+                            onLeave()
+                        },
+                        enabled = !busy,
+                    )
                 }
             } else if (canConnect) {
                 // Distinction: Premium users get active Primary CTA; Free users get locked grayed pill

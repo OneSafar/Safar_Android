@@ -228,6 +228,7 @@ internal fun TimerFocusTab(
     onModeChange: (TimerMode) -> Unit,
     onPlayPause: () -> Unit,
     canStartBreak: Boolean,
+    canEndSession: Boolean = isRunning || hasProgress,
     onStartBreak: () -> Unit,
     onReset: () -> Unit,
     isBrowsingOtherMode: Boolean = false,
@@ -324,7 +325,7 @@ internal fun TimerFocusTab(
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!isBrowsingOtherMode) EkagraTimerSideAction(
                         stringResource(if (timerMode == TimerMode.BREAK) R.string.ekagra_end_break else R.string.common_end),
-                        Icons.Default.Stop, onReset, Modifier.tutorialTarget("ekagra.end"))
+                        Icons.Default.Stop, onReset, Modifier.tutorialTarget("ekagra.end"), enabled = canEndSession)
                     com.composables.ui.components.Button(onClick = onPlayPause, style = com.composables.ui.components.ButtonStyle.Ghost,
                         shape = CircleShape, contentColor = palette.accent,
                         modifier = Modifier.weight(1f).heightIn(min = 54.dp).background(palette.light, CircleShape).tutorialTarget("ekagra.play")) {
@@ -376,13 +377,20 @@ private fun EkagraBalancedTimerLayout(
 }
 
 @Composable
-private fun EkagraTimerSideAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun EkagraTimerSideAction(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val ink = Color.White.copy(alpha = if (enabled) 1f else 0.38f)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        com.composables.ui.components.IconButton(onClick = onClick, style = com.composables.ui.components.ButtonStyle.Ghost,
-            shape = CircleShape, contentColor = Color.White, modifier = Modifier.size(54.dp).border(1.dp, Color.White.copy(alpha = .6f), CircleShape)) {
-            Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp))
+        com.composables.ui.components.IconButton(onClick = onClick, enabled = enabled, style = com.composables.ui.components.ButtonStyle.Ghost,
+            shape = CircleShape, contentColor = ink, modifier = Modifier.size(54.dp).border(1.dp, ink.copy(alpha = ink.alpha * .6f), CircleShape)) {
+            Icon(icon, contentDescription = label, tint = ink, modifier = Modifier.size(22.dp))
         }
-        Text(label, color = Color.White, fontSize = 11.sp)
+        Text(label, color = ink, fontSize = 11.sp)
     }
 }
 

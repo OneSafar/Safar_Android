@@ -7,23 +7,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KavachContentPolicyTest {
+    @Test fun `Reels acknowledgement requires a confirmed Profile without the viewer`() {
+        assertFalse(reelExitConfirmed(viewerVisible = false, profileSelected = false))
+        assertFalse(reelExitConfirmed(viewerVisible = true, profileSelected = true))
+        assertTrue(reelExitConfirmed(viewerVisible = false, profileSelected = true))
+    }
+
     @Test fun `each rule requires its own enablement and consent`() {
         val defaults = KavachContentRules()
         assertFalse(defaults.canInspect(KavachContentFeature.INSTAGRAM_REELS))
         assertFalse(defaults.canInspect(KavachContentFeature.WEBSITES))
         val rules = defaults.copy(reelsEnabled = true, reelsConsent = true, websitesEnabled = true, websitesConsent = true)
         assertTrue(rules.canInspect(KavachContentFeature.INSTAGRAM_REELS))
-        assertFalse(rules.canInspect(KavachContentFeature.WEBSITES))
+        assertTrue(rules.canInspect(KavachContentFeature.WEBSITES))
         assertTrue(rules.copy(domains = setOf("instagram.com")).canInspect(KavachContentFeature.WEBSITES))
         assertFalse(rules.copy(reelsConsent = false).canInspect(KavachContentFeature.INSTAGRAM_REELS))
     }
 
     @Test fun `a committed Chrome host matches only a complete domain boundary`() {
-        val blocked = setOf("instagram.com")
+        val allowed = setOf("instagram.com")
         fun matches(url: String) = committedChromeHost(url, focused = false, inToolbar = true)
-            ?.let { KavachWebsiteHost.isBlocked(it, blocked) } ?: false
+            ?.let { KavachWebsiteHost.isAllowed(it, allowed) } ?: false
         assertTrue(matches("HTTPS://Instagram.com./reels"))
         assertTrue(matches("m.instagram.com:443/reels"))
+        assertFalse(KavachWebsiteHost.isAllowed("instagram.com", emptySet()))
         assertFalse(matches("notinstagram.com"))
         assertFalse(matches("instagram.com.example.org"))
         assertFalse(matches("https://google.com/search?q=Instagram"))

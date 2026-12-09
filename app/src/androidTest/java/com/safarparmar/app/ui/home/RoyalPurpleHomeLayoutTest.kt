@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.safarparmar.app.R
+import com.safarparmar.app.ui.dashboard.DashboardUiState
 import com.safarparmar.app.ui.navigation.Routes
 import com.safarparmar.app.ui.theme.SafarTheme
 import java.io.File
@@ -32,7 +34,7 @@ import org.junit.runners.Parameterized
 
 /** Real layout and route checks for the redesign's responsive breakpoints. */
 @RunWith(Parameterized::class)
-class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float, private val dark: Boolean) {
+class RoyalPurpleHomeLayoutTest(private val width: Int, private val height: Int, private val scale: Float, private val dark: Boolean) {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private fun label(id: Int) = context.getString(id)
@@ -40,11 +42,13 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float
     @Test fun homeRemainsReadableAndRoutesAreConnected() {
         var route: String? = null
         var menu = false
+        var tools = false
         compose.setContent {
             SafarTheme(darkTheme = dark) {
                 CompositionLocalProvider(LocalDensity provides Density(if (width > 700) .85f else 1f, scale)) {
                     PlumPhoneHome(dark, { route = it }, { menu = true },
-                        Modifier.requiredSize(width.dp, 900.dp).testTag("home"), autoRotateCarousels = false, actions = {
+                        Modifier.requiredSize(width.dp, height.dp).testTag("home"), autoRotateCarousels = false,
+                        onAllTools = { tools = true }, actions = {
                             IconButton(onClick = {}) { Icon(Icons.Default.Spa, "Guide") }
                             IconButton(onClick = {}) { Icon(Icons.Default.PlayCircle, "Video guide") }
                             IconButton(onClick = {}) { Icon(Icons.Default.Notifications, "Notifications") }
@@ -53,6 +57,8 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float
             }
         }
         compose.waitForIdle()
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assertCountEquals(0)
         val file = File(context.getExternalFilesDir(null), "royal-home-$width-$scale-$dark.png")
         file.outputStream().use { compose.onNodeWithTag("home").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         compose.onNodeWithContentDescription(label(R.string.nav_open_menu)).performClick()
@@ -67,16 +73,24 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float
             compose.runOnIdle { assertEquals(slide.route, route) }
         }
         val promo = compose.onNodeWithTag("home-promo-carousel")
-        listOf(Routes.YOUTUBE_STUDY_MODE_V2, Routes.HABIT_TRACKER, Routes.TIMETABLE).forEachIndexed { index, target ->
-            promo.performScrollTo()
-            promo.performScrollToIndex(index)
-            compose.waitForIdle()
-            compose.onNodeWithContentDescription(label(when(index) {
-                0 -> R.string.home_banner_youtube_focus_description
-                1 -> R.string.home_banner_habit_tracker_description
-                else -> R.string.home_banner_timetable_description
-            })).performClick()
-            compose.runOnIdle { assertEquals(target, route) }
+        promo.assertIsDisplayed()
+        val promos = homePromos()
+        val initial = compose.onNodeWithContentDescription(label(promos.first().description))
+        initial.assertIsDisplayed()
+        val initialBounds = initial.fetchSemanticsNode().boundsInRoot
+        promos.forEachIndexed { index, slide ->
+            if (index > 0) promo.performScrollToIndex(index)
+            val banner = compose.onNodeWithContentDescription(label(slide.description))
+            banner.assertIsDisplayed()
+            assertEquals(initialBounds.height, banner.fetchSemanticsNode().boundsInRoot.height, 1f)
+            if (width == 414 && height == 900) {
+                val file = File(context.getExternalFilesDir(null), "home-banner-$index.png")
+                file.outputStream().use {
+                    compose.onNodeWithTag("home").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+            banner.performClick()
+            compose.runOnIdle { assertEquals(slide.route, route) }
         }
         val destinations = listOf(
             R.string.module_ekagra to Routes.EKAGRA,
@@ -89,11 +103,26 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float
             R.string.nav_leaderboard to Routes.LEADERBOARD,
             R.string.royal_home_dashboard to Routes.DASHBOARD,
         )
-        destinations.forEach { (id, target) ->
+        val showGrid = compose.onAllNodesWithTag("home-tool-image-${R.string.module_ekagra}", useUnmergedTree = true)
+            .fetchSemanticsNodes().isNotEmpty()
+        compose.onNodeWithText(label(R.string.shabdkosh_all_tools)).assertDoesNotExist()
+        if (!showGrid) {
+            compose.onNodeWithText(label(R.string.plum_home_tools)).assertIsDisplayed().performClick()
+            compose.runOnIdle { assertTrue(tools) }
+        }
+        destinations.filter { showGrid || it.second == Routes.DASHBOARD }.forEach { (id, target) ->
             val node = compose.onAllNodesWithText(label(id)).filter(hasClickAction()).onLast()
-            node.performScrollTo()
+            node.assertIsDisplayed()
             if (id != R.string.royal_home_dashboard) {
                 compose.onNodeWithTag("home-tool-image-$id", useUnmergedTree = true).assertExists()
+            } else {
+                val contentBottom = compose.onNodeWithTag("home-main-content").fetchSemanticsNode().boundsInRoot.bottom
+                val dashboardBounds = node.fetchSemanticsNode().boundsInRoot
+                val bottomGap = contentBottom - dashboardBounds.bottom
+                assertTrue("Dashboard fits within the safe content area", bottomGap in 0f..(height * 0.05f + 24f))
+                if (width == 414 && height == 900) {
+                    assertTrue("The reference phone layout should leave space below Dashboard", bottomGap in 64f..66f)
+                }
             }
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onAllNodesWithText(label(id), useUnmergedTree = true).onLast()
@@ -115,8 +144,51 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val scale: Float
     }
 
     companion object {
-        @JvmStatic @Parameterized.Parameters(name = "width={0}, scale={1}, dark={2}")
-        fun configurations() = listOf(arrayOf<Any>(320, 1f, false), arrayOf<Any>(375, 1f, false),
-            arrayOf<Any>(414, 1f, false), arrayOf<Any>(414, 1.15f, false), arrayOf<Any>(484, 1.15f, false), arrayOf<Any>(768, 1f, true), arrayOf<Any>(375, 1.45f, true))
+        @JvmStatic @Parameterized.Parameters(name = "width={0}, height={1}, scale={2}, dark={3}")
+        fun configurations() = listOf(
+            arrayOf<Any>(320, 900, 1f, false), arrayOf<Any>(375, 590, 1f, false),
+            arrayOf<Any>(414, 900, 1f, false), arrayOf<Any>(414, 700, 1.15f, false),
+            arrayOf<Any>(484, 900, 1.15f, false), arrayOf<Any>(768, 900, 1f, true),
+            arrayOf<Any>(375, 650, 1.45f, true), arrayOf<Any>(320, 460, 1f, false),
+            arrayOf<Any>(440, 870, 1f, true),
+        )
+    }
+}
+
+class FixedTabletHomeLayoutTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun compactTabletKeepsHomeAndToolsVisibleWithoutVerticalScroll() {
+        var openedTools = false
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        compose.setContent {
+            SafarTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalDensity provides Density(1f, 1.25f)) {
+                    HomeScreenTabletDashboard(
+                        dashboardUiState = DashboardUiState(),
+                        isDarkTheme = false,
+                        onNavigate = {},
+                        onToggleGoal = {},
+                        onRefresh = {},
+                        userName = "Student",
+                        userAvatar = null,
+                        unreadNotifications = 0,
+                        onOpenAnnouncements = {},
+                        dataStore = null,
+                        modifier = Modifier.requiredSize(720.dp, 370.dp),
+                        onAllTools = { openedTools = true },
+                    )
+                }
+            }
+        }
+
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .assertCountEquals(0)
+        if (ntpcRevisionBannerAudience() != null) {
+            compose.onNodeWithContentDescription(resources.getString(R.string.home_banner_rrb_ntpc_description)).assertIsDisplayed()
+        }
+        compose.onNodeWithText(resources.getString(R.string.dashboard_today_goals)).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.shabdkosh_all_tools)).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(openedTools) }
     }
 }

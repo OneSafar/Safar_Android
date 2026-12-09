@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.composables.ui.components.Button
 import com.composables.ui.components.DropdownMenuPanel
+import com.composables.ui.components.DropdownMenuAlignment
 import com.composables.ui.components.DropdownMenuItem
 import com.composables.ui.components.ButtonStyle
 import com.safarparmar.app.ui.studyplanner.components.isPlannerDark
@@ -140,17 +141,23 @@ internal fun CircleField(value: String, onValueChange: (String) -> Unit, modifie
 
 private val LocalCircleMenu = androidx.compose.runtime.staticCompositionLocalOf<com.composables.ui.components.DropdownMenuPanelContentScope?> { null }
 @Composable
-internal fun CircleMenu(expanded: Boolean, onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun CircleMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    anchor: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     CircleTheme {
         com.safarparmar.app.ui.components.popups.SafarComposablesDropdownMenu(expanded = expanded,
             onExpandedChange = { if (!it) onDismissRequest() },
+            alignment = DropdownMenuAlignment.End,
             panel = {
                 DropdownMenuPanel(backgroundColor = CircleWorkspaceColors.CardWhite,
                     contentColor = CircleWorkspaceColors.TextDark) {
                     val scope = this
                     androidx.compose.runtime.CompositionLocalProvider(LocalCircleMenu provides scope) { Column(content = content) }
                 }
-            }, anchor = {})
+            }, anchor = anchor)
     }
 }
 @Composable

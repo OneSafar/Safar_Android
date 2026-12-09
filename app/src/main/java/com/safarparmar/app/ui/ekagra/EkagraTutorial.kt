@@ -373,8 +373,8 @@ private fun PracticeEndConfirmation() {
                 Text(stringResource(R.string.ekagra_end_session_question), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.ekagra_end_session_body))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = {}) { Text(stringResource(R.string.common_cancel)) }
-                    EkagraPrimaryAction(stringResource(R.string.common_continue), MaterialTheme.colorScheme.primary, {})
+                    TextButton(onClick = {}) { Text(stringResource(R.string.common_no)) }
+                    EkagraPrimaryAction(stringResource(R.string.common_yes), MaterialTheme.colorScheme.primary, {})
                 }
             }
         }

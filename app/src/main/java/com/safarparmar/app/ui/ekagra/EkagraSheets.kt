@@ -237,29 +237,49 @@ internal fun OrganizeFreeFocusSheet(
     onDeleteTag: ((String) -> Unit)? = null,
     onSetTagColor: ((String, String) -> Unit)? = null,
 ) {
-    com.safarparmar.app.ui.components.popups.SafarComposablesBottomSheet(
-        onDismissRequest = onDismiss, state = sheetState,
-        backgroundColor = if (isDarkTheme) MaterialTheme.colorScheme.surface else Color.White,
-    ) {
-        OrganizeFreeFocusContent(
-            pending = pending,
-            todayGoals = todayGoals,
-            titleInput = titleInput,
-            onTitleChange = onTitleChange,
-            onSaveFree = onSaveFree,
-            onSaveTopic = onSaveTopic,
-            onLinkGoal = onLinkGoal,
-            onDiscard = onDiscard,
-            selectedTheme = selectedTheme,
-            isDarkTheme = isDarkTheme,
-            availableTags = availableTags,
-            selectedTag = selectedTag,
-            onSelectTag = onSelectTag,
-            tagColors = tagColors,
-            onAddTag = onAddTag,
-            onDeleteTag = onDeleteTag,
-            onSetTagColor = onSetTagColor,
-        )
+    val palette = selectedTheme?.let { ekagraWarmPalette(it.name) } ?: LocalEkagraWarmPalette.current
+    val scheme = if (isDarkTheme) {
+        val currentScheme = MaterialTheme.colorScheme
+        currentScheme.copy(surfaceContainerHigh = androidx.compose.ui.graphics.lerp(currentScheme.surface, currentScheme.onSurface, 0.08f))
+    } else lightColorScheme(
+        primary = palette.accent,
+        onPrimary = Color.White,
+        primaryContainer = palette.light,
+        onPrimaryContainer = palette.base,
+        surface = Color.White,
+        surfaceContainerHigh = androidx.compose.ui.graphics.lerp(Color.White, palette.light, 0.28f),
+        onSurface = palette.base,
+    )
+    CompositionLocalProvider(com.safarparmar.app.ui.theme.LocalSafarComposablesAccent provides scheme.primary) {
+        MaterialTheme(colorScheme = scheme) {
+            com.safarparmar.app.ui.theme.SafarComposablesTheme {
+                com.safarparmar.app.ui.components.popups.SafarComposablesBottomSheet(
+                    onDismissRequest = onDismiss, state = sheetState,
+                    backgroundColor = scheme.surface,
+                    contentColor = scheme.onSurface,
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    OrganizeFreeFocusContent(
+                        pending = pending,
+                        todayGoals = todayGoals,
+                        titleInput = titleInput,
+                        onTitleChange = onTitleChange,
+                        onSaveFree = onSaveFree,
+                        onSaveTopic = onSaveTopic,
+                        onLinkGoal = onLinkGoal,
+                        onDiscard = onDiscard,
+                        isDarkTheme = isDarkTheme,
+                        availableTags = availableTags,
+                        selectedTag = selectedTag,
+                        onSelectTag = onSelectTag,
+                        tagColors = tagColors,
+                        onAddTag = onAddTag,
+                        onDeleteTag = onDeleteTag,
+                        onSetTagColor = onSetTagColor,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -273,7 +293,6 @@ internal fun OrganizeFreeFocusContent(
     onSaveTopic: (Boolean) -> Unit = {},
     onLinkGoal: (com.safarparmar.app.domain.model.Goal, Boolean) -> Unit,
     onDiscard: () -> Unit,
-    selectedTheme: VisualTheme? = null,
     isDarkTheme: Boolean = true,
     availableTags: List<String> = emptyList(),
     selectedTag: String? = null,
@@ -315,43 +334,32 @@ internal fun OrganizeFreeFocusContent(
             .widthIn(max = 560.dp)
             .heightIn(max = maxSheetHeight)
             .then(if (scrollWholeContent) Modifier.verticalScroll(scrollState) else Modifier)
+            .then(if (scrollWholeContent) Modifier else Modifier.navigationBarsPadding())
             .imePadding(),
     ) {
-        // One dominant headline, followed by a short explanation of the save destination.
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 20.dp)
-            .fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(22.dp)).padding(18.dp)) {
-            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "SESSION COMPLETE",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.2.sp,
-                color = secondaryTextColor,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "$focusedTimeLabel focused",
-                fontSize = 30.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = primaryTextColor,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                stringResource(R.string.ekagra_save_to_history),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                color = secondaryTextColor,
-            )
-        }
-
         Column(
             modifier = (if (scrollWholeContent) Modifier else Modifier.weight(1f, fill = false).verticalScroll(scrollState))
                 .tutorialTarget("ekagra.saveDetails")
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            val scheme = MaterialTheme.colorScheme
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(scheme.primaryContainer, RoundedCornerShape(18.dp))
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = scheme.onPrimaryContainer,
+                    modifier = Modifier.size(26.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(stringResource(R.string.ekagra_session_complete), fontSize = 13.sp,
+                        color = scheme.onPrimaryContainer)
+                    Text(stringResource(R.string.ekagra_time_focused, focusedTimeLabel), fontSize = 24.sp,
+                        lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = scheme.onPrimaryContainer)
+                }
+            }
             if (isTopicSession) {
                 Column(Modifier.tutorialTarget("ekagra.topicChoice")) {
                     Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.ekagra_exam_planner_topic), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryTextColor)
@@ -371,7 +379,7 @@ internal fun OrganizeFreeFocusContent(
                 if (selectedGoalId == null && (availableTags.isNotEmpty() || onAddTag != null)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "Subject / Tag (Optional)",
+                            stringResource(R.string.ekagra_subject_optional),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                             color = secondaryTextColor,
@@ -390,21 +398,8 @@ internal fun OrganizeFreeFocusContent(
                     }
                 }
 
-                HorizontalDivider(color = dividerColor)
-                if (todayGoals.isEmpty()) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Default.Link, contentDescription = null, tint = secondaryTextColor, modifier = Modifier.size(18.dp))
-                        Text(
-                            "No open goals today. You can save this session on its own.",
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = secondaryTextColor,
-                        )
-                    }
-                } else {
+                if (todayGoals.isNotEmpty()) {
+                    HorizontalDivider(color = dividerColor)
                     com.composables.ui.components.Button(
                         onClick = { showGoals = !showGoals }, style = com.composables.ui.components.ButtonStyle.Ghost,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues.Zero,
@@ -500,7 +495,7 @@ internal fun OrganizeFreeFocusContent(
 
         // Keep the save action visible while the optional goal list scrolls.
         Row(
-            modifier = Modifier.fillMaxWidth().tutorialTarget("ekagra.saveAction").padding(horizontal = 24.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().tutorialTarget("ekagra.saveAction").padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

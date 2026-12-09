@@ -53,7 +53,7 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             when (scene) {
                 PracticeScene.PLANNER_EXAMS -> Column( verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Box(Modifier.tutorialTarget(scene.target)) { PlannerEntryAction(stringResource(R.string.planner_new_plan), stringResource(R.string.practice_next_planner_new_subtitle), Icons.Default.Add, true, {}) }
+                    Box(Modifier.tutorialTarget(scene.target)) { PlannerEntryAction(stringResource(R.string.planner_new_plan), stringResource(R.string.practice_next_planner_new_subtitle), Icons.Default.Add, primary = true, onClick = {}) }
                     PlannerTargetExamRow(plan = plan, planNumber = 1, isActive = true, isLight = !dark, onOpen = {}, onRename = {}, onDelete = {})
                 }
                 PracticeScene.PLANNER_HOME -> {

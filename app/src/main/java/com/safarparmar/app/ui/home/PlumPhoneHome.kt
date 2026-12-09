@@ -14,7 +14,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +43,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -108,16 +108,46 @@ internal fun PlumPhoneHome(
     )).sortedByDescending { it.route == featuredRoute }
     BoxWithConstraints(modifier.background(paper).navigationBarsPadding()) {
         val largeText = LocalDensity.current.fontScale > 1.2f
-        val columns = if (maxWidth < 340.dp || largeText) 2 else 4
+        val compact = maxHeight < 680.dp
+        val columns = if (!compact && (maxWidth < 340.dp || largeText)) 2 else 4
+        val showHero = maxHeight >= (if (largeText) 440.dp else 340.dp)
+        val gridHeight = when {
+            largeText && columns == 2 -> 900.dp
+            largeText -> 680.dp
+            columns == 2 -> 720.dp
+            else -> 550.dp
+        }
+        val showGrid = maxHeight >= gridHeight
         val baseToolFontSize = when {
             columns == 4 && maxWidth < 400.dp -> 11.sp
             columns == 4 && maxWidth < 440.dp -> 12.sp
             else -> 13.sp
         }
         val toolLabels = tools.map { stringResource(it.label) }
+        val horizontalMargin = if (compact) 16.dp else 20.dp
+        val sectionGap = if (compact) 16.dp else 24.dp
+        val toolsGap = if (compact) 8.dp else 12.dp
+        val screenHeight = maxHeight
+        val homeArrangement = remember(screenHeight, showHero) {
+            object : Arrangement.Vertical {
+                override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
+                    with(Arrangement.Top) { arrange(totalSize, sizes, outPositions) }
+
+                    // Keep the existing minimum gap above Dashboard on shorter screens.
+                    val availableGap = sizes[sizes.lastIndex - 2]
+                    val dashboardLift = minOf((screenHeight * 0.05f).roundToPx(), availableGap)
+                    val sectionDrop = minOf((screenHeight * 0.15f).roundToPx(), availableGap - dashboardLift)
+                    val bannerIndex = if (showHero) 3 else 1
+                    for (index in bannerIndex until sizes.lastIndex - 2) {
+                        outPositions[index] += sectionDrop
+                    }
+                    outPositions[outPositions.lastIndex] -= dashboardLift
+                }
+            }
+        }
         HomeModuleBackground(isDarkTheme, modulePage, Modifier.matchParentSize())
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 68.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = if (compact) 52.dp else 60.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onMenu, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Default.Menu, stringResource(R.string.nav_open_menu), tint = ink,
@@ -130,60 +160,81 @@ internal fun PlumPhoneHome(
                 }
                 Row(content = actions, verticalAlignment = Alignment.CenterVertically)
             }
-            Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = 24.dp).padding(top = 14.dp, bottom = 24.dp)) {
-                HomeModuleCarousel(isDarkTheme, onNavigate, page = modulePage, onPage = { modulePage = it })
-                Spacer(Modifier.height(144.dp))
-                V5HomeFeatureBanners(onNavigate, autoRotate = autoRotateCarousels)
-                Spacer(Modifier.height(20.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.plum_home_tools), Modifier.weight(1f), color = ink,
-                        fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
-                        TextButton(onClick = onAllTools) {
-                            Text(stringResource(R.string.shabdkosh_all_tools), color = accent)
-                        }
-                    }
+            Column(
+                modifier = Modifier.weight(1f).fillMaxWidth()
+                    .testTag("home-main-content")
+                    .padding(horizontal = horizontalMargin)
+                    .padding(bottom = if (compact) 12.dp else 20.dp),
+                verticalArrangement = homeArrangement,
+            ) {
+                if (showHero) {
+                    Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                    HomeModuleCarousel(
+                        isDarkTheme, onNavigate, page = modulePage, onPage = { modulePage = it },
+                        minContentHeight = if (compact) 72.dp else 96.dp,
+                    )
+                    Spacer(Modifier.height(if (compact) 8.dp else 12.dp))
+                } else {
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(16.dp))
-                tools.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { tool ->
-                            com.composables.ui.components.Button(onClick = { onNavigate(tool.route) },
-                                style = com.composables.ui.components.ButtonStyle.Ghost,
-                                shape = RoundedCornerShape(20.dp), contentColor = accent,
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)),
-                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) {
-                                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    // The illustration AND lavender circular padding are generated pixels.
-                                    // Coil decodes to the displayed size; no tint or code-drawn icon is applied.
-                                    AsyncImage(model = tool.imageRes, contentDescription = null,
-                                        modifier = Modifier.size(68.dp).clip(CircleShape)
-                                            .testTag("home-tool-image-${tool.label}"),
-                                        contentScale = ContentScale.Crop)
-                                    FittedHomeToolLabel(
-                                        label = stringResource(tool.label), labels = toolLabels,
-                                        baseFontSize = baseToolFontSize, color = ink,
-                                        wrap = com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED,
-                                    )
+                V5HomeFeatureBanners(onNavigate, autoRotate = autoRotateCarousels)
+                Spacer(Modifier.height(sectionGap))
+                val toolsHeadingModifier = if (!showGrid || com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
+                    Modifier.clickable(role = Role.Button, onClick = onAllTools)
+                } else Modifier
+                Text(
+                    stringResource(R.string.plum_home_tools), modifier = toolsHeadingModifier, color = ink,
+                    fontFamily = HomeMockupFont, fontWeight = FontWeight.Bold, fontSize = 22.sp,
+                )
+                if (showGrid) {
+                    Spacer(Modifier.height(toolsGap))
+                    Column(verticalArrangement = Arrangement.spacedBy(toolsGap)) {
+                        tools.chunked(columns).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { tool ->
+                                    com.composables.ui.components.Button(onClick = { onNavigate(tool.route) },
+                                        style = com.composables.ui.components.ButtonStyle.Ghost,
+                                        shape = RoundedCornerShape(20.dp), contentColor = accent,
+                                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp)),
+                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)) {
+                                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            // The illustration AND lavender circular padding are generated pixels.
+                                            // Coil decodes to the displayed size; no tint or code-drawn icon is applied.
+                                            AsyncImage(model = tool.imageRes, contentDescription = null,
+                                                modifier = Modifier.size(if (compact) 44.dp else 56.dp).clip(CircleShape)
+                                                    .testTag("home-tool-image-${tool.label}"),
+                                                contentScale = ContentScale.Crop)
+                                            FittedHomeToolLabel(
+                                                label = stringResource(tool.label), labels = toolLabels,
+                                                baseFontSize = baseToolFontSize, color = ink,
+                                                wrap = com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
                 }
-                Spacer(Modifier.height(8.dp))
-                com.composables.ui.components.Button(onClick = { onNavigate(Routes.DASHBOARD) },
+                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
+                val buttonShape = RoundedCornerShape(18.dp)
+                com.composables.ui.components.Button(
+                    onClick = { onNavigate(Routes.DASHBOARD) },
                     style = com.composables.ui.components.ButtonStyle.Ghost,
-                    shape = RoundedCornerShape(18.dp), contentColor = Color.White,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp)
-                        .background(RoyalPurple, RoundedCornerShape(18.dp)),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
-                    com.composables.ui.components.Text(stringResource(R.string.royal_home_dashboard),
+                    shape = buttonShape,
+                    contentColor = Color.White,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .background(RoyalPurple, buttonShape),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                ) {
+                    com.composables.ui.components.Text(
+                        stringResource(R.string.royal_home_dashboard),
                         modifier = Modifier.fillMaxWidth(), color = Color.White, fontFamily = HomeMockupFont,
                         textAlign = TextAlign.Center,
-                        fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                        fontWeight = FontWeight.SemiBold, fontSize = if (compact) 14.sp else 16.sp,
+                    )
                 }
             }
         }

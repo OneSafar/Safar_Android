@@ -9,8 +9,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.TvOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.safarparmar.app.R
@@ -100,7 +104,7 @@ internal fun KavachContentSettings(viewModel: FocusShieldViewModel) {
     }
 
     if (editDomains) {
-        KavachDomainEditor(rules.domains, viewModel::addBlockedDomain, viewModel::removeBlockedDomain) {
+        KavachDomainEditor(rules.domains, viewModel::addAllowedDomain, viewModel::removeAllowedDomain) {
             editDomains = false
         }
     }
@@ -127,21 +131,16 @@ private fun KavachDomainEditor(
                     singleLine = true,
                     isError = domain.isNotBlank() && canonical == null,
                 )
-                Row {
-                    TextButton(enabled = canonical != null && canonical !in domains, onClick = {
-                        canonical?.let(add)
-                        domain = ""
-                    }) { Text(stringResource(R.string.kavach_add_domain)) }
-                    TextButton(enabled = "instagram.com" !in domains, onClick = { add("instagram.com") }) {
-                        Text(stringResource(R.string.kavach_add_instagram_domain))
-                    }
-                }
+                TextButton(enabled = canonical != null && canonical !in domains, onClick = {
+                    canonical?.let(add)
+                    domain = ""
+                }) { Text(stringResource(R.string.kavach_add_domain)) }
                 Column(Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState())) {
                     domains.sorted().forEach { host ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(host, Modifier.weight(1f))
-                            TextButton(onClick = { remove(host) }) {
-                                Text(stringResource(R.string.kavach_remove_domain, host))
+                            Text(host, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { remove(host) }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = stringResource(R.string.kavach_remove_domain, host))
                             }
                         }
                     }

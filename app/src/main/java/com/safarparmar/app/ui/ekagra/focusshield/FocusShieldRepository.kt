@@ -54,9 +54,9 @@ class FocusShieldRepository @Inject constructor(
     suspend fun setContentRule(feature: KavachContentFeature, enabled: Boolean, acceptDisclosure: Boolean) =
         dataStore.setKavachContentRule(feature, enabled, acceptDisclosure)
 
-    suspend fun addBlockedDomain(host: String) = dataStore.addKavachBlockedDomain(host)
+    suspend fun addAllowedDomain(host: String) = dataStore.addKavachAllowedDomain(host)
 
-    suspend fun removeBlockedDomain(host: String) = dataStore.removeKavachBlockedDomain(host)
+    suspend fun removeAllowedDomain(host: String) = dataStore.removeKavachAllowedDomain(host)
 
     internal fun isWholeAppBlocked(packageName: String): Boolean {
         if (!protectionActive.value || !KavachAlwaysOnPrefs.isActive(appContext) ||

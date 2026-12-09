@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="kavach_block_reels">Instagram Reels ब्लॉक करें</string>
-    <string name="kavach_block_websites">Chrome में वेबसाइटें ब्लॉक करें</string>
-    <string name="kavach_manage_domains">ब्लॉक किए गए डोमेन</string>
+    <string name="kavach_block_websites">Chrome में केवल चुनी हुई साइटें खोलें</string>
+    <string name="kavach_manage_domains">अनुमति वाली वेबसाइटें</string>
     <string name="kavach_content_needs_accessibility">सुलभता की अनुमति चाहिए</string>
-    <string name="kavach_no_domains">वेबसाइट ब्लॉक करने के लिए एक डोमेन जोड़ें।</string>
+    <string name="kavach_no_domains">अगर सूची खाली है, तो कवच Chrome में सभी वेबसाइटें ब्लॉक करेगा।</string>
     <string name="kavach_reels_disclosure">Instagram खुला होने पर Safar, Reels का व्यूअर पहचानने के लिए Android की सुलभता सुविधा का इस्तेमाल करता है। यह जाँच आपके डिवाइस पर होती है। आप इसे यहाँ या Android की सुलभता सेटिंग में बंद कर सकते हैं।</string>
-    <string name="kavach_websites_disclosure">Safar, Chrome के खुले टैब का पता पढ़ने और उसे आपके ब्लॉक किए गए डोमेन से मिलाने के लिए Android की सुलभता सुविधा का इस्तेमाल करता है। यह जाँच आपके डिवाइस पर होती है। आप इसे यहाँ या Android की सुलभता सेटिंग में बंद कर सकते हैं।</string>
+    <string name="kavach_websites_disclosure">Safar Android की सुलभता सुविधा से Chrome के खुले टैब को आपकी अनुमति वाली सूची से मिलाता है। सूची के बाहर या जाँच न हो पाने पर आप Safar पर लौटेंगे। यह जाँच आपके डिवाइस पर होती है। इसे यहाँ या Android सेटिंग में बंद करें।</string>
     <string name="kavach_content_agree">सहमत हैं, चालू करें</string>
     <string name="kavach_content_cancel">रद्द करें</string>
     <string name="kavach_content_done">हो गया</string>
@@ -14,8 +14,8 @@
     <string name="kavach_add_domain">डोमेन जोड़ें</string>
     <string name="kavach_add_instagram_domain">Instagram जोड़ें</string>
     <string name="kavach_remove_domain">%1$s हटाएँ</string>
-    <string name="kavach_reels_blocked">Reels से थोड़ा विराम</string>
-    <string name="kavach_reels_block_body">आपने अभी Reels को अलग रखा है। आपके मैसेज और Instagram के बाकी हिस्से यहीं हैं।</string>
+    <string name="kavach_reels_blocked">Reels ब्लॉक हैं</string>
+    <string name="kavach_reels_block_body">Instagram की फ़ीड और मैसेज उपलब्ध हैं।</string>
     <string name="kavach_leave_reels">Reels से बाहर जाएँ</string>
     <string name="kavach_website_blocked">%1$s ब्लॉक है</string>
     <string name="kavach_website_block_body">यह डोमेन आपकी कवच ब्लॉक सूची में है।</string>
@@ -23,4 +23,6 @@
     <string name="kavach_content_return_to_safar">Safar पर लौटें</string>
     <string name="kavach_content_accessibility_description">Safar आपके चुने हुए YouTube, Instagram Reels और Chrome वेबसाइट नियम लागू करने के लिए सुलभता सुविधा का इस्तेमाल करता है।</string>
     <string name="youtube_focus_turn_on_reminder">कृपया Focus Mode चालू करें। पीछे जाकर Focus Mode चालू करें।</string>
+    <string name="kavach_reels_go_to_profile">प्रोफ़ाइल पर जाएँ</string>
+    <string name="kavach_website_allowlist_notice">कवच केवल आपकी सूची में शामिल वेबसाइटें खोलता है।</string>
 </resources>

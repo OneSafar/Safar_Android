@@ -128,12 +128,12 @@ fun HomeScreen(
         if (route == com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL) showShabdkosh = true
         else onNavigate(route)
     }
-    if (isLoggedIn && com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) {
+    if (isLoggedIn) {
         if (showTools) AllToolsSheet(
             onDismiss = { showTools = false },
             onNavigate = { route -> showTools = false; navigateTool(route) },
         )
-        if (showShabdkosh) com.safarparmar.app.feature.shabdkosh.ShabdkoshSheet(
+        if (showShabdkosh && com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) com.safarparmar.app.feature.shabdkosh.ShabdkoshSheet(
             onDismiss = { showShabdkosh = false },
             onPostInMehfil = { word ->
                 showShabdkosh = false

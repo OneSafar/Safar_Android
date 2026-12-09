@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import com.safarparmar.app.R
 import com.safarparmar.app.performance.LocalMotionPolicy
@@ -78,6 +79,7 @@ internal fun HomeModuleBackground(dark: Boolean, page: Int, modifier: Modifier =
 @Composable
 internal fun HomeModuleCarousel(
     dark: Boolean, onNavigate: (String) -> Unit, page: Int, onPage: (Int) -> Unit,
+    minContentHeight: Dp,
 ) {
     val motion = LocalMotionPolicy.current
     val accent = if (dark) RoyalPurpleDark else RoyalPurple
@@ -85,11 +87,11 @@ internal fun HomeModuleCarousel(
     Column(Modifier.fillMaxWidth().testTag("home-module-carousel")) {
         Crossfade(page, animationSpec = tween(if (motion.animationsEnabled) 600 else 0), label = "Home module") { index ->
             val slide = homeModuleSlides[index]
-            Box(Modifier.fillMaxWidth().heightIn(min = 166.dp)
+            Box(Modifier.fillMaxWidth().heightIn(min = minContentHeight)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                 .clickable(role = Role.Button) { onNavigate(slide.route) }
                 .testTag("home-module-$index"), contentAlignment = Alignment.Center) {
-                Column(Modifier.fillMaxWidth().padding(18.dp),
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(slide.headline), color = ink, fontFamily = PoppinsFontFamily,
@@ -104,7 +106,7 @@ internal fun HomeModuleCarousel(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             homeModuleSlides.forEachIndexed { index, slide ->
                 val title = stringResource(slide.title)
-                Box(Modifier.size(if (page == index) 24.dp else 16.dp, 32.dp).clip(CircleShape).selectable(selected = page == index, role = Role.Tab,
+                Box(Modifier.size(48.dp).clip(CircleShape).selectable(selected = page == index, role = Role.Tab,
                     onClick = { onPage(index) }).semantics { contentDescription = title }
                     .testTag("home-module-tab-$index"), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(if (page == index) 20.dp else 6.dp, 6.dp)
