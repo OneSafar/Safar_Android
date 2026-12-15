@@ -1,45 +1,25 @@
 package com.safarparmar.app.ui.studyplanner.plan
 
-import androidx.compose.ui.res.stringResource
-import com.safarparmar.app.R
-
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import com.safarparmar.app.ui.components.popups.SafarModalBottomSheet as ModalBottomSheet
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.foundation.rememberScrollState
-import com.safarparmar.app.ui.studyplanner.components.PlannerFlatColors
-import com.safarparmar.app.ui.studyplanner.plan.PlanEyebrow
-import com.safarparmar.app.ui.studyplanner.plan.PlanHairline
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,430 +27,287 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.safarparmar.app.R
+import com.safarparmar.app.domain.model.studyplanner.StudyTopic
+import com.safarparmar.app.domain.model.studyplanner.TopicStatus
+import com.safarparmar.app.ui.components.popups.SafarDatePickerDialog
+import com.safarparmar.app.ui.components.popups.SafarModalBottomSheet
+import com.safarparmar.app.ui.studyplanner.logic.completedReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.parsePlannerDate
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.readableDate
+import com.safarparmar.app.ui.studyplanner.revision.rememberRevisionToday
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
-// SM-2 inspired intervals — Day 1 anchors the first review to "did I actually understand?"
-// then exponentially grows. Confirmed by Ebbinghaus forgetting-curve research.
-private data class RevisionInterval(val days: Int, val label: String, val caption: String)
+private val reviewIntervals = listOf(1L, 3L, 7L, 14L, 30L)
 
-private val SPACED_INTERVALS = listOf(
-    RevisionInterval(1,  "Day 1",   "First recall — highest risk of forgetting"),
-    RevisionInterval(3,  "Day 3",   "Short-term consolidation"),
-    RevisionInterval(7,  "Week 1",  "Moving to long-term memory"),
-    RevisionInterval(14, "Week 2",  "Long-term consolidation"),
-    RevisionInterval(30, "Month 1", "Final anchor — memory is durable now"),
-)
-
-/**
- * Computes spaced revision dates starting from [fromDate], optionally clamped
- * to not exceed [examDate]. Returns an empty list only when the exam date is
- * already past the first interval.
- */
 fun computeSpacedRevisionDates(
     fromDate: LocalDate = LocalDate.now(),
     examDate: LocalDate? = null,
-): List<String> = SPACED_INTERVALS
-    .map { fromDate.plusDays(it.days.toLong()) }
-    .filter { examDate == null || it <= examDate }
-    .map { it.toString() }
+): List<String> = reviewIntervals.map(fromDate::plusDays)
+    .filter { examDate == null || it <= examDate }.map(LocalDate::toString)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RevisionScheduleSheet(
-    topicName: String,
+internal fun RevisionScheduleSheet(
+    topic: StudyTopic,
     examDate: String?,
-    onRevisionScheduled: (dates: List<String>, scheduleType: String) -> Unit,
+    onRevisionScheduled: (List<String>, String, (String?) -> Unit) -> Unit,
+    onMoveRevision: (String, String, (String?) -> Unit) -> Unit,
+    onRemoveSchedule: ((String?) -> Unit) -> Unit,
+    onFinishWithoutReview: (() -> Unit)? = null,
     onDismiss: () -> Unit,
-    isAlreadyRevisionNeeded: Boolean = false,
-    onCancelRevision: (() -> Unit)? = null,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val today = remember { LocalDate.now() }
-
-    val examLocalDate = remember(examDate) {
-        examDate?.takeIf { it.length >= 10 }?.let {
-            runCatching { LocalDate.parse(it.take(10)) }.getOrNull()
-        }
+    val today = LocalDate.parse(rememberRevisionToday())
+    val exam = parsePlannerDate(examDate)
+    val history = remember(topic) { topic.completedReviewDays().keys }
+    val pending = remember(topic) { topic.pendingReviewDays() }
+    val needsDate = topic.status == TopicStatus.REVISION_NEEDED && pending.isEmpty()
+    val suggested = remember(today, exam, history) {
+        computeSpacedRevisionDates(today, exam).filterNot(history::contains)
     }
-    val spacedDates = remember(today, examLocalDate) {
-        computeSpacedRevisionDates(today, examLocalDate)
-    }
+    var count by remember(suggested) { mutableStateOf(suggested.size) }
+    var pickCustom by remember { mutableStateOf(false) }
+    var customDate by remember { mutableStateOf<String?>(null) }
+    var moveDate by remember { mutableStateOf<String?>(null) }
+    var confirmRemoval by remember { mutableStateOf(false) }
+    val save = remember(topic.id) { ReviewEditState() }
+    val selected = customDate?.let(::listOf) ?: suggested.take(count)
 
-    var showDatePicker by remember { mutableStateOf(false) }
-
-    val tomorrowMillis = remember {
-        today.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    }
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = tomorrowMillis,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-                val picked = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate()
-                val minDate = today.plusDays(1)
-                return picked >= minDate && (examLocalDate == null || picked <= examLocalDate)
-            }
-        },
-    )
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = PlannerFlatColors.ComponentBackground,
+    SafarModalBottomSheet(
+        onDismissRequest = { if (!save.saving) onDismiss() },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
-        if (showDatePicker) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .widthIn(max = 600.dp)
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                PlanEyebrow("Custom revision")
-                Text(
-                    text = stringResource(R.string.planner_select_revision_date),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PlannerFlatColors.TextDark,
-                )
-                PlanHairline()
-
-                DatePicker(
-                    state = datePickerState,
-                    showModeToggle = false,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = { showDatePicker = false },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(stringResource(R.string.common_back), fontWeight = FontWeight.Bold)
-                    }
-                    androidx.compose.material3.Button(
-                        onClick = {
-                            val millis = datePickerState.selectedDateMillis
-                            if (millis != null) {
-                                val picked = Instant.ofEpochMilli(millis)
-                                    .atZone(ZoneOffset.UTC).toLocalDate().toString()
-                                onRevisionScheduled(listOf(picked), "custom")
-                                onDismiss()
-                            }
-                            showDatePicker = false
-                        },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp),
-                    ) {
-                        Text(stringResource(R.string.planner_set_date), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .widthIn(max = 600.dp)
-                    .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    PlanEyebrow("Revision plan")
-                    Text(
-                        "Schedule Revision",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PlannerFlatColors.TextDark,
-                    )
-                    Text(
-                        text = topicName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PlannerFlatColors.TextMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                PlanHairline()
-
-                // Option 1: Spaced Revision
-                SpacedRevisionOptionCard(
-                    dates = spacedDates,
-                    today = today,
-                    onSchedule = { selectedDates ->
-                        onRevisionScheduled(selectedDates, "spaced")
-                        onDismiss()
-                    },
-                )
-
-                // Option 2: Custom Date
-                CustomDateOptionCard(onClick = { showDatePicker = true })
-
-                if (isAlreadyRevisionNeeded && onCancelRevision != null) {
-                    PlanHairline()
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
-                            .clickable {
-                                onCancelRevision()
-                                onDismiss()
-                            }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            "Remove revision schedule",
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SpacedRevisionOptionCard(
-    dates: List<String>,
-    today: LocalDate,
-    onSchedule: (dates: List<String>) -> Unit,
-) {
-    val accent = PlannerFlatColors.PrimaryAccent
-    val hasSlots = dates.isNotEmpty()
-    var selectedCount by remember(dates) { mutableStateOf(dates.size.coerceAtMost(5).coerceAtLeast(1)) }
-    val selectedDates = remember(dates, selectedCount) { dates.take(selectedCount.coerceIn(1, dates.size.coerceAtMost(5).coerceAtLeast(1))) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        PlanHairline()
         Column(
-            modifier = Modifier.padding(vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 520.dp)
+                .navigationBarsPadding().verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, PlannerFlatColors.BorderSoft, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(18.dp),
-                    )
+            Text(
+                stringResource(if (pending.isEmpty()) R.string.planner_schedule_review else R.string.planner_edit_review_dates),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(topic.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (pending.isNotEmpty()) {
+                pending.forEach { date ->
+                    TextButton(onClick = { moveDate = date }, enabled = !save.saving, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.planner_move_review_on, readableDate(date)))
+                    }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(onClick = { confirmRemoval = true }, enabled = !save.saving) {
+                    Text(stringResource(R.string.planner_remove_review_schedule), color = MaterialTheme.colorScheme.error)
+                }
+            } else {
+                if (selected.isEmpty()) {
+                    Text(stringResource(R.string.planner_no_review_slots))
+                } else {
                     Text(
-                        "Spaced revision",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PlannerFlatColors.TextDark,
+                        stringResource(if (customDate == null) R.string.planner_suggested_review_dates else R.string.planner_custom_date),
+                        style = MaterialTheme.typography.titleSmall,
                     )
+                    selected.forEach { Text(readableDate(it), style = MaterialTheme.typography.bodyMedium) }
+                }
+                exam?.let {
                     Text(
-                        if (hasSlots) "Short reviews that help you remember for longer"
-                        else "No review slots fit before your exam",
+                        stringResource(R.string.planner_reviews_exam_cutoff, readableDate(it.toString())),
                         style = MaterialTheme.typography.bodySmall,
-                        color = PlannerFlatColors.TextMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
-            if (hasSlots) {
-                val maxRevisions = dates.size.coerceAtMost(5)
-                Text(
-                    text = stringResource(R.string.planner_how_many_reviews),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = PlannerFlatColors.TextDark,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    for (count in 1..maxRevisions) {
-                        val isSelected = count == selectedCount
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .then(
-                                    if (isSelected) Modifier.background(accent)
-                                    else Modifier.border(1.dp, PlannerFlatColors.BorderSoft, CircleShape),
-                                )
-                                .clickable { selectedCount = count },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "$count",
-                                color = if (isSelected) Color.White else PlannerFlatColors.TextDark,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodyMedium,
+                if (suggested.isNotEmpty()) {
+                    Text(stringResource(R.string.planner_how_many_reviews), style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (1..suggested.size).forEach { size ->
+                            FilterChip(
+                                selected = customDate == null && count == size,
+                                enabled = !save.saving,
+                                onClick = { count = size; customDate = null },
+                                label = { Text(size.toString()) },
                             )
                         }
                     }
                 }
-                Text(
-                    text = stringResource(R.string.planner_last_review, selectedPreviewLastDate(selectedDates)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PlannerFlatColors.TextMuted,
-                )
-
-                Column {
-                    selectedDates.forEachIndexed { index, dateStr ->
-                        if (index > 0) PlanHairline()
-                        SpacedRevisionDateRow(index = index, dateStr = dateStr)
+                if (exam == null || today < exam) {
+                    TextButton(onClick = { pickCustom = true }, enabled = !save.saving) {
+                        Text(stringResource(R.string.planner_custom_date))
                     }
                 }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, accent, RoundedCornerShape(8.dp))
-                        .clickable { onSchedule(selectedDates) }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
+                save.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = selected.isNotEmpty() && !save.saving,
+                    onClick = {
+                        save.submit(onDismiss) { result ->
+                            onRevisionScheduled(selected, if (customDate == null) "spaced" else "custom", result)
+                        }
+                    },
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Schedule ${selectedDates.size} revision session${if (selectedDates.size == 1) "" else "s"}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = accent,
-                        )
+                    Text(stringResource(if (save.saving) R.string.planner_review_saving else R.string.common_schedule))
+                }
+                if (needsDate) {
+                    TextButton(onClick = { confirmRemoval = true }, enabled = !save.saving) {
+                        Text(stringResource(R.string.planner_clear_review_flag), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (onFinishWithoutReview != null) {
+                    TextButton(onClick = onFinishWithoutReview, enabled = !save.saving) {
+                        Text(stringResource(R.string.planner_finish_without_review))
                     }
                 }
             }
         }
-        PlanHairline()
+    }
+
+    if (pickCustom) {
+        ReviewDatePicker(
+            first = today.plusDays(1),
+            last = exam,
+            unavailable = history,
+            initial = parsePlannerDate(customDate),
+            action = stringResource(R.string.planner_set_date),
+            onDismiss = { pickCustom = false },
+            onSelect = { date, success -> customDate = date; success(null) },
+            onSaved = { pickCustom = false },
+        )
+    }
+    moveDate?.let { date ->
+        MoveReviewDialog(
+            topic, date, examDate,
+            onDismiss = { moveDate = null },
+            onSaved = onDismiss,
+        ) { next, result -> onMoveRevision(date, next, result) }
+    }
+    if (confirmRemoval) {
+        ReviewRemovalDialog(
+            title = stringResource(if (needsDate) R.string.planner_clear_review_flag else R.string.planner_remove_review_schedule),
+            body = stringResource(if (needsDate) R.string.planner_clear_review_flag_body else R.string.planner_remove_review_schedule_body),
+            onDismiss = { confirmRemoval = false },
+            onSaved = onDismiss,
+            onRemove = onRemoveSchedule,
+        )
+    }
+}
+
+private class ReviewEditState {
+    var saving by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+
+    fun submit(onSaved: () -> Unit, write: ((String?) -> Unit) -> Unit) {
+        if (saving) return
+        saving = true
+        error = null
+        write { failure ->
+            saving = false
+            error = failure
+            if (failure == null) onSaved()
+        }
     }
 }
 
 @Composable
-private fun SpacedRevisionDateRow(
-    index: Int,
-    dateStr: String,
+internal fun ReviewRemovalDialog(
+    title: String,
+    body: String,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    onRemove: ((String?) -> Unit) -> Unit,
 ) {
-    val interval = SPACED_INTERVALS.getOrNull(index)
-    val localDate = runCatching { LocalDate.parse(dateStr) }.getOrNull()
-    val formatted = localDate
-        ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-        ?: dateStr
-    Row(
-        modifier = Modifier.padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .border(1.dp, PlannerFlatColors.BorderSoft, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "${index + 1}",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = PlannerFlatColors.TextMuted,
-            )
-        }
-        Text(
-            text = interval?.label ?: "",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = PlannerFlatColors.TextDark,
-            modifier = Modifier.width(56.dp),
-        )
-        Text(
-            text = formatted,
-            style = MaterialTheme.typography.labelMedium,
-            color = PlannerFlatColors.TextMuted,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
-private fun selectedPreviewLastDate(dates: List<String>): String {
-    val last = dates.lastOrNull() ?: return "-"
-    val localDate = runCatching { LocalDate.parse(last) }.getOrNull()
-    return localDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: last
+    val save = remember { ReviewEditState() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (!save.saving) onDismiss() },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(body)
+                save.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !save.saving) { Text(stringResource(R.string.common_cancel)) }
+        },
+        confirmButton = {
+            TextButton(onClick = { save.submit(onSaved, onRemove) }, enabled = !save.saving) {
+                Text(stringResource(if (save.saving) R.string.planner_review_saving else R.string.common_confirm),
+                    color = MaterialTheme.colorScheme.error)
+            }
+        },
+    )
 }
 
 @Composable
-private fun CustomDateOptionCard(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+internal fun MoveReviewDialog(
+    topic: StudyTopic,
+    date: String,
+    examDate: String?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+    onMove: (String, (String?) -> Unit) -> Unit,
+) {
+    ReviewDatePicker(
+        first = LocalDate.parse(rememberRevisionToday()),
+        last = parsePlannerDate(examDate),
+        unavailable = topic.completedReviewDays().keys + topic.pendingReviewDays(),
+        initial = parsePlannerDate(date),
+        action = stringResource(R.string.common_move),
+        onDismiss = onDismiss,
+        onSelect = onMove,
+        onSaved = onSaved,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReviewDatePicker(
+    first: LocalDate,
+    last: LocalDate?,
+    unavailable: Set<String>,
+    initial: LocalDate?,
+    action: String,
+    onDismiss: () -> Unit,
+    onSelect: (String, (String?) -> Unit) -> Unit,
+    onSaved: () -> Unit,
+) {
+    val save = remember { ReviewEditState() }
+    fun available(day: LocalDate) = day >= first && (last == null || day <= last) && day.toString() !in unavailable
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = initial?.takeIf(::available)?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+        initialDisplayedMonthMillis = (initial?.takeIf { it >= first } ?: first).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = remember(first, last, unavailable) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    available(Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate())
+            }
+        },
+    )
+    val selected = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+    SafarDatePickerDialog(
+        onDismissRequest = { if (!save.saving) onDismiss() },
+        confirmButton = {
+            TextButton(enabled = !save.saving && selected != null && available(selected), onClick = {
+                selected?.takeIf(::available)?.let { date ->
+                    save.submit(onSaved) { result -> onSelect(date.toString(), result) }
+                }
+            }) { Text(if (save.saving) stringResource(R.string.planner_review_saving) else action) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !save.saving) { Text(stringResource(R.string.common_cancel)) }
+        },
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .border(1.dp, PlannerFlatColors.BorderSoft, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.CalendarMonth,
-                contentDescription = null,
-                tint = PlannerFlatColors.PrimaryAccent,
-                modifier = Modifier.size(18.dp),
-            )
+        Column {
+            DatePicker(state)
+            val message = save.error ?: if (last != null && last < first)
+                stringResource(R.string.planner_no_review_slots)
+            else if (last != null) stringResource(R.string.planner_reviews_exam_cutoff, readableDate(last.toString()))
+            else null
+            message?.let { Text(it, Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                color = if (save.error == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error) }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "Pick a custom date",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = PlannerFlatColors.TextDark,
-            )
-            Text(
-                "Choose one revision day yourself",
-                style = MaterialTheme.typography.bodySmall,
-                color = PlannerFlatColors.TextMuted,
-            )
-        }
-        Icon(
-            imageVector = Icons.Default.ChevronRight,
-            contentDescription = null,
-            tint = PlannerFlatColors.TextMuted,
-            modifier = Modifier.size(20.dp),
-        )
     }
 }

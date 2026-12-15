@@ -105,7 +105,7 @@ interface PlannerActions {
     )
     /** Moves the revision appointment shown on the calendar. This is separate
      * from moving a topic's first-study date. */
-    fun changeRevisionDate(topicId: String, oldDate: String, newDate: String)
+    fun changeRevisionDate(topicId: String, oldDate: String, newDate: String, onResult: ((String?) -> Unit)? = null)
     fun batchMarkTopicsDone(topicIds: List<String>)
     /**
      * Sets a topic to REVISION_NEEDED and schedules [revisionDates] on it.
@@ -117,17 +117,16 @@ interface PlannerActions {
         topicId: String,
         revisionDates: List<String>,
         revisionScheduleType: String? = null,
+        onResult: ((String?) -> Unit)? = null,
     )
-    /** Marks one scheduled revision appointment complete, while keeping later
-     * appointments in the same revision schedule available to the student. */
-    fun completeRevisionForDate(topicId: String, date: String)
     /** Completes a specific spaced-revision session (by its scheduled date),
      * recording it in revisionCompletedDates and advancing to the next session. */
     fun completeRevisionSession(topicId: String, sessionDate: String)
     /** Undoes a specific completed spaced-revision session, returning it to the
      * remaining/upcoming list. */
     fun uncompleteRevisionSession(topicId: String, sessionDate: String)
-    fun cancelRevision(topicId: String)
+    fun removeRevisionSession(topicId: String, sessionDate: String, onResult: ((String?) -> Unit)? = null)
+    fun cancelRevision(topicId: String, onResult: ((String?) -> Unit)? = null)
     fun deleteTopic(topicId: String)
     /**
      * Gives dates only to [topicIds], leaving every other topic where it is.

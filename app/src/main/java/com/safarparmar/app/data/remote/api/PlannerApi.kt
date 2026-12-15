@@ -519,6 +519,7 @@ data class TopicPatchRequest(
     val revisionCompletedDates: List<String>? = null,
     val revisionCompletionLog: List<RevisionCompletion>? = null,
     val revisionScheduleType: String? = null,
+    val expectedPlanVersion: Long? = null,
     /** "small" | "medium" | "big" */
     val size: String? = null,
     /** Partial completion 0–100 (Stage 3 drag-to-fill). */

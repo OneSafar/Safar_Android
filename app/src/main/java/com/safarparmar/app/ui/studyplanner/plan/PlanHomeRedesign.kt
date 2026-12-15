@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.sp
 import com.safarparmar.app.domain.model.studyplanner.PlanProgress
 import com.safarparmar.app.domain.model.studyplanner.StudyPlan
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.readableDate
 import com.safarparmar.app.domain.model.studyplanner.progressPercentValue
 import kotlin.math.roundToInt
 import com.safarparmar.app.ui.studyplanner.StudyPlannerTab
@@ -503,16 +505,22 @@ internal fun PlanHomeTaskRow(
     onFocus: (() -> Unit)? = null,
     /** Opens this topic's chapter on the Syllabus tab. */
     onOpenChapter: (() -> Unit)? = null,
+    done: Boolean = ref.topic.status.isStudied,
+    completionEnabled: Boolean = true,
+    editLabel: Int = R.string.planner_warm_edit_topic,
+    reviewLabel: String? = null,
+    onScheduleReview: (() -> Unit)? = null,
 ) {
-    val done = ref.topic.status.isStudied
     val needsRevision = ref.topic.status == TopicStatus.REVISION_NEEDED
     var showMenu by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Surface(modifier = modifier.fillMaxWidth(), color = scheme.surface, shape = RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = done, onCheckedChange = onDoneChange,
-                    modifier = Modifier.size(48.dp).semantics { contentDescription = ref.topic.name },
+                Checkbox(checked = done, enabled = completionEnabled, onCheckedChange = onDoneChange,
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = listOfNotNull(ref.topic.name, reviewLabel).joinToString(", ")
+                    },
                     colors = CheckboxDefaults.colors(checkedColor = scheme.secondary, uncheckedColor = scheme.outline))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(ref.topic.name, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -527,16 +535,27 @@ internal fun PlanHomeTaskRow(
                     } else {
                         Text(path, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (needsRevision) Text(stringResource(R.string.planner_to_revise), style = MaterialTheme.typography.labelMedium, color = scheme.tertiary)
+                    val revisionLabel = reviewLabel ?: if (needsRevision) {
+                        val next = ref.topic.pendingReviewDays().firstOrNull()
+                        if (next == null) stringResource(R.string.planner_reviews_need_date)
+                        else stringResource(R.string.planner_review_scheduled_on, readableDate(next))
+                    } else null
+                    revisionLabel?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = scheme.tertiary)
+                    }
                 }
-                if (onFocus != null && (!done || needsRevision)) Button(onClick = onFocus, modifier = Modifier.heightIn(min = 48.dp),
+                if (onFocus != null && !done) Button(onClick = onFocus, modifier = Modifier.heightIn(min = 48.dp),
                     shape = RoundedCornerShape(18.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     Text(stringResource(R.string.planner_warm_focus))
                 }
-                if (onEdit != null || onReplace != null || onRemoveFromToday != null) Box {
+                if (onEdit != null || onReplace != null || onRemoveFromToday != null || onScheduleReview != null) Box {
                     IconButton(onClick = { showMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.planner_topic_options), Modifier.size(20.dp)) }
                     PlannerOverflowMenu(showMenu, { showMenu = false }) {
-                        onEdit?.let { action -> PlannerOverflowMenuItem(stringResource(R.string.planner_warm_edit_topic), icon = Icons.Default.Edit) { showMenu = false; action() } }
+                        onScheduleReview?.let { action ->
+                            val label = if (needsRevision) R.string.planner_edit_review_dates else R.string.planner_schedule_review
+                            PlannerOverflowMenuItem(stringResource(label)) { showMenu = false; action() }
+                        }
+                        onEdit?.let { action -> PlannerOverflowMenuItem(stringResource(editLabel), icon = Icons.Default.Edit) { showMenu = false; action() } }
                         onReplace?.let { action -> PlannerOverflowMenuItem(stringResource(R.string.planner_warm_replace_topic), icon = Icons.Default.SwapHoriz) { showMenu = false; action() } }
                         if (!done) onRemoveFromToday?.let { action -> PlannerOverflowMenuItem(stringResource(R.string.planner_warm_remove_today), icon = Icons.Default.RemoveCircleOutline) { showMenu = false; action() } }
                     }
@@ -585,7 +604,7 @@ internal fun PlanHomeTodaySummary(
             LinearProgressIndicator(progress = { if (total == 0) 0f else done.toFloat() / total },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = scheme.secondary, trackColor = scheme.outlineVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = onRevision) { Text(stringResource(R.string.planner_warm_revision_count, revision)) }
+                TextButton(onClick = onRevision) { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.planner_reviews_due_count, revision, revision)) }
                 if (missed > 0) TextButton(onClick = onMissed) { Text(stringResource(R.string.planner_warm_missed_count, missed), color = scheme.error) }
                 else TextButton(onClick = onUpcoming) { Text(stringResource(R.string.planner_warm_upcoming)) }
             }

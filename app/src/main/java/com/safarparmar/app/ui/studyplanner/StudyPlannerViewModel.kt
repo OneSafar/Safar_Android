@@ -1,5 +1,7 @@
 package com.safarparmar.app.ui.studyplanner
 
+import com.safarparmar.app.R
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.SavedStateHandle
@@ -36,7 +38,6 @@ import com.safarparmar.app.domain.model.studyplanner.StudyPlan
 import com.safarparmar.app.data.remote.api.SavedSyllabus
 import com.safarparmar.app.domain.model.studyplanner.StudyTopic
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
-import com.safarparmar.app.domain.model.studyplanner.RevisionCompletion
 import com.safarparmar.app.domain.repository.HomeRepository
 import com.safarparmar.app.domain.repository.StudyPlannerRepository
 import com.safarparmar.app.util.Resource
@@ -52,6 +53,11 @@ import com.safarparmar.app.ui.studyplanner.logic.countBulkSubjectsChapters
 import com.safarparmar.app.ui.studyplanner.logic.countBulkSubjectsTopics
 import com.safarparmar.app.ui.studyplanner.logic.flattenTopics
 import com.safarparmar.app.ui.studyplanner.logic.parseBulkSubjectsFromTxt
+import com.safarparmar.app.ui.studyplanner.logic.completedReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.parsePlannerDate
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.revisionPatch
+import com.safarparmar.app.ui.studyplanner.logic.reviewCompletionPatch
 import com.safarparmar.app.ui.studyplanner.logic.todayKey
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.collect
@@ -333,7 +339,7 @@ class StudyPlannerViewModel @Inject constructor(
     }
 
     override fun setSection(section: PlannerSection) {
-        _uiState.update { it.copy(section = section) }
+        _uiState.update { if (it.section == section) it else it.copy(section = section, backDestination = null) }
         if (section == PlannerSection.CALENDAR) {
             val plan = _uiState.value.selectedPlan
             val hasSchedule = plan?.flattenTopics()?.any { !it.topic.plannedDate.isNullOrBlank() } == true
@@ -347,10 +353,8 @@ class StudyPlannerViewModel @Inject constructor(
 
     override fun openRevisionTopics() {
         _uiState.update { state ->
+            if (state.section == PlannerSection.REVISION) return@update state
             state.copy(
-                // Revision is now its own top-level section rather than a hidden
-                // sub-tab crammed into Home. Remember where we came from so Back
-                // returns to the origin (Calendar / Progress / etc.).
                 section = PlannerSection.REVISION,
                 backDestination = PlannerBackDestination(
                     section = state.section,
@@ -1031,107 +1035,40 @@ class StudyPlannerViewModel @Inject constructor(
         }) { planId -> repo.updateTopic(planId, topicId, TopicPatchRequest(name = name, status = status, plannedDate = plannedDate, notes = notes, pinned = pinned, size = size, clientDateKey = today)) }
     }
 
-    override fun changeRevisionDate(topicId: String, oldDate: String, newDate: String) {
-        val topic = findSelectedTopic(topicId)
-        if (topic == null) {
-            setError("Could not find this topic")
+    override fun changeRevisionDate(topicId: String, oldDate: String, newDate: String, onResult: ((String?) -> Unit)?) {
+        if (reviewWriteUnavailable(onResult)) return
+        val oldDay = parsePlannerDate(oldDate)?.toString()
+        val newDay = parsePlannerDate(newDate)?.toString()
+        if (oldDay == null || newDay == null || oldDay == newDay) {
+            onResult?.invoke(context.getString(R.string.planner_review_changed))
             return
         }
-        val oldKey = oldDate.take(10)
-        val newKey = newDate.take(10)
-        val savedDates = topic.revisionReminderDates.map { it.take(10) }
-        if (oldKey !in savedDates) {
-            setError("Could not find this revision date")
-            return
-        }
-        if (newKey != oldKey && newKey in savedDates) {
-            setError("A revision is already set for this day")
-            return
-        }
-        viewModelScope.launch {
-            val planId = _uiState.value.selectedPlan?.id ?: return@launch
-            _uiState.update { it.copy(mutating = true, error = null, message = null) }
-            var result = repo.changeRevisionDate(
-                planId,
-                topicId,
-                oldKey,
-                newKey,
-            )
-            if (result is Resource.Error && result.code == 409) {
-                delay(300)
-                result = repo.changeRevisionDate(
-                    planId,
-                    topicId,
-                    oldKey,
-                    newKey,
-                )
-            }
-            when (val saved = result) {
-                is Resource.Success -> {
-                    val returnedTopic = saved.data.flattenTopics()
-                        .firstOrNull { it.topic.id == topicId }
-                        ?.topic
-                    val returnedDates = returnedTopic
-                        ?.revisionReminderDates
-                        .orEmpty()
-                        .map { it.take(10) }
-                    val serverConfirmed = newKey in returnedDates &&
-                        (newKey == oldKey || oldKey !in returnedDates)
-                    if (!serverConfirmed) {
-                        _uiState.update {
-                            it.copy(
-                                selectedPlan = saved.data,
-                                mutating = false,
-                                error = "The revision date was not saved. Please try again.",
-                            )
-                        }
-                        refreshCalendar(planId)
-                        return@launch
+        mutateSelected(
+            onResult = onResult,
+            refreshCalendar = true,
+            refreshAnalytics = true,
+            successMessage = context.getString(R.string.planner_revision_moved, newDay),
+            retryRequiresFreshPlan = true,
+        ) { planId ->
+            val topic = findSelectedTopic(topicId)
+            val pending = topic?.pendingReviewDays().orEmpty()
+            when {
+                topic == null || oldDay !in pending ->
+                    Resource.Error(context.getString(R.string.planner_review_changed))
+                newDay in pending || newDay in topic.completedReviewDays() ->
+                    Resource.Error(context.getString(R.string.planner_review_date_taken))
+                newDay < todayKey() || parsePlannerDate(_uiState.value.selectedPlan?.examDate)
+                    ?.let { newDay > it.toString() } == true ->
+                    Resource.Error(context.getString(R.string.planner_review_date_range_error))
+                else -> when (val result = repo.changeRevisionDate(planId, topicId, oldDay, newDay)) {
+                    is Resource.Success -> {
+                        val savedDays = result.data.flattenTopics().firstOrNull { it.topic.id == topicId }
+                            ?.topic?.pendingReviewDays().orEmpty()
+                        if (newDay in savedDays && oldDay !in savedDays) result
+                        else Resource.Error(context.getString(R.string.planner_review_save_error))
                     }
-
-                    _uiState.update {
-                        it.copy(
-                            selectedPlan = saved.data,
-                            mutating = false,
-                            message = context.getString(com.safarparmar.app.R.string.planner_revision_moved, newKey),
-                        )
-                    }
-                    when (val calendarResult = repo.getCalendar(planId)) {
-                        is Resource.Success -> {
-                            val appearsOnNewDay = calendarResult.data[newKey]
-                                .orEmpty()
-                                .any { it.topicId == topicId }
-                            val remainsOnOldDay = newKey != oldKey &&
-                                calendarResult.data[oldKey]
-                                    .orEmpty()
-                                    .any { it.topicId == topicId }
-                            _uiState.update {
-                                it.copy(
-                                    calendar = calendarResult.data,
-                                    error = if (!appearsOnNewDay || remainsOnOldDay) {
-                                        "Date saved, but Calendar did not update. Please reopen Calendar."
-                                    } else {
-                                        it.error
-                                    },
-                                )
-                            }
-                        }
-                        is Resource.Error -> _uiState.update {
-                            it.copy(error = "Date saved, but Calendar could not refresh. Please reopen Calendar.")
-                        }
-                        is Resource.Loading -> Unit
-                    }
-                    refreshAnalytics(planId)
+                    else -> result
                 }
-                is Resource.Error -> _uiState.update {
-                    it.copy(
-                        mutating = false,
-                        error = saved.message.ifBlank {
-                            "Could not change the revision date. Please try again."
-                        },
-                    )
-                }
-                is Resource.Loading -> Unit
             }
         }
     }
@@ -1174,166 +1111,84 @@ class StudyPlannerViewModel @Inject constructor(
         topicId: String,
         revisionDates: List<String>,
         revisionScheduleType: String?,
+        onResult: ((String?) -> Unit)?,
     ) {
         val today = todayKey()
-        val firstDate = revisionDates.firstOrNull()
-        mutateSelected(refreshCalendar = true) { planId ->
-            repo.updateTopic(
-                planId,
-                topicId,
-                TopicPatchRequest(
-                    status = TopicStatus.REVISION_NEEDED,
-                    plannedDate = firstDate,
-                    pinned = firstDate != null,
-                    revisionMarkedAt = today,
-                    revisionReminderDates = revisionDates,
-                    // Fresh cycle: nothing completed yet.
-                    revisionCompletedDates = emptyList(),
-                    revisionCompletionLog = emptyList(),
-                    revisionScheduleType = revisionScheduleType,
-                    clientDateKey = today,
-                ),
-            )
+        updateRevision(topicId, onResult = onResult) { topic, plan ->
+            // A schedule may have arrived from another device while the sheet was open.
+            if (topic.pendingReviewDays().isNotEmpty()) return@updateRevision null
+            val history = topic.completedReviewDays()
+            val exam = parsePlannerDate(plan.examDate)?.toString()
+            val dates = revisionDates.mapNotNull { parsePlannerDate(it)?.toString() }.distinct().sorted()
+            if (dates.isEmpty() || dates.any { it <= today || (exam != null && it > exam) || it in history })
+                return@updateRevision null
+            topic.revisionPatch(dates, history, today, revisionScheduleType).copy(revisionMarkedAt = today)
         }
     }
 
-    /**
-     * Completes ONE spaced-revision session: moves [sessionDate] from the remaining
-     * reminder list into the completed list. When it was the last remaining session
-     * the whole topic graduates to DONE. This is what lets a user progress through
-     * sessions 2, 3, 4, 5 instead of the first tick ending the whole topic.
-     */
     override fun completeRevisionSession(topicId: String, sessionDate: String) {
-        val topic = findSelectedTopic(topicId) ?: return
-        val target = sessionDate.take(10)
-        // Only accept a completion for a date that was actually a remaining session.
-        if (topic.revisionReminderDates.none { it.take(10) == target }) return
-
-        val remaining = topic.revisionReminderDates
-            .map { it.take(10) }
-            .filter { it != target }
-            .distinct()
-            .sorted()
-        val completed = (topic.revisionCompletedDates.orEmpty().map { it.take(10) } + target)
-            .distinct()
-            .sorted()
+        val target = parsePlannerDate(sessionDate)?.toString() ?: return
         val today = todayKey()
-        val completionLog = (
-            topic.revisionCompletionLog.orEmpty().filterNot { it.sessionDate.take(10) == target } +
-                RevisionCompletion(sessionDate = target, completedDate = today)
-            ).sortedBy { it.sessionDate.take(10) }
-
-        mutateSelected(refreshCalendar = true) { planId ->
-            if (remaining.isEmpty()) {
-                repo.updateTopic(
-                    planId,
-                    topicId,
-                    TopicPatchRequest(
-                        status = TopicStatus.DONE,
-                        plannedDate = "",
-                        revisionReminderDates = emptyList(),
-                        // Keep every finished revision so Progress can show the
-                        // study work after the final revision is also done.
-                        revisionCompletedDates = completed,
-                        revisionCompletionLog = completionLog,
-                        revisionScheduleType = null,
-                        clientDateKey = today,
-                    ),
-                )
-            } else {
-                repo.updateTopic(
-                    planId,
-                    topicId,
-                    TopicPatchRequest(
-                        status = TopicStatus.REVISION_NEEDED,
-                        // Point views at the next appointment, not the one just completed.
-                        plannedDate = remaining.first(),
-                        pinned = true,
-                        revisionReminderDates = remaining,
-                        revisionCompletedDates = completed,
-                        revisionCompletionLog = completionLog,
-                        revisionScheduleType = topic.revisionScheduleType,
-                        clientDateKey = today,
-                    ),
-                )
-            }
+        if (target > today) return
+        updateRevision(topicId, alreadyApplied = { target in it.completedReviewDays() }) { topic, _ ->
+            topic.reviewCompletionPatch(target, today, complete = true)
         }
     }
 
-    /** Undo a mistaken session tick: move [sessionDate] back from completed to remaining. */
     override fun uncompleteRevisionSession(topicId: String, sessionDate: String) {
-        val topic = findSelectedTopic(topicId) ?: return
-        val target = sessionDate.take(10)
-        if (topic.revisionCompletedDates.orEmpty().none { it.take(10) == target }) return
-
-        val completed = topic.revisionCompletedDates.orEmpty()
-            .map { it.take(10) }
-            .filter { it != target }
-            .distinct()
-            .sorted()
-        val completionLog = topic.revisionCompletionLog.orEmpty()
-            .filterNot { it.sessionDate.take(10) == target }
-        val remaining = (topic.revisionReminderDates.map { it.take(10) } + target)
-            .distinct()
-            .sorted()
+        val target = parsePlannerDate(sessionDate)?.toString() ?: return
         val today = todayKey()
-
-        mutateSelected(refreshCalendar = true) { planId ->
-            repo.updateTopic(
-                planId,
-                topicId,
-                TopicPatchRequest(
-                    status = TopicStatus.REVISION_NEEDED,
-                    plannedDate = remaining.first(),
-                    pinned = true,
-                    revisionReminderDates = remaining,
-                    revisionCompletedDates = completed,
-                    revisionCompletionLog = completionLog,
-                    revisionScheduleType = topic.revisionScheduleType,
-                    clientDateKey = today,
-                ),
-            )
+        updateRevision(topicId, alreadyApplied = { target in it.pendingReviewDays() }) { topic, _ ->
+            topic.reviewCompletionPatch(target, today, complete = false)
         }
     }
 
-    override fun completeRevisionForDate(topicId: String, date: String) {
-        // Today-tab / single-checkbox path: resolve the session that is actually
-        // due and complete that one. Prefer an exact match, else the latest session
-        // on/before [date] (a due or overdue one), else the earliest remaining. This
-        // replaces the old behaviour that only removed [date] if it happened to be
-        // in the list — which made ticking on any non-reminder day do nothing.
-        val topic = findSelectedTopic(topicId) ?: return
-        val target = date.take(10)
-        val remaining = topic.revisionReminderDates
-            .map { it.take(10) }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .sorted()
-        if (remaining.isEmpty()) return
-        val due = when {
-            remaining.contains(target) -> target
-            else -> remaining.lastOrNull { it <= target } ?: remaining.first()
+    override fun removeRevisionSession(topicId: String, sessionDate: String, onResult: ((String?) -> Unit)?) {
+        val target = parsePlannerDate(sessionDate)?.toString() ?: return
+        val today = todayKey()
+        updateRevision(topicId, onResult = onResult) { topic, _ ->
+            val pending = topic.pendingReviewDays()
+            if (target !in pending) return@updateRevision null
+            topic.revisionPatch(pending - target, topic.completedReviewDays(), today)
         }
-        completeRevisionSession(topicId, due)
     }
 
-    override fun cancelRevision(topicId: String) {
+    override fun cancelRevision(topicId: String, onResult: ((String?) -> Unit)?) {
         val today = todayKey()
-        mutateSelected(refreshCalendar = true) { planId ->
-            repo.updateTopic(
-                planId,
-                topicId,
-                TopicPatchRequest(
-                    status = TopicStatus.DONE,
-                    plannedDate = "",
-                    revisionMarkedAt = null,
-                    revisionReminderDates = emptyList(),
-                    revisionCompletedDates = emptyList(),
-                    revisionCompletionLog = emptyList(),
-                    revisionScheduleType = null,
-                    clientDateKey = today,
-                )
-            )
+        val expectedDates = findSelectedTopic(topicId)?.pendingReviewDays()
+        updateRevision(topicId, alreadyApplied = { it.status == TopicStatus.DONE }, onResult = onResult) { topic, _ ->
+            if (topic.status != TopicStatus.REVISION_NEEDED || topic.pendingReviewDays() != expectedDates)
+                return@updateRevision null
+            topic.revisionPatch(emptyList(), topic.completedReviewDays(), today)
+        }
+    }
+
+    private fun reviewWriteUnavailable(onResult: ((String?) -> Unit)?): Boolean {
+        val state = _uiState.value
+        if (!state.mutating && !state.loading && state.selectedPlan != null) return false
+        onResult?.invoke(context.getString(R.string.planner_review_save_error))
+        return true
+    }
+
+    private fun updateRevision(
+        topicId: String,
+        alreadyApplied: (StudyTopic) -> Boolean = { false },
+        onResult: ((String?) -> Unit)? = null,
+        buildPatch: (StudyTopic, StudyPlan) -> TopicPatchRequest?,
+    ) {
+        if (reviewWriteUnavailable(onResult)) return
+        val selected = _uiState.value.selectedPlan ?: return
+        mutateSelected(refreshCalendar = true, refreshAnalytics = true, retryRequiresFreshPlan = true, onResult = onResult) { planId ->
+            val plan = _uiState.value.selectedPlan?.takeIf { it.id == selected.id && it.id == planId }
+                ?: return@mutateSelected Resource.Error(context.getString(R.string.planner_review_save_error))
+            val topic = findSelectedTopic(topicId)
+                ?: return@mutateSelected Resource.Error(context.getString(R.string.planner_review_save_error))
+            val patch = buildPatch(topic, plan)
+            when {
+                patch != null -> repo.updateTopic(planId, topicId, patch.copy(expectedPlanVersion = plan.version))
+                alreadyApplied(topic) -> Resource.Success(plan)
+                else -> Resource.Error(context.getString(R.string.planner_review_changed))
+            }
         }
     }
 
@@ -1943,7 +1798,9 @@ class StudyPlannerViewModel @Inject constructor(
         // Label shown as "<undoLabel> undone" if this call's response carries an
         // undoToken (e.g. delete-subject/chapter). Ignored when there's no token.
         undoLabel: String? = null,
+        retryRequiresFreshPlan: Boolean = false,
         onSuccess: (suspend () -> Unit)? = null,
+        onResult: ((String?) -> Unit)? = null,
         call: suspend (String) -> Resource<StudyPlan>,
     ) {
         viewModelScope.launch {
@@ -1954,23 +1811,25 @@ class StudyPlannerViewModel @Inject constructor(
             // requests fired close together (e.g. adding a topic right after adding its
             // chapter, before the first write has settled) can lose that race and get a
             // 409 "modified by another request" response even though nothing was
-            // actually wrong. The retry below just re-sends the exact same mutation —
-            // by the time it lands, the earlier write has committed, so the server's
-            // fresh read no longer conflicts with anything.
+            // actually wrong. Refresh before retrying so review actions can rebuild
+            // the amendment around the same appointment using fresh dates and history.
             var result = call(planId)
             if (result is Resource.Error && result.code == 409) {
                 delay(350)
                 // Re-fetch fresh plan to update version before retrying
                 val freshPlan = repo.getPlan(planId)
-                if (freshPlan is Resource.Success) {
+                if (freshPlan is Resource.Success && _uiState.value.selectedPlan?.id == planId) {
                     _uiState.update { it.copy(selectedPlan = freshPlan.data) }
+                    result = call(planId)
+                } else if (!retryRequiresFreshPlan && _uiState.value.selectedPlan?.id == planId) {
+                    result = call(planId)
                 }
-                result = call(planId)
             }
             when (val r = result) {
                 is Resource.Success -> {
                     val undoToken = r.data.undoToken?.takeIf { it.isNotBlank() }
                     _uiState.update {
+                        if (it.selectedPlan?.id != planId) return@update it.copy(mutating = false)
                         it.copy(
                             selectedPlan = r.data,
                             mutating = false,
@@ -1979,11 +1838,15 @@ class StudyPlannerViewModel @Inject constructor(
                             lastUndoableActionLabel = undoLabel.takeIf { undoToken != null },
                         )
                     }
+                    onResult?.invoke(null)
                     if (refreshCalendar) refreshCalendar(planId)
                     if (refreshAnalytics) refreshAnalytics(planId)
                     onSuccess?.invoke()
                 }
-                is Resource.Error -> _uiState.update { it.copy(mutating = false, error = r.message) }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(mutating = false, error = r.message.takeIf { onResult == null }) }
+                    onResult?.invoke(r.message.ifBlank { context.getString(R.string.planner_review_save_error) })
+                }
                 is Resource.Loading -> Unit
             }
         }

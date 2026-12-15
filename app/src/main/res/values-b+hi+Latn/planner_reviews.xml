@@ -1,0 +1,45 @@
+<resources>
+    <string name="planner_revisions_tab">Revision</string>
+    <string name="planner_reviews_due">Due</string>
+    <string name="planner_reviews_upcoming">Aane wale</string>
+    <string name="planner_reviews_completed">Poore hue</string>
+    <string name="planner_no_reviews_due">Abhi koi revision due nahi hai.</string>
+    <string name="planner_no_upcoming_reviews">Koi aane wala revision nahi hai.</string>
+    <string name="planner_no_completed_reviews">Abhi koi revision poora nahi hua hai.</string>
+    <string name="planner_reviews_choose_topic">Syllabus se topic chunein</string>
+    <string name="planner_review_overdue_on">Baaki · %1$s</string>
+    <string name="planner_review_completed_on">%1$s ko poora hua</string>
+    <string name="planner_review_scheduled_on">Tay tareekh %1$s</string>
+    <string name="planner_review_undo">Wapas lein</string>
+    <string name="planner_review_options">%1$s ke options</string>
+    <string name="planner_move_review">Tareekh badlein</string>
+    <string name="planner_remove_review_title">Revision hatayein?</string>
+    <string name="planner_remove_review_on">%1$s ka revision hatayein? Baaki tareekhein bani rahengi.</string>
+    <string name="planner_schedule_review">Revision schedule karein</string>
+    <string name="planner_edit_review_dates">Tareekhein badlein</string>
+    <string name="planner_suggested_review_dates">Suggested tareekhein</string>
+    <string name="planner_no_review_slots">Exam se pehle revision ki koi tareekh available nahi hai.</string>
+    <string name="planner_move_review_on">%1$s badlein</string>
+    <string name="planner_remove_review_schedule">Revision schedule hatayein?</string>
+    <string name="planner_remove_review_schedule_body">Is topic ki baaki tareekhein hat jayengi. Poore hue revisions history mein rahenge.</string>
+    <string name="planner_review_save_error">Revision save nahi hua. Dobara koshish karein.</string>
+    <string name="planner_review_changed">Revision badal gaya hai. Schedule dekhkar dobara koshish karein.</string>
+    <string name="planner_remove_review">Revision hatayein</string>
+    <string name="planner_review_date_taken">Is topic ka revision us tareekh par pehle se hai.</string>
+    <plurals name="planner_reviews_due_count">
+        <item quantity="one">%d review baaki</item>
+        <item quantity="other">%d reviews baaki</item>
+    </plurals>
+    <string name="planner_review_due_on">Review baaki · %1$s</string>
+    <string name="planner_review_done_today">Review poora · Tay date %1$s</string>
+    <string name="planner_reviews_exam_cutoff">Review ki date %1$s tak honi chahiye.</string>
+    <string name="planner_review_date_range_error">Aaj se exam ki date tak koi din chunein.</string>
+    <string name="planner_review_saving">Save ho raha hai…</string>
+    <string name="planner_finish_without_review">Bina review ke padhai poori karein</string>
+    <string name="planner_add_review">Review jodein</string>
+    <string name="planner_reviews_need_date">Review ki date chahiye</string>
+    <string name="planner_finish_review_question">Kya yeh review poora ho gaya?</string>
+    <string name="planner_complete_review">Review poora karein</string>
+    <string name="planner_clear_review_flag">Review ka nishaan hatayein</string>
+    <string name="planner_clear_review_flag_body">Topic padha hua rahega aur pichhle reviews history mein rahenge.</string>
+</resources>

@@ -78,6 +78,7 @@ internal data class PendingEndedEkagraSession(
     val topicId: String? = null,
     val planId: String? = null,
     val topicTitle: String? = null,
+    val reviewDate: String? = null,
 )
 
 // ─── Utility functions ─────────────────────────────────────────────────────────

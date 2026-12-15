@@ -30,6 +30,7 @@ data class PendingEkagraSessionSave(
     val periodMode: String? = null,
     /** Local recovery only; API uploads use an explicit SaveEkagraSessionRequest. */
     val recovery: EkagraTimerRecoveryState? = null,
+    val reviewDate: String? = null,
 )
 
 object EkagraPendingSessionSaveStore {

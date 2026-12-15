@@ -546,57 +546,54 @@ internal fun SelectedDayTargets(
     val firstMoveDate = LocalDate.parse(todayK)
     val examDate = parsePlannerDate(plan.examDate)
     val canMove = !revisionPlan || examDate == null || firstMoveDate < examDate
-    var changeDateTarget by remember { mutableStateOf<CalendarTopicItem?>(null) }
+    val topicsById = remember(plan) { plan.flattenTopics().associate { it.topic.id to it.topic } }
+    var changeDateTarget by remember(plan.id, dateIso) { mutableStateOf<CalendarTopicItem?>(null) }
 
     changeDateTarget?.let { target ->
-        val initialMillis = remember(target.topicId) {
-            (parsePlannerDate(dateIso) ?: LocalDate.now())
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
-        }
-        val datePickerState = if (revisionPlan) {
-            com.safarparmar.app.ui.studyplanner.revision.rememberRevisionDateState(
-                firstMoveDate, parsePlannerDate(dateIso), examDate,
-            )
-        } else rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        val selectedDate = datePickerState.selectedDateMillis?.let {
-            Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
-        }
-        DatePickerDialog(
-            onDismissRequest = { changeDateTarget = null },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        selectedDate?.let { newDate ->
-                            if (target.status == TopicStatus.REVISION_NEEDED &&
-                                target.revisionReminderDates.orEmpty().any { it.take(10) == dateIso }
-                            ) {
-                                // Revision cards come from revisionReminderDates. Changing
-                                // plannedDate alone leaves the visible revision on its old day.
-                                actions.changeRevisionDate(
-                                    topicId = target.topicId,
-                                    oldDate = dateIso,
-                                    newDate = newDate.toString(),
-                                )
-                            } else {
-                                // Moving one normal topic pins only that topic. It does not
-                                // rebuild or redistribute the weighted study plan.
+        val reviewTopic = topicsById[target.topicId]
+            ?.takeIf { dateIso in it.pendingReviewDays() }
+        if (reviewTopic != null) {
+            com.safarparmar.app.ui.studyplanner.plan.MoveReviewDialog(
+                reviewTopic, dateIso, plan.examDate,
+                onDismiss = { changeDateTarget = null },
+                onSaved = { changeDateTarget = null },
+            ) { newDate, result -> actions.changeRevisionDate(reviewTopic.id, dateIso, newDate, result) }
+        } else if (target.status != TopicStatus.REVISION_NEEDED) {
+            val initialMillis = remember(target.topicId) {
+                (parsePlannerDate(dateIso) ?: LocalDate.now())
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli()
+            }
+            val datePickerState = if (revisionPlan) {
+                com.safarparmar.app.ui.studyplanner.revision.rememberRevisionDateState(
+                    firstMoveDate, parsePlannerDate(dateIso), examDate,
+                )
+            } else rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+            val selectedDate = datePickerState.selectedDateMillis?.let {
+                Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+            }
+            DatePickerDialog(
+                onDismissRequest = { changeDateTarget = null },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            selectedDate?.let { newDate ->
                                 actions.updateTopic(target.topicId, plannedDate = newDate.toString())
                             }
-                        }
-                        changeDateTarget = null
-                    },
-                    enabled = selectedDate != null && (!revisionPlan ||
-                        (!mutating && canMove && selectedDate >= firstMoveDate && selectedDate.toString() != dateIso &&
-                            (examDate == null || selectedDate < examDate))),
-                ) { Text(stringResource(R.string.common_move)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { changeDateTarget = null }) { Text(stringResource(R.string.common_cancel)) }
-            },
-        ) {
-            DatePicker(state = datePickerState)
+                            changeDateTarget = null
+                        },
+                        enabled = selectedDate != null && (!revisionPlan ||
+                            (!mutating && canMove && selectedDate >= firstMoveDate && selectedDate.toString() != dateIso &&
+                                (examDate == null || selectedDate < examDate))),
+                    ) { Text(stringResource(R.string.common_move)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { changeDateTarget = null }) { Text(stringResource(R.string.common_cancel)) }
+                },
+            ) {
+                DatePicker(state = datePickerState)
+            }
         }
     }
 
@@ -678,17 +675,21 @@ internal fun SelectedDayTargets(
         }
 
         items(items, key = { it.topicId }) { item ->
-            val onToggleDone: ((Boolean) -> Unit)? = if (revisionPlan) { done ->
-                if (item.status == TopicStatus.REVISION_NEEDED) {
+            val isReview = topicsById[item.topicId]?.pendingReviewDays()?.contains(dateIso) == true
+            val onToggleDone: ((Boolean) -> Unit)? = when {
+                isReview && dateIso <= todayK -> { done ->
                     if (done) actions.completeRevisionSession(item.topicId, dateIso)
-                } else {
+                }
+                revisionPlan && item.status != TopicStatus.REVISION_NEEDED -> { done ->
                     actions.updateTopic(item.topicId, status = if (done) TopicStatus.DONE else TopicStatus.TODO)
                 }
-            } else null
+                else -> null
+            }
             CompactDayTopicRow(
                 item = item,
                 dateIso = dateIso,
-                canMove = !revisionPlan || (canMove && item.status != TopicStatus.DONE),
+                canMove = if (item.status == TopicStatus.REVISION_NEEDED) isReview
+                    else !revisionPlan || (canMove && item.status != TopicStatus.DONE),
                 onToggleDone = onToggleDone,
                 completionEnabled = !mutating,
                 onChangeDate = { changeDateTarget = item },

@@ -98,6 +98,8 @@ import com.safarparmar.app.domain.model.studyplanner.StudyPlan
 import com.safarparmar.app.domain.model.studyplanner.TopicSize
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
 import com.safarparmar.app.domain.model.studyplanner.effectiveSize
+import com.safarparmar.app.ui.studyplanner.logic.plannerDay
+import com.safarparmar.app.ui.studyplanner.revision.rememberRevisionToday
 import com.safarparmar.app.ui.navigation.Routes
 import com.safarparmar.app.ui.theme.isLightBackground
 import com.safarparmar.app.ui.studyplanner.PlannerActions
@@ -111,7 +113,6 @@ import com.safarparmar.app.ui.studyplanner.logic.flattenTopics
 import com.safarparmar.app.ui.studyplanner.logic.isUnscheduled
 import com.safarparmar.app.ui.studyplanner.logic.readableDate
 import com.safarparmar.app.ui.studyplanner.logic.rollup
-import com.safarparmar.app.ui.studyplanner.logic.todayKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.compose.material3.DatePicker
@@ -146,21 +147,16 @@ fun PlanTabScreen(
     val examBounds = com.safarparmar.app.ui.studyplanner.screens.plannerExamBounds(
         plan.id, sharedTransitionScope, animatedVisibilityScope,
     )
-    val today = remember { todayKey() }
+    val today = rememberRevisionToday()
     val subjectsKey = PlannerReferenceKey(plan.subjects)
     val refs = remember(subjectsKey) { plan.flattenTopics() }
     val refsKey = PlannerReferenceKey(refs)
-    
-    val todayTopics = remember(refsKey, today) {
-        refs.filter { ref ->
-            ref.topic.plannedDate?.take(10) == today ||
-                (ref.topic.status == TopicStatus.REVISION_NEEDED &&
-                    today in ref.topic.revisionReminderDates.map { it.take(10) })
-        }
-    }
-    val todayDoneCount = remember(PlannerReferenceKey(todayTopics)) {
-        todayTopics.count { it.topic.status.isStudied }
-    }
+    val plannerDay = remember(plan, today) { plan.plannerDay(LocalDate.parse(today)) }
+    val studyTopics = plannerDay.studies
+    val dueReviews = plannerDay.pendingReviews
+    val completedReviews = plannerDay.completedReviews
+    val todayTaskCount = studyTopics.size + dueReviews.size + completedReviews.size
+    val todayDoneCount = plannerDay.studied + completedReviews.size
     val overdueTopics = remember(refsKey, today) {
         refs.filter { (it.topic.plannedDate?.take(10) ?: "9999") < today && !it.topic.status.isStudied }
     }
@@ -224,6 +220,7 @@ fun PlanTabScreen(
     var removeFromTodayConfirmTopic by remember { mutableStateOf<TopicRef?>(null) }
     var showAddCustomTopic by remember { mutableStateOf(false) }
     var editTopicRef by remember { mutableStateOf<TopicRef?>(null) }
+    var schedulingFromCompletion by remember(plan.id) { mutableStateOf(false) }
     var revisionTopicRef by remember { mutableStateOf<TopicRef?>(null) }
     var showUnscheduledTopicsScreen by remember { mutableStateOf(false) }
     var showMissedTopicsScreen by remember { mutableStateOf(false) }
@@ -332,8 +329,9 @@ fun PlanTabScreen(
             },
             confirmButton = {
                 PlannerDialogActionRow {
-                    PlannerDialogTextAction(stringResource(R.string.planner_to_revise)) {
+                    PlannerDialogTextAction(stringResource(R.string.planner_schedule_review)) {
                         // Open the revision scheduler instead of directly setting status
+                        schedulingFromCompletion = true
                         revisionTopicRef = ref
                         completionPromptTopic = null
                     }
@@ -348,26 +346,27 @@ fun PlanTabScreen(
 
     revisionTopicRef?.let { ref ->
         RevisionScheduleSheet(
-            topicName = ref.topic.name,
+            topic = refs.firstOrNull { it.topic.id == ref.topic.id }?.topic ?: ref.topic,
             examDate = plan.examDate,
-            onRevisionScheduled = { dates, scheduleType ->
-                actions.markForRevision(ref.topic.id, dates, scheduleType)
+            onRevisionScheduled = { dates, type, result -> actions.markForRevision(ref.topic.id, dates, type, result) },
+            onMoveRevision = { old, new, result -> actions.changeRevisionDate(ref.topic.id, old, new, result) },
+            onRemoveSchedule = { result -> actions.cancelRevision(ref.topic.id, result) },
+            onFinishWithoutReview = if (schedulingFromCompletion) ({
+                revisionTopicRef = null
+                schedulingFromCompletion = false
+                actions.updateTopic(ref.topic.id, status = TopicStatus.DONE)
+            }) else null,
+            onDismiss = {
+                revisionTopicRef = null
+                schedulingFromCompletion = false
             },
-            onDismiss = { revisionTopicRef = null },
-            isAlreadyRevisionNeeded = ref.topic.status == TopicStatus.REVISION_NEEDED,
-            onCancelRevision = { actions.cancelRevision(ref.topic.id) }
         )
     }
 
     fun handleTopicDoneCheck(ref: TopicRef, checked: Boolean) {
+        if (ref.topic.status == TopicStatus.REVISION_NEEDED) return
         if (checked && ref.topic.status != TopicStatus.DONE) {
-            if (ref.topic.status == TopicStatus.REVISION_NEEDED) {
-                // Completing one revision must advance its cadence rather than mark
-                // the whole topic done and silently remove revisions 2 and 3.
-                actions.completeRevisionForDate(ref.topic.id, today)
-            } else {
-                completionPromptTopic = ref
-            }
+            completionPromptTopic = ref
         } else if (!checked && ref.topic.status == TopicStatus.DONE) {
             actions.updateTopic(ref.topic.id, status = TopicStatus.TODO)
         }
@@ -547,15 +546,15 @@ fun PlanTabScreen(
 
     val isDark = !MaterialTheme.colorScheme.background.isLightBackground()
     val isLight = !isDark
-    val remainingToday = todayTopics.filter { !it.topic.status.isStudied }
-    val todayCompleted = todayTopics.isNotEmpty() && remainingToday.isEmpty()
+    val unfinishedStudyTopics = plannerDay.remainingStudies
+    val todayCompleted = todayTaskCount > 0 && todayDoneCount == todayTaskCount
 
     val checklistEditorState = remember(plan.id) { DailyTodoEditorState() }
 
     val agendaItems: LazyListScope.() -> Unit = {
             when (activeTab) {
                 StudyPlannerTab.TODAY -> {
-                    if (todayTopics.isEmpty()) {
+                    if (todayTaskCount == 0) {
                         item(key = "today_empty") {
                             PlanHomeEmptyNote(
                                 "Nothing planned for today. Pull a topic in, or add a one-off.",
@@ -567,93 +566,54 @@ fun PlanTabScreen(
                             )
                         }
                     } else {
-                        if (todayCompleted) {
-                            item(key = "today_conquered") {
-                                val isDark = !MaterialTheme.colorScheme.background.isLightBackground()
-                                val conqueredShape = RoundedCornerShape(20.dp)
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            brush = Brush.horizontalGradient(
-                                                colors = if (isDark) {
-                                                    listOf(Color(0xFF102A20), Color(0xFF153327))
-                                                } else {
-                                                    listOf(Color(0xFFDCFCE7), Color(0xFFA7F3D0))
-                                                }
-                                            ),
-                                            shape = conqueredShape
-                                        )
-                                        .border(
-                                            width = 0.5.dp,
-                                            brush = if (isDark) {
-                                                Brush.verticalGradient(colors = listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.02f)))
-                                            } else {
-                                                Brush.verticalGradient(colors = listOf(Color(0xFFDCFCE7), Color(0xFFA7F3D0)))
-                                            },
-                                            shape = conqueredShape
-                                        )
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(20.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(54.dp)
-                                                .background(
-                                                    color = if (isDark) Color(0xFF2D3732) else Color(0xFF4ADE80),
-                                                    shape = CircleShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text("🎉", fontSize = 24.sp)
-                                        }
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.planner_today_conquered),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Black,
-                                                color = if (isDark) Color.White else Color(0xFF064E3B),
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.planner_today_conquered_body),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (isDark) Color.White.copy(alpha = 0.85f) else Color(0xFF047857),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         item(key = "today_list_header") {
                             PlanHomeSectionHeader(
                                 title = stringResource(R.string.planner_today_agenda),
-                                trailing = stringResource(R.string.planner_count_planned, todayTopics.size),
+                                trailing = stringResource(R.string.planner_count_planned, todayTaskCount),
                                 modifier = Modifier.padding(top = 22.dp, bottom = 10.dp),
                             )
                         }
 
-                        items(
-                            items = todayTopics,
-                            key = { ref -> "today_${ref.topic.id}" },
-                            contentType = { "todayTopic" }
-                        ) { ref ->
-                            PlanHairline(alpha = 0.6f)
+                        items(dueReviews + completedReviews, key = { "review_${it.ref.topic.id}_${it.date}" }) { review ->
+                            val ref = review.ref
+                            val done = review in completedReviews
                             PlanHomeTaskRow(
                                 ref = ref,
-                                onDoneChange = { done -> handleTopicDoneCheck(ref, done) },
-                                onReplace = { replaceSheetTopic = ref },
-                                onRemoveFromToday = { removeFromTodayConfirmTopic = ref },
+                                done = done,
+                                completionEnabled = !mutating,
+                                reviewLabel = stringResource(
+                                    when {
+                                        done -> R.string.planner_review_done_today
+                                        review.date < today -> R.string.planner_review_overdue_on
+                                        else -> R.string.planner_review_due_on
+                                    },
+                                    com.safarparmar.app.ui.studyplanner.logic.readableDate(review.date),
+                                ),
+                                onDoneChange = { checked ->
+                                    if (checked) actions.completeRevisionSession(ref.topic.id, review.date)
+                                    else actions.uncompleteRevisionSession(ref.topic.id, review.date)
+                                },
+                                onEdit = if (!done) ({ revisionTopicRef = ref }) else null,
+                                editLabel = R.string.planner_edit_review_dates,
+                                onFocus = if (!done) ({
+                                    onNavigate(Routes.ekagraForTopic(ref.topic.id, ref.topic.name, plan.id, review.date))
+                                }) else null,
+                                onOpenChapter = { actions.openChapterInSyllabus(ref.subject.id, ref.chapter.id, ref.topic.id) },
+                            )
+                        }
+
+                        items(studyTopics.sortedBy { it.topic.status.isStudied }, key = { "study_${it.topic.id}" }) { ref ->
+                            PlanHomeTaskRow(
+                                ref = ref,
+                                completionEnabled = !mutating && ref.topic.status != TopicStatus.REVISION_NEEDED,
+                                onDoneChange = { handleTopicDoneCheck(ref, it) },
+                                onReplace = if (ref.topic.status.isStudied) null else ({ replaceSheetTopic = ref }),
+                                onRemoveFromToday = if (ref.topic.status.isStudied) null else ({ removeFromTodayConfirmTopic = ref }),
                                 onEdit = { editTopicRef = ref },
-                                onFocus = { onNavigate(Routes.ekagraForTopic(ref.topic.id, ref.topic.name, plan.id)) },
+                                onScheduleReview = if (ref.topic.status.isStudied) ({ revisionTopicRef = ref }) else null,
+                                onFocus = if (ref.topic.status.isStudied) null else ({
+                                    onNavigate(Routes.ekagraForTopic(ref.topic.id, ref.topic.name, plan.id))
+                                }),
                                 onOpenChapter = { actions.openChapterInSyllabus(ref.subject.id, ref.chapter.id, ref.topic.id) },
                             )
                         }
@@ -737,9 +697,8 @@ fun PlanTabScreen(
                             PlanHomeTaskRow(
                                 ref = ref,
                                 onDoneChange = { done -> handleTopicDoneCheck(ref, done) },
-                                // Completed topics only get Edit — the row itself
-                                // already hides Focus and Remove-from-today once a
-                                // topic is done, and Replace is meaningless here.
+                                completionEnabled = !mutating && ref.topic.status != TopicStatus.REVISION_NEEDED,
+                                onScheduleReview = { revisionTopicRef = ref },
                                 onEdit = { editTopicRef = ref },
                                 onOpenChapter = { actions.openChapterInSyllabus(ref.subject.id, ref.chapter.id, ref.topic.id) },
                             )
@@ -760,7 +719,7 @@ fun PlanTabScreen(
                     PlanHomeHero(plan, progress, Modifier.weight(0.32f))
                     Spacer(Modifier.width(20.dp))
                     PlanHomeStatStrip(
-                        todayTopics.size, overdueTopics.size, upcomingTopics.size, completedTopics.size,
+                        todayTaskCount, overdueTopics.size, upcomingTopics.size, completedTopics.size,
                         modifier = Modifier.weight(0.68f),
                         onTodayClick = { actions.setPlanTab(StudyPlannerTab.TODAY) },
                         onOverdueClick = { showMissedTopicsScreen = true },
@@ -774,11 +733,14 @@ fun PlanTabScreen(
                 agendaHeader = {
                     PlanHomeHeader(plan.title, { showSettings = true }, modifier = examBounds, onSelectExam = onSelectExam)
                     PlanHomeTabs(activeTab, onTabSelected = { actions.setPlanTab(it) })
+                    TextButton(onClick = { actions.openRevisionTopics() }) {
+                        Text(androidx.compose.ui.res.pluralStringResource(R.plurals.planner_reviews_due_count, dueReviews.size, dueReviews.size))
+                    }
                 },
                 agendaItems = agendaItems,
                 dailyTodo = { DailyTodoSection(plan, actions, today, editorState = checklistEditorState) },
-                showFinishDay = activeTab == StudyPlannerTab.TODAY && !todayCompleted && todayTopics.isNotEmpty(),
-                onFinishDay = { actions.finishDay(remainingToday.map { it.topic.id }) },
+                showFinishDay = activeTab == StudyPlannerTab.TODAY && unfinishedStudyTopics.isNotEmpty(),
+                onFinishDay = { actions.finishDay(unfinishedStudyTopics.map { it.topic.id }) },
             )
         } else {
             if (!hasTopics) {
@@ -800,8 +762,8 @@ fun PlanTabScreen(
                         Spacer(Modifier.height(18.dp))
                         PlanHairline()
                         PlanHomeTodaySummary(
-                            done = todayDoneCount, total = todayTopics.size,
-                            revision = refs.count { it.topic.status == TopicStatus.REVISION_NEEDED },
+                            done = todayDoneCount, total = todayTaskCount,
+                            revision = dueReviews.size,
                             missed = overdueTopics.size,
                             onRevision = { actions.openRevisionTopics() },
                             onMissed = { showMissedTopicsScreen = true },
@@ -842,12 +804,10 @@ fun PlanTabScreen(
 
                 }
             }
-            if (hasTopics && activeTab == StudyPlannerTab.TODAY && !todayCompleted && todayTopics.isNotEmpty()) {
+            if (hasTopics && activeTab == StudyPlannerTab.TODAY && unfinishedStudyTopics.isNotEmpty()) {
                 DoneForTheDayBar(
                     onClick = {
-                        if (remainingToday.isNotEmpty()) {
-                            actions.finishDay(remainingToday.map { it.topic.id })
-                        }
+                        actions.finishDay(unfinishedStudyTopics.map { it.topic.id })
                     },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )

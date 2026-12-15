@@ -104,6 +104,9 @@ android {
         val shabdkoshEnabled = providers.gradleProperty("shabdkoshEnabled").getOrElse("false")
         require(shabdkoshEnabled in setOf("true", "false")) { "shabdkoshEnabled must be true or false" }
         buildConfigField("boolean", "SHABDKOSH_ENABLED", shabdkoshEnabled)
+        val kavachStudySchedulesEnabled = providers.gradleProperty("kavachStudySchedulesEnabled").getOrElse("false")
+        require(kavachStudySchedulesEnabled in setOf("true", "false")) { "kavachStudySchedulesEnabled must be true or false" }
+        buildConfigField("boolean", "KAVACH_STUDY_SCHEDULES_ENABLED", kavachStudySchedulesEnabled)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Compile-time override for manual comparison; normal builds select by device capabilities.
         val effects = providers.gradleProperty("safarEffects").getOrElse("auto")

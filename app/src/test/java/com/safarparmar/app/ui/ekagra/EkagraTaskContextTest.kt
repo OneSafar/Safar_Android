@@ -43,6 +43,13 @@ class EkagraTaskContextTest {
         assertEquals(1501, topicStudyActualSeconds(completed))
     }
 
+    @Test fun `review date stays attached through focus completion`() {
+        val review = plannerTask.copy(reviewDate = "2026-12-10")
+        assertFalse(review.hasSameLink(review.copy(reviewDate = "2026-12-11")))
+        assertEquals(review, resolveEkagraTaskContext(plannerTask, review))
+        assertEquals(review.reviewDate, completedSession().copy(reviewDate = review.reviewDate).toEndedPlannerSession().reviewDate)
+    }
+
     private fun completedSession() = PendingEkagraSessionSave(
         clientSessionId = "local-1", mode = "Timer", startedAt = "2026-11-04T08:00:00Z",
         endedAt = "2026-11-04T08:25:01Z", plannedDurationMinutes = 26,

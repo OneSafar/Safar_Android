@@ -212,6 +212,7 @@ class MainActivity : AppCompatActivity(), PaymentResultWithDataListener {
         super.onResume()
         maintenanceStateManager.checkSystemStatus()
         youtubeStudyV2HealthMonitor.checkOnAppResume(this)
+        com.safarparmar.app.ui.ekagra.focusshield.KavachStudySchedules.refresh(this)
     }
 
     private fun applyOrientationPolicy() {

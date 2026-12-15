@@ -97,6 +97,7 @@ private val toolCards = listOf(
     ToolCard(R.string.module_nishtha, R.drawable.home_nishtha_book, Routes.nishthaRoot()),
     ToolCard(R.string.module_mehfil, R.drawable.tool_mehfil, Routes.MEHFIL),
     ToolCard(R.string.module_study_planner, R.drawable.tool_study_planner, Routes.STUDY_PLANNER),
+    ToolCard(R.string.revision_buddy_title, R.drawable.home_royal_habit, Routes.REVISION_BUDDY),
     ToolCard(R.string.module_dhyan, R.drawable.tool_dhyan, Routes.DHYAN),
     ToolCard(R.string.nav_study_circle, R.drawable.tool_circle, Routes.STUDY_CIRCLES),
     ToolCard(R.string.nav_focus_shield, R.drawable.tool_kavach, Routes.FOCUS_SHIELD),
@@ -298,20 +299,72 @@ private fun SafarWelcomeDialog(userName: String, isDarkTheme: Boolean, onDismiss
                 visible = true, onDismissRequest = {},
                 modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth(),
                 paneTitle = stringResource(R.string.home_welcome_hello), shape = RoundedCornerShape(28.dp),
-                backgroundColor = paper, contentColor = ink, contentPadding = PaddingValues(24.dp),
+                backgroundColor = paper,
+                contentColor = ink,
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 22.dp),
             ) {
-                Column(Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Image(painterResource(R.drawable.home_welcome_book), contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Fit)
-                    Text(if (userName.isNotBlank()) stringResource(R.string.home_welcome_hello_name, userName)
-                        else stringResource(R.string.home_welcome_hello), color = ink, fontFamily = PoppinsFontFamily,
-                        fontSize = 25.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Text((stringResource(R.string.home_welcome_intro) + " " + stringResource(R.string.home_welcome_message))
-                        .replace(Regex("\\s+"), " "), color = muted, fontSize = 13.sp,
-                        lineHeight = 19.sp, textAlign = TextAlign.Start)
-                    Text(stringResource(R.string.home_welcome_journey), color = plum, fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(bottom = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.home_welcome_book),
+                            contentDescription = null,
+                            modifier = Modifier.widthIn(max = 168.dp).fillMaxWidth().height(92.dp),
+                            contentScale = ContentScale.Fit,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = if (userName.isNotBlank()) stringResource(R.string.home_welcome_hello_name, userName)
+                                else stringResource(R.string.home_welcome_hello),
+                            modifier = Modifier.fillMaxWidth(),
+                            color = ink,
+                            fontFamily = PoppinsFontFamily,
+                            fontSize = 25.sp,
+                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(18.dp))
+                        Text(
+                            text = stringResource(R.string.home_welcome_intro),
+                            modifier = Modifier.fillMaxWidth(),
+                            color = ink,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.Medium,
+                            textAlign = TextAlign.Start,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = stringResource(R.string.home_welcome_message),
+                            modifier = Modifier.fillMaxWidth(),
+                            color = muted,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            textAlign = TextAlign.Start,
+                        )
+                    }
+                    HorizontalDivider(color = plum.copy(alpha = 0.15f))
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(R.string.home_welcome_journey),
+                        modifier = Modifier.fillMaxWidth(),
+                        color = plum,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Button(onClick = onDismiss, style = ButtonStyle.Ghost, shape = CircleShape,
                         contentColor = if (isDarkTheme) paper else Color.White,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).background(plum, CircleShape)) {

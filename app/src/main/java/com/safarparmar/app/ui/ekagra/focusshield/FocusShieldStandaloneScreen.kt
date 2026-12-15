@@ -18,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.safarparmar.app.BuildConfig
 import com.safarparmar.app.R
 import com.safarparmar.app.feature.youtubestudyv2.YoutubeStudyV2Screen
 import com.safarparmar.app.feature.youtubestudyv2.YoutubeStudyV2ViewModel
@@ -101,6 +102,9 @@ fun FocusShieldStandaloneScreen(
             onToggleSchedule = viewModel::setScheduleEnabled,
             onSetScheduleRange = viewModel::setScheduleRange,
             onOpenAppPicker = { onNavigate(Routes.APP_PICKER) },
+            onOpenStudySchedules = if (BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                { onNavigate(Routes.KAVACH_STUDY_SCHEDULES) }
+            } else null,
             onOpenAppCategories = { onNavigate(Routes.KAVACH_APP_CATEGORIES) },
             onOpenAnalytics = { onNavigate(Routes.nishthaAnalytics("kavach")) },
             onGoToEkagra = { onNavigate(Routes.EKAGRA) },

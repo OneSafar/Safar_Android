@@ -8,11 +8,12 @@ internal data class EkagraTaskContext(
     val planId: String? = null,
     val topicTitle: String? = null,
     val taskTitle: String? = null,
+    val reviewDate: String? = null,
 ) {
     val hasLink: Boolean get() = !goalId.isNullOrBlank() || !topicId.isNullOrBlank()
 
     fun hasSameLink(other: EkagraTaskContext): Boolean =
-        goalId == other.goalId && topicId == other.topicId && planId == other.planId
+        goalId == other.goalId && topicId == other.topicId && planId == other.planId && reviewDate == other.reviewDate
 }
 
 internal fun resolveEkagraTaskContext(
@@ -35,5 +36,6 @@ internal fun PendingEkagraSessionSave.toEndedPlannerSession(): PendingEndedEkagr
         topicId = topicId,
         planId = planId,
         topicTitle = topicTitle,
+        reviewDate = reviewDate,
     )
 }

@@ -85,6 +85,7 @@ import com.safarparmar.app.ui.studyplanner.logic.SyllabusReadinessStatus
 import androidx.compose.ui.res.pluralStringResource
 import com.safarparmar.app.ui.studyplanner.logic.progressState
 import com.safarparmar.app.ui.studyplanner.logic.readableDate
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
 import com.safarparmar.app.ui.studyplanner.logic.todayKey
 import com.safarparmar.app.ui.studyplanner.plan.PlanEyebrow
 import com.safarparmar.app.ui.studyplanner.plan.PlanHairline
@@ -679,9 +680,10 @@ internal fun SyllabusMagazineTopicRow(
     highlighted: Boolean = false,
 ) {
     val accent = PlannerFlatColors.PrimaryAccent
-    val done = topic.status == TopicStatus.DONE
+    val done = topic.status.isStudied
     val needsRevision = topic.status == TopicStatus.REVISION_NEEDED
     val today = todayKey()
+    val dueReview = topic.pendingReviewDays().firstOrNull { it <= today }
     val plannedDay = topic.plannedDate?.take(10)?.takeIf { it.isNotBlank() }
     val late = topic.isLate(today)
     val effective = topic.effectiveSize(chapter)
@@ -707,6 +709,7 @@ internal fun SyllabusMagazineTopicRow(
                 // Two-way, like Today: a mis-tap must be fixable right here.
                 Checkbox(
                     checked = done,
+                    enabled = !needsRevision,
                     onCheckedChange = { checked -> if (checked) onMarkDone() else onMarkNotDone() },
                     modifier = Modifier.size(48.dp).semantics { contentDescription = topic.name },
                     colors = CheckboxDefaults.colors(
@@ -735,7 +738,12 @@ internal fun SyllabusMagazineTopicRow(
                 }
                 if (needsRevision) {
                     Spacer(Modifier.height(2.dp))
-                    Text(stringResource(R.string.planner_to_revise), fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary)
+                    val next = topic.pendingReviewDays().firstOrNull()
+                    Text(
+                        if (next == null) stringResource(R.string.planner_reviews_need_date)
+                        else stringResource(R.string.planner_review_scheduled_on, shortDate(next)),
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.tertiary,
+                    )
                 }
             }
             if (editMode) {
@@ -750,6 +758,8 @@ internal fun SyllabusMagazineTopicRow(
                         PlannerOverflowMenuItem("Delete", destructive = true) { showRowMenu = false; onDelete() }
                     }
                 }
+            } else if (needsRevision) {
+                TextButton(onClick = onToRevise) { Text(stringResource(R.string.planner_edit_review_dates)) }
             } else if (!done) {
                 Box {
                     val chipText = when {
@@ -795,13 +805,19 @@ internal fun SyllabusMagazineTopicRow(
         if (!editMode) {
             // Anchored to the row so it opens where the student tapped.
             PlannerOverflowMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
-                if (!done) {
+                if (!done || dueReview != null) {
                     PlannerOverflowMenuItem(stringResource(R.string.planner_focus_now)) { showRowMenu = false; onFocus() }
                 }
                 if (done || needsRevision) {
-                    PlannerOverflowMenuItem(stringResource(R.string.planner_to_revise)) { showRowMenu = false; onToRevise() }
+                    PlannerOverflowMenuItem(
+                        stringResource(if (needsRevision) R.string.planner_edit_review_dates else R.string.planner_schedule_review),
+                    ) { showRowMenu = false; onToRevise() }
                 }
-                if (done) {
+                if (dueReview != null) {
+                    PlannerOverflowMenuItem(stringResource(R.string.planner_complete_review)) { showRowMenu = false; onMarkDone() }
+                } else if (needsRevision) {
+                    // The date editor remains available for an upcoming or undated review.
+                } else if (done) {
                     PlannerOverflowMenuItem(stringResource(R.string.planner_mark_not_done)) { showRowMenu = false; onMarkNotDone() }
                 } else {
                     PlannerOverflowMenuItem(stringResource(R.string.planner_mark_done)) { showRowMenu = false; onMarkDone() }

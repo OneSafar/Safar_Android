@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.safarparmar.app.domain.model.studyplanner.PlannerSection
+import com.safarparmar.app.ui.studyplanner.logic.flattenTopics
 import com.safarparmar.app.domain.model.studyplanner.StudyChapter
 import com.safarparmar.app.domain.model.studyplanner.StudySubject
 import com.safarparmar.app.domain.model.studyplanner.StudyTopic
@@ -78,6 +79,7 @@ import com.safarparmar.app.ui.studyplanner.logic.SyllabusReadinessStatus
 import com.safarparmar.app.ui.studyplanner.plan.PlanExamSettingsRow
 import com.safarparmar.app.ui.studyplanner.logic.progressState
 import com.safarparmar.app.ui.studyplanner.logic.rollup
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
 import com.safarparmar.app.ui.studyplanner.logic.todayKey
 import com.safarparmar.app.ui.studyplanner.plan.PlanSettingsSheet
 import com.safarparmar.app.ui.studyplanner.plan.RescheduleFlowSheet
@@ -511,7 +513,7 @@ private fun SyllabusSubjectsScreenContent(
                                 onOpenTopics = { openTopicsChapterId = chapter.id },
                                 onRename = { dialogState = SyllabusDialogState.RenameChapter(subject.id, chapter) },
                                 onDelete = { dialogState = SyllabusDialogState.DeleteChapter(subject.id, chapter) },
-                                onMarkDone = { actions.batchMarkTopicsDone(chapter.topics.map { it.id }) },
+                                onMarkDone = { actions.batchMarkTopicsDone(chapter.topics.filterNot { it.status.isStudied }.map { it.id }) },
                                 onRate = { difficulty -> actions.rateChapter(subject.id, chapter.id, difficulty) },
                                 showDifficultyChips = state.selectedPlan?.weightedPlanning != false,
                                 editMode = editMode,
@@ -547,14 +549,25 @@ private fun SyllabusSubjectsScreenContent(
                         actions.updateTopic(topic.id, plannedDate = tomorrow, pinned = true)
                     },
                     // Same Ekagra launch as Today's Focus button.
-                    onFocusTopic = { topic -> onNavigate(Routes.ekagraForTopic(topic.id, topic.name, planId)) },
+                    onFocusTopic = { topic ->
+                        val review = topic.pendingReviewDays().firstOrNull { it <= todayKey() }
+                        onNavigate(Routes.ekagraForTopic(topic.id, topic.name, planId, review))
+                    },
                     editMode = editMode,
                     onToggleEdit = { toggleEditMode() },
                     onMoveTopicUp = { topic -> moveTopic(openChapter.id, topic.id, -1) },
                     onMoveTopicDown = { topic -> moveTopic(openChapter.id, topic.id, 1) },
                     onTopicDragEnd = { saveTopicOrder(openChapter.id) },
                     onChangeDate = { topic -> topicForDatePicker = topic },
-                    onMarkDoneTopic = { topic -> actions.batchMarkTopicsDone(listOf(topic.id)) },
+                    onMarkDoneTopic = { topic ->
+                        if (topic.status == TopicStatus.REVISION_NEEDED) {
+                            topic.pendingReviewDays().firstOrNull { it <= todayKey() }?.let { date ->
+                                actions.completeRevisionSession(topic.id, date)
+                            }
+                        } else {
+                            actions.batchMarkTopicsDone(listOf(topic.id))
+                        }
+                    },
                     onMarkNotDoneTopic = { topic -> actions.updateTopic(topic.id, status = TopicStatus.TODO) },
                     onToReviseTopic = { topic -> dialogState = SyllabusDialogState.ReviseTopic(topic) },
                 )
@@ -573,6 +586,7 @@ private fun SyllabusSubjectsScreenContent(
                             PlannerBottomBar(
                                 selected = PlannerSection.SYLLABUS,
                                 onSelect = onPlannerSectionSelect,
+                                showRevisions = state.selectedPlan?.id == planId,
                             )
                         }
                     }
@@ -700,7 +714,7 @@ private fun SyllabusSubjectsScreenContent(
                                                 subjects.firstOrNull { it.id == subject.id }?.let { dialogState = SyllabusDialogState.DeleteSubject(it) }
                                             },
                                             onMarkDone = {
-                                                actions.batchMarkTopicsDone(subject.chapters.flatMap { it.topics }.map { it.id })
+                                                actions.batchMarkTopicsDone(subject.chapters.flatMap { it.topics }.filterNot { it.status.isStudied }.map { it.id })
                                             },
                                             editMode = editMode,
                                             onMoveUp = { moveSubject(subject.id, -1) },
@@ -767,7 +781,10 @@ private fun SyllabusSubjectsScreenContent(
             Column(Modifier.fillMaxSize()) {
                 if (useTopNavigation) {
                     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp)) {
-                        PlannerTopNavigation(PlannerSection.SYLLABUS, onPlannerSectionSelect)
+                        PlannerTopNavigation(
+                            selected = PlannerSection.SYLLABUS, onSelect = onPlannerSectionSelect,
+                            showRevisions = state.selectedPlan?.id == planId,
+                        )
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().then(
@@ -988,18 +1005,12 @@ private fun SyllabusSubjectsScreenContent(
             }
             is SyllabusDialogState.ReviseTopic -> {
                 com.safarparmar.app.ui.studyplanner.plan.RevisionScheduleSheet(
-                    topicName = ds.topic.name,
+                    topic = state.selectedPlan?.flattenTopics()?.firstOrNull { it.topic.id == ds.topic.id }?.topic ?: ds.topic,
                     examDate = state.selectedPlan?.examDate,
-                    onRevisionScheduled = { dates, scheduleType ->
-                        actions.markForRevision(ds.topic.id, dates, scheduleType)
-                        dialogState = SyllabusDialogState.Closed
-                    },
+                    onRevisionScheduled = { dates, type, result -> actions.markForRevision(ds.topic.id, dates, type, result) },
+                    onMoveRevision = { old, new, result -> actions.changeRevisionDate(ds.topic.id, old, new, result) },
+                    onRemoveSchedule = { result -> actions.cancelRevision(ds.topic.id, result) },
                     onDismiss = { dialogState = SyllabusDialogState.Closed },
-                    isAlreadyRevisionNeeded = ds.topic.status == TopicStatus.REVISION_NEEDED,
-                    onCancelRevision = {
-                        actions.updateTopic(ds.topic.id, status = TopicStatus.DONE)
-                        dialogState = SyllabusDialogState.Closed
-                    }
                 )
             }
             is SyllabusDialogState.DuplicateNameConfirm -> {

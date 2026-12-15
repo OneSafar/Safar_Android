@@ -133,6 +133,7 @@ data class ProtectionWindowEntity(
 object ProtectionSource {
     const val SESSION = "session"
     const val ALWAYS_ON = "always_on"
+    const val SCHEDULE = "schedule"
 }
 
 /** Whether a given day's numbers are trustworthy. */

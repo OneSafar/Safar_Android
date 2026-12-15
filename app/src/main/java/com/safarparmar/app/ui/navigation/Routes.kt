@@ -22,7 +22,7 @@ object Routes {
     const val EKAGRA = "ekagra"
     // Single Ekagra destination — goal-linked, topic-linked, and plain launches all
     // resolve here (one ViewModel / TimerService binding).
-    const val EKAGRA_ROUTE = "ekagra?goalId={goalId}&goalTitle={goalTitle}&view={view}&topicId={topicId}&topicTitle={topicTitle}&planId={planId}"
+    const val EKAGRA_ROUTE = "ekagra?goalId={goalId}&goalTitle={goalTitle}&view={view}&topicId={topicId}&topicTitle={topicTitle}&planId={planId}&reviewDate={reviewDate}"
     const val STUDY_PLANNER = "study_planner"
     const val GK5_BATCH = "study_planner/gk_5"
     const val TOPPERS_BATCH = "study_planner/toppers_batch"
@@ -51,6 +51,9 @@ object Routes {
     /** App-category editor behind Kavach analytics and Kavach setup. */
     const val KAVACH_APP_CATEGORIES = "kavach/app_categories"
     const val LAUNCH_USAGE_QUESTIONNAIRE = "launch_usage_questionnaire"
+    const val KAVACH_STUDY_SCHEDULES = "kavach_study_schedules"
+    const val REVISION_BUDDY = "revision_buddy"
+    const val REVISION_BUDDY_ROUTE = "revision_buddy?topic={topic}&edit={edit}"
     const val FOCUS_SHIELD = "focus_shield"
     const val FOCUS_SHIELD_ROUTE = "focus_shield?tab={tab}&fromOnboarding={fromOnboarding}"
     const val FOCUS_SHIELD_ONBOARDING = "focus_shield?tab=0&fromOnboarding=true"
@@ -125,8 +128,9 @@ object Routes {
     fun ekagraForGoal(goalId: String, goalTitle: String): String =
         "ekagra?goalId=${encodeParam(goalId)}&goalTitle=${encodeParam(goalTitle)}"
 
-    fun ekagraForTopic(topicId: String, topicTitle: String, planId: String): String =
-        "ekagra?topicId=${encodeParam(topicId)}&topicTitle=${encodeParam(topicTitle)}&planId=${encodeParam(planId)}"
+    fun ekagraForTopic(topicId: String, topicTitle: String, planId: String, reviewDate: String? = null): String =
+        "ekagra?topicId=${encodeParam(topicId)}&topicTitle=${encodeParam(topicTitle)}&planId=${encodeParam(planId)}" +
+            reviewDate?.let { "&reviewDate=${encodeParam(it)}" }.orEmpty()
 
     /**
      * Context launches carry newly selected work. They must not restore an old

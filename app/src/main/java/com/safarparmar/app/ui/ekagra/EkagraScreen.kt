@@ -117,6 +117,7 @@ fun EkagraScreen(
     linkedTopicId: String? = null,
     linkedTopicTitle: String? = null,
     linkedPlanId: String? = null,
+    linkedReviewDate: String? = null,
     initialView: String? = null,
     viewModel: EkagraViewModel = hiltViewModel(),
     focusShieldViewModel: com.safarparmar.app.ui.ekagra.focusshield.FocusShieldViewModel = hiltViewModel(),
@@ -229,12 +230,13 @@ fun EkagraScreen(
         mutableStateOf(musicPromptPrefs.getBoolean("skip_prompt", false))
     }
 
-    var launchContextHandled by remember(linkedGoalId, linkedTopicId, linkedPlanId) {
+    var launchContextHandled by remember(linkedGoalId, linkedTopicId, linkedPlanId, linkedReviewDate) {
         mutableStateOf(false)
     }
     var associatedGoalId    by remember(linkedGoalId)    { mutableStateOf(linkedGoalId) }
     var associatedGoalTitle by remember(linkedGoalTitle) { mutableStateOf(linkedGoalTitle) }
     var associatedTopicId    by remember(linkedTopicId)    { mutableStateOf(linkedTopicId) }
+    var associatedReviewDate by remember(linkedReviewDate) { mutableStateOf(linkedReviewDate) }
     var associatedPlanId     by remember(linkedPlanId)     { mutableStateOf(linkedPlanId) }
     var associatedTopicTitle by remember(linkedTopicTitle) { mutableStateOf(linkedTopicTitle) }
     var taskText            by remember(linkedGoalId, linkedGoalTitle, linkedTopicId, linkedTopicTitle) {
@@ -274,6 +276,7 @@ fun EkagraScreen(
             topicId = associatedTopicId,
             planId = associatedPlanId,
             topicTitle = associatedTopicTitle,
+            reviewDate = associatedReviewDate,
             forceNew = true,
         )
     }
@@ -328,6 +331,7 @@ fun EkagraScreen(
                 topicId = associatedTopicId,
                 planId = associatedPlanId,
                 topicTitle = associatedTopicTitle,
+                reviewDate = associatedReviewDate,
                 forceNew = true,
             )
         }
@@ -347,7 +351,7 @@ fun EkagraScreen(
         activeSession?.id?.let { viewModel.discardSession(it) }
         timerService?.reset()
         associatedGoalId = null; associatedGoalTitle = null
-        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
+        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null; associatedReviewDate = null
     }
 
     fun endCurrentSession() {
@@ -439,6 +443,7 @@ fun EkagraScreen(
                     topicId = serviceTopic.topicId,
                     planId = serviceTopic.planId,
                     topicTitle = serviceTopic.topicTitle,
+                    reviewDate = serviceTopic.reviewDate,
                 )
                 topicStudySheetState = TopicStudySheetState.ReadyToSave
                 showTopicStudySheet = true
@@ -468,7 +473,7 @@ fun EkagraScreen(
         viewModel.onSessionCompleted(totalSeconds, secondsLeft, timerMode.toApiMode())
         timerService?.reset()
         associatedGoalId = null; associatedGoalTitle = null
-        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
+        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null; associatedReviewDate = null
     }
 
     // ── Side-effects ────────────────────────────────────────────────────────────
@@ -523,18 +528,18 @@ fun EkagraScreen(
         }
     }
 
-    LaunchedEffect(timerService, linkedTopicId, linkedPlanId, linkedGoalId, draftOwner, timerRunning) {
+    LaunchedEffect(timerService, linkedTopicId, linkedPlanId, linkedReviewDate, linkedGoalId, draftOwner, timerRunning) {
         val service = timerService ?: return@LaunchedEffect
         val draft = service.activeSessionDraft() ?: return@LaunchedEffect
         if (!service.isActive() || draft.userId != draftOwner) return@LaunchedEffect
         val topic = service.plannerTopicMetadata()
         val requested = EkagraTaskContext(
             goalId = linkedGoalId, goalTitle = linkedGoalTitle,
-            topicId = linkedTopicId, planId = linkedPlanId, topicTitle = linkedTopicTitle,
+            topicId = linkedTopicId, planId = linkedPlanId, topicTitle = linkedTopicTitle, reviewDate = linkedReviewDate,
         )
         val running = EkagraTaskContext(
             goalId = draft.goalId, goalTitle = draft.goalTitle,
-            topicId = topic?.topicId, planId = topic?.planId, topicTitle = topic?.topicTitle,
+            topicId = topic?.topicId, planId = topic?.planId, topicTitle = topic?.topicTitle, reviewDate = topic?.reviewDate,
             taskTitle = draft.sessionTitle,
         )
         val resolved = resolveEkagraTaskContext(requested, running)
@@ -543,6 +548,7 @@ fun EkagraScreen(
         associatedTopicId = resolved.topicId
         associatedPlanId = resolved.planId
         associatedTopicTitle = resolved.topicTitle
+        associatedReviewDate = resolved.reviewDate
         taskText = resolved.taskTitle ?: resolved.goalTitle ?: resolved.topicTitle.orEmpty()
         val conflictingLaunch = !launchContextHandled && requested.hasLink && !requested.hasSameLink(running)
         launchContextHandled = true
@@ -655,7 +661,7 @@ fun EkagraScreen(
             timerService?.acknowledgeCompletedSession(completed.clientSessionId)
         }
         associatedGoalId = null; associatedGoalTitle = null
-        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
+        associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null; associatedReviewDate = null
         viewModel.loadEkagraAnalytics()
     }
 
@@ -664,7 +670,7 @@ fun EkagraScreen(
             timerService?.acknowledgePomodoroCompletion()
             activeSession?.id?.let { viewModel.discardSession(it) }
             associatedGoalId = null; associatedGoalTitle = null
-            associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
+            associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null; associatedReviewDate = null
             viewModel.loadEkagraAnalytics()
         }
     }
@@ -999,7 +1005,7 @@ fun EkagraScreen(
                                 }
                                 associatedTopicId = null
                                 associatedTopicTitle = null
-                                associatedPlanId = null
+                                associatedPlanId = null; associatedReviewDate = null
                             }
 
                             TopicStudySaveSheet(
@@ -1024,12 +1030,12 @@ fun EkagraScreen(
                                 onNotYet = { closeTopicSheet() },
                                 onFinished = {
                                     topicStudySheetState = TopicStudySheetState.MarkingDone
-                                    viewModel.markPlannerTopicDone(pending.planId, pending.topicId) { result ->
+                                    viewModel.markPlannerTopicDone(pending.planId, pending.topicId, pending.reviewDate) { result ->
                                         when (result) {
                                             EkagraViewModel.TopicDoneResult.Done -> closeTopicSheet()
                                             is EkagraViewModel.TopicDoneResult.Error -> {
                                                 topicStudySheetState = TopicStudySheetState.TopicError(
-                                                    "Topic could not be marked as done.\nPlease try again.",
+                                                    result.message,
                                                 )
                                             }
                                         }
@@ -1071,7 +1077,7 @@ fun EkagraScreen(
                             associatedGoalId = null
                             associatedGoalTitle = null; pendingEndedSession = null
                             selectedSessionTag = null
-                            associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null
+                            associatedTopicId = null; associatedTopicTitle = null; associatedPlanId = null; associatedReviewDate = null
                         }
 
                         fun savePendingAsFree() {
@@ -1631,6 +1637,7 @@ fun EkagraScreen(
                                                 topicId = associatedTopicId,
                                                 planId = associatedPlanId,
                                                 topicTitle = associatedTopicTitle,
+                                                reviewDate = associatedReviewDate,
                                             )
                                             if (clientSessionId == null) {
                                                 ekagraScope.launch { snackbarHostState.showSnackbar("Pomodoro could not start. End the current timer or try again.") }

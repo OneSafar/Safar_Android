@@ -48,7 +48,7 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
     val useTopNavigation = adaptive.usePlannerTopNavigation
     Column(Modifier.fillMaxSize().background(if (scene == PracticeScene.PLANNER_HOME) PlannerFlatColors.BgCream else com.safarparmar.app.ui.theme.SafarSemanticColors.plannerBackground())) {
         if (useTopNavigation) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { PlannerTopNavigation(selected, {}) }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { PlannerTopNavigation(selected) {} }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             when (scene) {
@@ -90,6 +90,6 @@ private fun PlannerPracticeContent(scene: PracticeScene, dark: Boolean) {
                 else -> Unit
             }
         }
-        if (!useTopNavigation) PlannerBottomBar(selected, {})
+        if (!useTopNavigation) PlannerBottomBar(selected) {}
     }
 }

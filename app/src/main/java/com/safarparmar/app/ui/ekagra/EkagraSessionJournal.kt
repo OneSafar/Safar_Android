@@ -334,6 +334,7 @@ internal fun legacyCheckpoint(context: Context): PendingEkagraSessionSave? {
         actualDurationMinutes = kotlin.math.round(progress.actualSeconds / 60.0).toInt(), actualDurationSeconds = progress.actualSeconds,
         goalId = p.getString("auto_save_goal_id", null), goalTitle = p.getString("auto_save_goal_title", null),
         topicId = p.getString("auto_save_topic_id", null), planId = p.getString("auto_save_plan_id", null), topicTitle = p.getString("auto_save_topic_title", null),
+        reviewDate = p.getString("auto_save_review_date", null),
         taskTitle = p.getString("auto_save_task_title", null) ?: "Untitled", shieldEnabled = false, endReason = "interrupted",
     )
 }

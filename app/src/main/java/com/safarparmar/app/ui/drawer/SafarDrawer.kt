@@ -109,6 +109,7 @@ val drawerSections = listOf(
                 Routes.STUDY_PLANNER,
                 requiresPremium = true,
             ),
+            DrawerItem(R.string.revision_buddy_title, Icons.Default.CheckCircle, Routes.REVISION_BUDDY),
             DrawerItem(R.string.revision_planner_nav, Icons.Default.CheckCircle, Routes.REVISION_PLANNER),
             DrawerItem(R.string.module_ekagra, Icons.Default.Timer, Routes.EKAGRA),
             DrawerItem(R.string.nav_habit_tracker, Icons.Default.CheckCircle, Routes.HABIT_TRACKER),

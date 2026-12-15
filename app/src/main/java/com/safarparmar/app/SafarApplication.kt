@@ -82,6 +82,7 @@ class SafarApplication : Application(), coil.ImageLoaderFactory {
 
     @Inject lateinit var readSnapshots: com.safarparmar.app.data.repository.ReadSnapshotStore
     @Inject lateinit var habitRepository: com.safarparmar.app.feature.habits.data.HabitRepository
+    @Inject internal lateinit var revisionBuddy: com.safarparmar.app.feature.revisionbuddy.RevisionBuddyReminders
     @Inject lateinit var habitReminders: com.safarparmar.app.feature.habits.reminders.HabitReminderScheduler
     @Inject lateinit var dataStore: SafarDataStore
     @Inject lateinit var notificationTokenRegistrar: NotificationTokenRegistrar
@@ -106,6 +107,7 @@ class SafarApplication : Application(), coil.ImageLoaderFactory {
         configureDebugStrictMode()
         configureCrashReporting()
         appScope.launch { habitReminders.observeAccountAndSettings() }
+        appScope.launch { revisionBuddy.observeSettings() }
         appScope.launch {
             // Existing reminder settings also take effect after an upgrade/login,
             // without requiring the student to open Habit Tracker first.

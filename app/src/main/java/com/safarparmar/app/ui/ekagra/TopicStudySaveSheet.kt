@@ -162,7 +162,7 @@ internal fun TopicStudySaveSheet(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        stringResource(R.string.ekagra_finish_topic_question),
+                        stringResource(if (pending.reviewDate == null) R.string.ekagra_finish_topic_question else R.string.planner_finish_review_question),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = ink.primaryText,
@@ -200,7 +200,7 @@ internal fun TopicStudySaveSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     CircularProgressIndicator(color = accent)
-                    Text(stringResource(R.string.ekagra_marking_topic_done), color = ink.secondaryText)
+                    Text(stringResource(if (pending.reviewDate == null) R.string.ekagra_marking_topic_done else R.string.planner_review_saving), color = ink.secondaryText)
                 }
             }
         }

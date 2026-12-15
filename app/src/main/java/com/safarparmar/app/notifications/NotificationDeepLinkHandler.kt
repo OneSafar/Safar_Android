@@ -3,6 +3,7 @@ package com.safarparmar.app.notifications
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.safarparmar.app.BuildConfig
 import com.safarparmar.app.MainActivity
 import com.safarparmar.app.ui.navigation.Routes
 import java.net.URLDecoder
@@ -67,6 +68,8 @@ object NotificationDeepLinkHandler {
             "gk_5", "gk-5" -> Routes.GK5_BATCH
             "toppers_batch" -> Routes.TOPPERS_BATCH
             "titli" -> if (firstSegment == "queries") Routes.TITLI_QUERIES else Routes.HOME
+            "revision_buddy" -> Routes.REVISION_BUDDY + "?topic=" + Uri.encode(firstSegment) +
+                "&edit=" + (queryUri?.getQueryParameter("edit") == "true")
             "habits" -> Routes.HABIT_TRACKER
             "home" -> Routes.HOME
             "dashboard" -> Routes.DASHBOARD
@@ -93,6 +96,9 @@ object NotificationDeepLinkHandler {
             "kavach" -> when (firstSegment) {
                 "about" -> Routes.KAVACH_ABOUT
                 "app_categories" -> Routes.KAVACH_APP_CATEGORIES
+                "schedules" -> if (BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                    Routes.KAVACH_STUDY_SCHEDULES
+                } else Routes.FOCUS_SHIELD
                 else -> Routes.FOCUS_SHIELD
             }
             "youtube_study_mode", "youtube_study_v2", "youtube_focus" -> Routes.YOUTUBE_STUDY_MODE_V2

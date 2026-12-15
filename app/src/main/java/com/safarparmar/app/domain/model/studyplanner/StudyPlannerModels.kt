@@ -228,6 +228,7 @@ data class StudyPlan(
     val revisionPlan: Boolean? = null,
     val revisionPreset: String? = null,
     val status: String? = null,
+    val version: Long? = null,
 )
 
 @Immutable

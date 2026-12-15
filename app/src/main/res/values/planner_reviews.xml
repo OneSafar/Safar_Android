@@ -1,0 +1,45 @@
+<resources>
+    <string name="planner_revisions_tab">Revisions</string>
+    <string name="planner_reviews_due">Due</string>
+    <string name="planner_reviews_upcoming">Upcoming</string>
+    <string name="planner_reviews_completed">Completed</string>
+    <string name="planner_no_reviews_due">No reviews due.</string>
+    <string name="planner_no_upcoming_reviews">No upcoming reviews.</string>
+    <string name="planner_no_completed_reviews">No completed reviews yet.</string>
+    <string name="planner_reviews_choose_topic">Choose a topic in Syllabus</string>
+    <string name="planner_review_overdue_on">Overdue · %1$s</string>
+    <string name="planner_review_completed_on">Completed %1$s</string>
+    <string name="planner_review_scheduled_on">Scheduled %1$s</string>
+    <string name="planner_review_undo">Undo</string>
+    <string name="planner_review_options">Options for %1$s</string>
+    <string name="planner_move_review">Move review</string>
+    <string name="planner_remove_review_title">Remove review?</string>
+    <string name="planner_remove_review_on">Remove the review on %1$s? The other dates stay scheduled.</string>
+    <string name="planner_schedule_review">Schedule revision</string>
+    <string name="planner_edit_review_dates">Edit dates</string>
+    <string name="planner_suggested_review_dates">Suggested dates</string>
+    <string name="planner_no_review_slots">No review dates fit before your exam.</string>
+    <string name="planner_move_review_on">Move %1$s</string>
+    <string name="planner_remove_review_schedule">Remove revision schedule?</string>
+    <string name="planner_remove_review_schedule_body">This removes the remaining dates for this topic. Completed reviews stay in your history.</string>
+    <string name="planner_review_save_error">Couldn’t save the review. Please try again.</string>
+    <string name="planner_review_changed">This review changed. Check the schedule and try again.</string>
+    <string name="planner_remove_review">Remove review</string>
+    <string name="planner_review_date_taken">This topic already has a review on that date.</string>
+    <plurals name="planner_reviews_due_count">
+        <item quantity="one">%d review due</item>
+        <item quantity="other">%d reviews due</item>
+    </plurals>
+    <string name="planner_review_due_on">Review due · %1$s</string>
+    <string name="planner_review_done_today">Review done · Scheduled %1$s</string>
+    <string name="planner_reviews_exam_cutoff">Review dates must be on or before %1$s.</string>
+    <string name="planner_review_date_range_error">Choose a date from today through the exam date.</string>
+    <string name="planner_review_saving">Saving…</string>
+    <string name="planner_finish_without_review">Mark studied without a review</string>
+    <string name="planner_add_review">Add review</string>
+    <string name="planner_reviews_need_date">Needs a review date</string>
+    <string name="planner_finish_review_question">Did you finish this review?</string>
+    <string name="planner_complete_review">Complete review</string>
+    <string name="planner_clear_review_flag">Clear review flag</string>
+    <string name="planner_clear_review_flag_body">The topic stays studied and past reviews stay in your history.</string>
+</resources>

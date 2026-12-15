@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Apps
@@ -147,6 +148,7 @@ fun FocusShieldSettingsContent(
     modifier: Modifier = Modifier,
     onSkipSetup: (() -> Unit)? = null,
     contentBlocking: @Composable () -> Unit = {},
+    onOpenStudySchedules: (() -> Unit)? = null,
 ) {
     com.safarparmar.app.ui.ekagra.focusshield.KavachCommandTheme {
 
@@ -374,7 +376,7 @@ fun FocusShieldSettingsContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             FocusProtectionSwitchCard(
-                title = stringResource(R.string.nav_focus_shield),
+                title = stringResource(if (onOpenStudySchedules == null) R.string.nav_focus_shield else R.string.kavach_schedule_manual_protection),
                 checked = state.isEnabled,
                 icon = Icons.Default.Shield,
                 onToggle = { enabled ->
@@ -412,6 +414,15 @@ fun FocusShieldSettingsContent(
                     }
                 },
             )
+
+            if (onOpenStudySchedules != null) {
+                KavachActionRow(
+                    icon = Icons.Default.CalendarToday,
+                    title = stringResource(R.string.kavach_study_schedules),
+                    subtitle = rememberKavachScheduleStatus(),
+                    onClick = onOpenStudySchedules,
+                )
+            }
 
             FocusProtectionSwitchCard(
                 title = stringResource(R.string.youtube_study_mode_control),

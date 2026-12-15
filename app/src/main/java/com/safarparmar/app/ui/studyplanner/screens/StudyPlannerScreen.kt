@@ -82,7 +82,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
@@ -91,10 +90,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.List
@@ -106,7 +103,6 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.AssistChip
@@ -279,7 +275,6 @@ private data class StudyPlannerChromeState(
     val deleteUndoToken: String? = null,
     val finishDayUndoAvailable: Boolean = false,
     val pendingOpenUnscheduledTopics: Boolean = false,
-    val revisionParent: PlannerSection = PlannerSection.PLAN,
 )
 
 @Immutable
@@ -389,7 +384,6 @@ private fun StudyPlannerScreenContent(
             deleteUndoToken = state.deleteUndoToken,
             finishDayUndoAvailable = state.finishDayUndo != null,
             pendingOpenUnscheduledTopics = state.pendingOpenUnscheduledTopics,
-                    revisionParent = state.backDestination?.section ?: PlannerSection.PLAN,
         )
     }
     val chromeState by remember(viewModel) {
@@ -407,7 +401,6 @@ private fun StudyPlannerScreenContent(
                     deleteUndoToken = state.deleteUndoToken,
                     finishDayUndoAvailable = state.finishDayUndo != null,
                     pendingOpenUnscheduledTopics = state.pendingOpenUnscheduledTopics,
-                    revisionParent = state.backDestination?.section ?: PlannerSection.PLAN,
                 )
             }
             .distinctUntilChanged()
@@ -666,10 +659,10 @@ private fun StudyPlannerScreenContent(
 
     val adaptive = com.safarparmar.app.ui.adaptive.rememberSafarAdaptiveState()
     val useTopNavigation = adaptive.usePlannerTopNavigation
-    val selectedNavigationSection = (if (chromeState.section == PlannerSection.REVISION) chromeState.revisionParent else chromeState.section).takeIf { chromeState.selectedPlan != null }
+    val selectedNavigationSection = chromeState.section.takeIf { chromeState.selectedPlan != null }
         ?: if (plansState.plans.isEmpty()) PlannerSection.PLAN else PlannerSection.YOUR_EXAMS
+    val showRevisionsTab = chromeState.selectedPlan != null && chromeState.section != PlannerSection.YOUR_EXAMS
     val onPlannerSectionSelect: (PlannerSection) -> Unit = { section ->
-        if (chromeState.section == PlannerSection.REVISION) actions.navigateBack()
         when {
             section == PlannerSection.YOUR_EXAMS || chromeState.selectedPlan != null ->
                 actions.setSection(section)
@@ -709,7 +702,7 @@ private fun StudyPlannerScreenContent(
             onToggleDarkTheme = onToggleDarkTheme,
             showTopBarTitle = useTopNavigation || chromeState.section != PlannerSection.SYLLABUS,
             topBarTitleContent = if (useTopNavigation && canUsePremiumPlannerFeatures) {
-                { PlannerTopNavigation(selectedNavigationSection, onPlannerSectionSelect) }
+                { PlannerTopNavigation(selectedNavigationSection, showRevisionsTab, onPlannerSectionSelect) }
             } else null,
         ) { padding ->
             Scaffold(
@@ -723,7 +716,7 @@ private fun StudyPlannerScreenContent(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (canUsePremiumPlannerFeatures && !useTopNavigation) {
-                        PlannerBottomBar(selectedNavigationSection, onPlannerSectionSelect)
+                        PlannerBottomBar(selectedNavigationSection, showRevisionsTab, onPlannerSectionSelect)
                     }
                 },
             ) { innerPadding ->
@@ -1653,6 +1646,7 @@ private fun PlannerHome(
                     PlannerSection.REVISION -> com.safarparmar.app.ui.studyplanner.plan.RevisionScreen(
                         plan = plan,
                         actions = actions,
+                        busy = chromeState.mutating || chromeState.loading,
                     )
                 }
             }
@@ -1705,16 +1699,22 @@ private fun PlannerHomeEmptyState(onCreatePlan: () -> Unit) {
 
 
 @Composable
-internal fun PlannerBottomBar(selected: PlannerSection, onSelect: (PlannerSection) -> Unit) {
-    val sections = listOf(PlannerSection.YOUR_EXAMS, PlannerSection.PLAN, PlannerSection.SYLLABUS, PlannerSection.CALENDAR, PlannerSection.INSIGHTS)
-    val icons = listOf(Icons.Default.School, Icons.Default.Today, Icons.AutoMirrored.Filled.FactCheck, Icons.Default.CalendarMonth, Icons.Default.Insights)
-    val labels = listOf(R.string.planner_warm_exams, R.string.planner_warm_today, R.string.planner_warm_syllabus, R.string.planner_warm_calendar, R.string.planner_warm_progress)
-    val parent = if (selected == PlannerSection.REVISION) PlannerSection.PLAN else selected
+internal fun PlannerBottomBar(
+    selected: PlannerSection,
+    showRevisions: Boolean = false,
+    onSelect: (PlannerSection) -> Unit,
+) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-        sections.forEachIndexed { index, section ->
-            NavigationBarItem(selected = parent == section, onClick = { onSelect(section) },
-                icon = { Icon(icons[index], null, Modifier.size(22.dp)) },
-                label = { Text(stringResource(labels[index]), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        plannerDestinations(showRevisions).forEach { destination ->
+            NavigationBarItem(selected = selected == destination.section, onClick = { onSelect(destination.section) },
+                icon = { Icon(destination.icon, null, Modifier.size(22.dp)) },
+                label = {
+                    Text(
+                        stringResource(destination.label),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,

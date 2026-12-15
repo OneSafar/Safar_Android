@@ -2,6 +2,7 @@ package com.safarparmar.app.ui.ekagra
 
 import com.composables.ui.components.Text
 import com.composables.ui.components.Icon
+import com.safarparmar.app.BuildConfig
 import com.safarparmar.app.ui.tutorial.tutorialTarget
 import com.composables.ui.components.HorizontalSeparator as HorizontalDivider
 
@@ -360,10 +361,13 @@ internal fun OrganizeFreeFocusContent(
                         lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, color = scheme.onPrimaryContainer)
                 }
             }
+            if (pending != null && BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                com.safarparmar.app.ui.ekagra.focusshield.ActiveScheduleAfterFocus()
+            }
             if (isTopicSession) {
                 Column(Modifier.tutorialTarget("ekagra.topicChoice")) {
                     Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.ekagra_exam_planner_topic), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = primaryTextColor)
-                    Text(pending?.topicTitle ?: stringResource(R.string.ekagra_untitled_topic), fontSize = 16.sp, color = primaryTextColor)
+                    Text(pending.topicTitle ?: stringResource(R.string.ekagra_untitled_topic), fontSize = 16.sp, color = primaryTextColor)
                     SessionCompletionOption(
                         label = stringResource(R.string.ekagra_mark_topic_completed),
                         checked = markTopicDone,

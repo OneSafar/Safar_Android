@@ -14,9 +14,15 @@ import com.safarparmar.app.domain.repository.EkagraRepository
 import com.safarparmar.app.domain.repository.HomeRepository
 import com.safarparmar.app.domain.repository.StudyPlannerRepository
 import com.safarparmar.app.data.remote.api.TopicPatchRequest
+import com.safarparmar.app.R
+import com.safarparmar.app.domain.model.studyplanner.StudyPlan
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
 import com.safarparmar.app.util.IstDateUtils
 import com.safarparmar.app.util.Resource
+import com.safarparmar.app.ui.studyplanner.logic.completedReviewDays
+import com.safarparmar.app.ui.studyplanner.logic.flattenTopics
+import com.safarparmar.app.ui.studyplanner.logic.reviewCompletionPatch
+import com.safarparmar.app.ui.studyplanner.logic.todayKey
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.combine
@@ -815,6 +821,7 @@ class EkagraViewModel @Inject constructor(
                 topicId = pending.topicId,
                 planId = pending.planId,
                 topicTitle = pending.topicTitle,
+                reviewDate = pending.reviewDate,
                 taskTitle = pending.topicTitle ?: "Study from Exam Planner",
                 shieldEnabled = shieldWasActive,
                 endReason = "user-ended",
@@ -838,19 +845,32 @@ class EkagraViewModel @Inject constructor(
     fun markPlannerTopicDone(
         planId: String,
         topicId: String,
+        reviewDate: String?,
         onResult: (TopicDoneResult) -> Unit,
     ) {
         viewModelScope.launch {
-            when (
-                val result = plannerRepo.updateTopic(
-                    planId,
-                    topicId,
-                    TopicPatchRequest(
-                        status = TopicStatus.DONE,
-                        clientDateKey = IstDateUtils.todayKey(),
-                    ),
-                )
-            ) {
+            suspend fun finishSelectedTask(): Resource<StudyPlan> {
+                val plan = when (val result = plannerRepo.getPlan(planId)) {
+                    is Resource.Success -> result.data
+                    is Resource.Error -> return result
+                    is Resource.Loading -> return Resource.Error(appContext.getString(R.string.planner_review_save_error))
+                }
+                val topic = plan.flattenTopics().firstOrNull { it.topic.id == topicId }?.topic
+                    ?: return Resource.Error(appContext.getString(R.string.planner_review_changed))
+                val today = todayKey()
+                if (reviewDate == null) {
+                    if (topic.status.isStudied) return Resource.Success(plan)
+                    return plannerRepo.updateTopic(planId, topicId, TopicPatchRequest(status = TopicStatus.DONE, clientDateKey = today))
+                }
+                if (reviewDate in topic.completedReviewDays()) return Resource.Success(plan)
+                if (reviewDate > today) return Resource.Error(appContext.getString(R.string.planner_review_changed))
+                val patch = topic.reviewCompletionPatch(reviewDate, today, complete = true)
+                    ?: return Resource.Error(appContext.getString(R.string.planner_review_changed))
+                return plannerRepo.updateTopic(planId, topicId, patch.copy(expectedPlanVersion = plan.version))
+            }
+            var result = finishSelectedTask()
+            if (result is Resource.Error && result.code == 409) result = finishSelectedTask()
+            when (result) {
                 is Resource.Success -> {
                     com.safarparmar.app.ui.studyplanner.PlannerTopicEventBus.postTopicCompleted(planId)
                     onResult(TopicDoneResult.Done)

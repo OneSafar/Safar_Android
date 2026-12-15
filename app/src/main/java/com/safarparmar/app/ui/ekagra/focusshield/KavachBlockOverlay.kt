@@ -91,6 +91,7 @@ class KavachBlockOverlay(
         allowQuickUnlock: Boolean = false,
         blockedPackage: String? = null,
         expiredMinutes: Int = 0,
+        studyMessage: String? = null,
     ) {
         currentBlockedPackage = blockedPackage
         val title = if (expiredMinutes > 0) {
@@ -100,6 +101,7 @@ class KavachBlockOverlay(
         }
         val subtitle = when {
             expiredMinutes > 0 -> context.getString(com.safarparmar.app.R.string.kavach_quick_unlock_expired_body, expiredMinutes)
+            studyMessage != null -> studyMessage
             allowQuickUnlock -> context.getString(com.safarparmar.app.R.string.kavach_need_quick_break)
             else -> context.getString(com.safarparmar.app.R.string.kavach_always_on_active_body)
         }
@@ -108,7 +110,11 @@ class KavachBlockOverlay(
             subtitle = subtitle,
             buttonText = context.getString(com.safarparmar.app.R.string.kavach_return_home),
             onAction = ::goHome,
-            quickUnlockMinutes = if (allowQuickUnlock) listOf(5, 10, 15, 20) else emptyList(),
+            quickUnlockMinutes = if (allowQuickUnlock) {
+                if (studyMessage != null) listOf(5) else listOf(5, 10, 15, 20)
+            } else emptyList(),
+            opaqueBackground = studyMessage != null,
+            centered = studyMessage != null,
             blockedPackage = blockedPackage,
             quickUnlockOrigin = FocusShieldRepository.ShieldPrefs.QUICK_UNLOCK_ORIGIN_KAVACH,
         )
@@ -131,6 +137,7 @@ class KavachBlockOverlay(
         showProgress: Boolean = false,
         dismissOnOutsideTap: Boolean = false,
         dismissOnAction: Boolean = true,
+        centered: Boolean = false,
     ) {
         val alreadyShowing: Boolean
         synchronized(stateLock) {
@@ -138,7 +145,7 @@ class KavachBlockOverlay(
             if (!alreadyShowing && !accessibilityOverlay && !FocusShieldPermissionHelper.hasOverlayPermission(context)) return
             content = OverlayContent(
                 title, subtitle, buttonText, onAction, quickUnlockMinutes, classificationOptions, onQuickUnlock,
-                onDismiss, opaqueBackground, showProgress, dismissOnOutsideTap, dismissOnAction,
+                onDismiss, opaqueBackground, showProgress, dismissOnOutsideTap, dismissOnAction, centered,
             )
             currentBlockedPackage = blockedPackage
             currentQuickUnlockOrigin = quickUnlockOrigin
@@ -271,8 +278,8 @@ class KavachBlockOverlay(
                 cornerRadii = floatArrayOf(
                     dp(24).toFloat(), dp(24).toFloat(),   // top-left
                     dp(24).toFloat(), dp(24).toFloat(),   // top-right
-                    0f, 0f,                                // bottom-right
-                    0f, 0f,                                // bottom-left
+                    if (content.centered) dp(24).toFloat() else 0f, if (content.centered) dp(24).toFloat() else 0f,
+                    if (content.centered) dp(24).toFloat() else 0f, if (content.centered) dp(24).toFloat() else 0f,
                 )
             }
             setPadding(dp(24), dp(10), dp(24), dp(28))
@@ -548,8 +555,10 @@ class KavachBlockOverlay(
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ),
+                if (content.centered) Gravity.CENTER else Gravity.BOTTOM,
+            ).apply {
+                if (content.centered) setMargins(dp(20), 0, dp(20), 0)
+            },
         )
     }
 
@@ -597,5 +606,6 @@ class KavachBlockOverlay(
         val showProgress: Boolean = false,
         val dismissOnOutsideTap: Boolean = false,
         val dismissOnAction: Boolean = true,
+        val centered: Boolean = false,
     )
 }

@@ -334,6 +334,7 @@ class TimerService : Service() {
         val topicId: String?,
         val planId: String?,
         val topicTitle: String?,
+        val reviewDate: String? = null,
     )
 
     internal data class PlannerTopicMetadata(
@@ -342,6 +343,7 @@ class TimerService : Service() {
         val topicId: String,
         val planId: String,
         val topicTitle: String?,
+        val reviewDate: String? = null,
     )
 
     // ── Exposed state ─────────────────────────────────────────────────────────
@@ -456,6 +458,7 @@ class TimerService : Service() {
         topicId: String? = null,
         planId: String? = null,
         topicTitle: String? = null,
+        reviewDate: String? = null,
     ): String? {
         if (closingSession || terminalCleanupRetry || !recoveryReady || isActive() || _targetPomodoroLoops.value > 0) return null
 
@@ -476,6 +479,7 @@ class TimerService : Service() {
                 topicId = topicId,
                 planId = planId,
                 topicTitle = topicTitle,
+                reviewDate = reviewDate,
                 forceNew = true,
             )
             start()
@@ -861,6 +865,7 @@ class TimerService : Service() {
         planId: String? = null,
         topicTitle: String? = null,
         forceNew: Boolean = false,
+        reviewDate: String? = null,
     ) {
         if (!recoveryReady || closingSession || terminalCleanupRetry) return
         if (forceNew) terminalSave = null
@@ -875,6 +880,7 @@ class TimerService : Service() {
             topicId = topicId?.takeIf { it.isNotBlank() } ?: current?.topicId,
             planId = planId?.takeIf { it.isNotBlank() } ?: current?.planId,
             topicTitle = topicTitle?.trim()?.takeIf { it.isNotBlank() } ?: current?.topicTitle,
+            reviewDate = reviewDate ?: current?.reviewDate,
         )
         sessionSaveQueuedThisRun = false
         if (shouldCreate) sessionOwnerId = signedInUserId
@@ -896,6 +902,7 @@ class TimerService : Service() {
             topicId = topicId,
             planId = planId,
             topicTitle = metadata.topicTitle,
+            reviewDate = metadata.reviewDate,
         )
     }
 
@@ -1044,7 +1051,7 @@ class TimerService : Service() {
         checkpointSequence = state.checkpointSequence
         sessionOwnerId = account
         autoSaveMetadata = AutoSaveMetadata(saved.clientSessionId, saved.startedAt, saved.taskTitle,
-            saved.goalId, saved.goalTitle, saved.topicId, saved.planId, saved.topicTitle)
+            saved.goalId, saved.goalTitle, saved.topicId, saved.planId, saved.topicTitle, saved.reviewDate)
         sessionSaveQueuedThisRun = false
         timerSessionActive = true
         _timerMode.value = state.mode
@@ -1526,7 +1533,7 @@ class TimerService : Service() {
             plannedDurationMinutes = if (mode == TimerMode.STOPWATCH) 0 else (progress.plannedSeconds + 59) / 60,
             actualDurationMinutes = (progress.actualSeconds / 60.0).roundToInt(), actualDurationSeconds = progress.actualSeconds,
             taskTitle = metadata.taskTitle ?: "Untitled", goalId = metadata.goalId, goalTitle = metadata.goalTitle,
-            topicId = metadata.topicId, planId = metadata.planId, topicTitle = metadata.topicTitle,
+            topicId = metadata.topicId, planId = metadata.planId, topicTitle = metadata.topicTitle, reviewDate = metadata.reviewDate,
             shieldEnabled = FocusShieldRepository.ShieldPrefs.isActive(this), endReason = reason, ownerId = sessionOwnerId,
             completedFocusRounds = _pomodorosCompleted.value, targetFocusRounds = _targetPomodoroLoops.value, periodMode = _timerMode.value.name,
         )
@@ -1559,6 +1566,7 @@ class TimerService : Service() {
                 .putString(KEY_AUTO_SAVE_TOPIC_ID, metadata.topicId)
                 .putString(KEY_AUTO_SAVE_PLAN_ID, metadata.planId)
                 .putString(KEY_AUTO_SAVE_TOPIC_TITLE, metadata.topicTitle)
+                .putString("auto_save_review_date", metadata.reviewDate)
                 .commit()
         }
     }
@@ -1606,6 +1614,7 @@ class TimerService : Service() {
                 topicId = metadata.topicId,
                 planId = metadata.planId,
                 topicTitle = metadata.topicTitle,
+                reviewDate = metadata.reviewDate,
                 endReason = endReason,
                 ownerId = sessionOwnerId,
                 taskTitle = title,

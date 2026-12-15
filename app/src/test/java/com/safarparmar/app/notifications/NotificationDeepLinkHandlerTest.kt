@@ -39,6 +39,24 @@ class NotificationDeepLinkHandlerTest {
     }
 
     @Test
+    fun revisionReminderOpensTheMatchingExamTab() {
+        mockkStatic(Uri::class)
+        try {
+            val link = "safar://studyplanner?planId=physics-exam&tab=revision"
+            every { Uri.parse(link) } returns mockk {
+                every { scheme } returns "safar"
+                every { host } returns "studyplanner"
+                every { path } returns ""
+                every { getQueryParameter("planId") } returns "physics-exam"
+                every { getQueryParameter("tab") } returns "revision"
+            }
+            assertEquals(Routes.studyPlannerRevision("physics-exam"), NotificationDeepLinkHandler.routeFor(link))
+        } finally {
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
     fun `all youtube study links open the final channel mode`() {
         assertEquals(
             Routes.YOUTUBE_STUDY_MODE_V2,

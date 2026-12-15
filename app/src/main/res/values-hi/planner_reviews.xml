@@ -1,0 +1,45 @@
+<resources>
+    <string name="planner_revisions_tab">रिवीजन</string>
+    <string name="planner_reviews_due">देय</string>
+    <string name="planner_reviews_upcoming">आगामी</string>
+    <string name="planner_reviews_completed">पूरे हुए</string>
+    <string name="planner_no_reviews_due">अभी कोई रिवीजन देय नहीं है।</string>
+    <string name="planner_no_upcoming_reviews">कोई आगामी रिवीजन नहीं है।</string>
+    <string name="planner_no_completed_reviews">अभी कोई रिवीजन पूरा नहीं हुआ है।</string>
+    <string name="planner_reviews_choose_topic">सिलेबस से विषय चुनें</string>
+    <string name="planner_review_overdue_on">बाकी · %1$s</string>
+    <string name="planner_review_completed_on">%1$s को पूरा हुआ</string>
+    <string name="planner_review_scheduled_on">तय तारीख %1$s</string>
+    <string name="planner_review_undo">वापस लें</string>
+    <string name="planner_review_options">%1$s के विकल्प</string>
+    <string name="planner_move_review">तारीख बदलें</string>
+    <string name="planner_remove_review_title">रिवीजन हटाएँ?</string>
+    <string name="planner_remove_review_on">%1$s का रिवीजन हटाएँ? बाकी तारीखें बनी रहेंगी।</string>
+    <string name="planner_schedule_review">रिवीजन तय करें</string>
+    <string name="planner_edit_review_dates">तारीखें बदलें</string>
+    <string name="planner_suggested_review_dates">सुझाई गई तारीखें</string>
+    <string name="planner_no_review_slots">परीक्षा से पहले रिवीजन की कोई तारीख उपलब्ध नहीं है।</string>
+    <string name="planner_move_review_on">%1$s बदलें</string>
+    <string name="planner_remove_review_schedule">रिवीजन शेड्यूल हटाएँ?</string>
+    <string name="planner_remove_review_schedule_body">इस विषय की बाकी तारीखें हट जाएँगी। पूरे हुए रिवीजन इतिहास में बने रहेंगे।</string>
+    <string name="planner_review_save_error">रिवीजन सेव नहीं हुआ। फिर कोशिश करें।</string>
+    <string name="planner_review_changed">रिवीजन बदल गया है। शेड्यूल देखकर फिर कोशिश करें।</string>
+    <string name="planner_remove_review">रिवीजन हटाएँ</string>
+    <string name="planner_review_date_taken">इस विषय का रिवीजन उस तारीख पर पहले से है।</string>
+    <plurals name="planner_reviews_due_count">
+        <item quantity="one">%d रिवीज़न बाकी</item>
+        <item quantity="other">%d रिवीज़न बाकी</item>
+    </plurals>
+    <string name="planner_review_due_on">रिवीज़न बाकी · %1$s</string>
+    <string name="planner_review_done_today">रिवीज़न पूरा · तय तारीख़ %1$s</string>
+    <string name="planner_reviews_exam_cutoff">रिवीज़न की तारीख़ %1$s तक होनी चाहिए।</string>
+    <string name="planner_review_date_range_error">आज से परीक्षा की तारीख़ तक कोई दिन चुनें।</string>
+    <string name="planner_review_saving">सेव हो रहा है…</string>
+    <string name="planner_finish_without_review">बिना रिवीज़न के पढ़ाई पूरी करें</string>
+    <string name="planner_add_review">रिवीज़न जोड़ें</string>
+    <string name="planner_reviews_need_date">रिवीज़न की तारीख़ चाहिए</string>
+    <string name="planner_finish_review_question">क्या यह रिवीज़न पूरा हो गया?</string>
+    <string name="planner_complete_review">रिवीज़न पूरा करें</string>
+    <string name="planner_clear_review_flag">रिवीज़न का निशान हटाएँ</string>
+    <string name="planner_clear_review_flag_body">टॉपिक पढ़ा हुआ रहेगा और पिछले रिवीज़न हिस्ट्री में रहेंगे।</string>
+</resources>

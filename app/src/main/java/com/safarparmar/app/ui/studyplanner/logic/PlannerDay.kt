@@ -1,12 +1,36 @@
 package com.safarparmar.app.ui.studyplanner.logic
 
 import com.safarparmar.app.domain.model.studyplanner.StudyPlan
+import com.safarparmar.app.domain.model.studyplanner.StudyTopic
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
 internal data class PlannerReview(val ref: TopicRef, val date: String)
+
+internal fun StudyTopic.completedReviewDays(): Map<String, String> =
+    revisionCompletedDates.orEmpty().mapNotNull { parsePlannerDate(it)?.toString() }.associateWith { it } +
+        revisionCompletionLog.orEmpty().mapNotNull {
+            val scheduled = parsePlannerDate(it.sessionDate) ?: return@mapNotNull null
+            val completed = parsePlannerDate(it.completedDate) ?: return@mapNotNull null
+            scheduled.toString() to completed.toString()
+        }.toMap()
+
+internal fun StudyTopic.pendingReviewDays(): List<String> {
+    if (status != TopicStatus.REVISION_NEEDED) return emptyList()
+    val completed = completedReviewDays()
+    return revisionReminderDates.orEmpty().mapNotNull { parsePlannerDate(it)?.toString() }
+        .distinct().filterNot(completed::containsKey).sorted()
+}
+
+internal fun StudyPlan.reviewsWithoutDates(): List<TopicRef> = flattenTopics().filter {
+    it.topic.status == TopicStatus.REVISION_NEEDED && it.topic.pendingReviewDays().isEmpty()
+}
+
+internal fun StudyPlan.scheduledReviews(): List<PlannerReview> =
+    flattenTopics().flatMap { ref -> ref.topic.pendingReviewDays().map { PlannerReview(ref, it) } }
+        .sortedBy { it.date }
 
 internal data class PlannerDay(
     val studies: List<TopicRef>,
@@ -32,15 +56,10 @@ internal fun StudyPlan.plannerDay(today: LocalDate): PlannerDay {
         if (it.topic.status.isStudied) completion == date else it.topic.plannedDate?.take(10) == date
     }
     val pendingReviews = topics.flatMap { ref ->
-        if (ref.topic.status != TopicStatus.REVISION_NEEDED) return@flatMap emptyList()
-        ref.topic.revisionReminderDates.mapNotNull { parsePlannerDate(it)?.toString() }
-            .distinct().filter { it <= date }.map { PlannerReview(ref, it) }
+        ref.topic.pendingReviewDays().filter { it <= date }.map { PlannerReview(ref, it) }
     }.sortedBy { it.date }
     val completed = topics.flatMap { ref ->
-        val logged = ref.topic.revisionCompletionLog.orEmpty().associate {
-            it.sessionDate.take(10) to it.completedDate.take(10)
-        }
-        (ref.topic.revisionCompletedDates.orEmpty().map { it.take(10) }.distinct().associateWith { it } + logged)
+        ref.topic.completedReviewDays()
             .map { (session, completedOn) -> PlannerReview(ref, session) to completedOn }
     }
     val studiedDates = (topics.mapNotNull { it.topic.studyDate() } + completed.map { it.second }).toSet()
@@ -49,7 +68,7 @@ internal fun StudyPlan.plannerDay(today: LocalDate): PlannerDay {
         val topic = ref.topic
         val nextDate = if (!topic.status.isStudied) topic.plannedDate?.take(10)
         else if (topic.status == TopicStatus.REVISION_NEEDED) {
-            topic.revisionReminderDates.map { it.take(10) }.filter { it > date }.minOrNull()
+            topic.pendingReviewDays().firstOrNull { it > date }
         } else null
         nextDate?.takeIf { it > date }?.let { it to ref }
     }.minByOrNull { it.first }?.second
@@ -66,5 +85,5 @@ internal fun StudyPlan.plannerDay(today: LocalDate): PlannerDay {
     )
 }
 
-private fun com.safarparmar.app.domain.model.studyplanner.StudyTopic.studyDate(): String? =
-    if (status.isStudied) (completedDate ?: plannedDate)?.take(10) else null
+internal fun StudyTopic.studyDate(): String? =
+    if (status.isStudied) (completedDate ?: if (status == TopicStatus.REVISION_NEEDED) revisionMarkedAt else plannedDate)?.take(10) else null

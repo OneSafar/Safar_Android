@@ -1248,6 +1248,7 @@ private fun TabletModulesAndToolsSection(
         TabletToolItem(androidx.compose.ui.res.stringResource(R.string.shabdkosh_title), "", R.drawable.home_royal_shabdkosh, com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL),
     ) else listOf(
             TabletToolItem("Study Circle", "Discuss. Share.\nLearn together.", R.drawable.tool_circle, Routes.STUDY_CIRCLES),
+            TabletToolItem("Revision Buddy", "Reminders for your revision.", R.drawable.home_royal_habit, Routes.REVISION_BUDDY),
             TabletToolItem("KAVACH", "Your safety.\nOur priority.", R.drawable.tool_kavach, Routes.FOCUS_SHIELD),
             TabletToolItem("Leaderboard", "Compete. Improve.\nMove ahead.", R.drawable.tool_leaderboard, Routes.LEADERBOARD),
     )

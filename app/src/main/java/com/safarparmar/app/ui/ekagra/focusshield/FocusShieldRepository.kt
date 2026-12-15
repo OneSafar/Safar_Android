@@ -432,13 +432,17 @@ class FocusShieldRepository @Inject constructor(
         scope.launch { dataStore.setFocusShieldLastBlockCount(totalHits) }
         _sessionActive.value = false
         _sessionBlockedPackages.value = emptySet()
-        _protectionActive.value = false
-        _protectionStarting.value = false
-        _activationBlockedReason.value = null
+        val scheduleStillActive = KavachStudySchedules.canSchedule(appContext) &&
+            KavachStudySchedules.active(appContext).isNotEmpty() && KavachAlwaysOnPrefs.isActive(appContext)
+        if (!scheduleStillActive) {
+            _protectionActive.value = false
+            _protectionStarting.value = false
+            _activationBlockedReason.value = null
+            Snapshot.active = false
+            Snapshot.packages = emptySet()
+            Snapshot.strict = false
+        }
         ShieldPrefs.clear(appContext)
-        Snapshot.active = false
-        Snapshot.packages = emptySet()
-        Snapshot.strict = false
         scope.launch {
             // Reading DataStore may suspend. Pomodoro can activate a new session
             // before this old deactivation resumes; do not stop its pending FGS.
@@ -460,7 +464,7 @@ class FocusShieldRepository @Inject constructor(
         // exactly the counting rule Kavach analytics reports.
         analyticsRecorder.blockedAttempt(
             packageName = packageName,
-            attachToEkagraSession = !isAlwaysOnMode.value,
+            attachToEkagraSession = _sessionActive.value && !isAlwaysOnMode.value,
         )
     }
 
@@ -473,7 +477,7 @@ class FocusShieldRepository @Inject constructor(
         analyticsRecorder.quickUnlockStarted(
             packageName = packageName,
             selectedSeconds = selectedMinutes.coerceAtLeast(0) * 60,
-            attachToEkagraSession = !isAlwaysOnMode.value,
+            attachToEkagraSession = _sessionActive.value && !isAlwaysOnMode.value,
         )
         // Quick Unlock time is intentionally not study time. Pause only a timer-linked
         // Kavach session; Always On protection must remain independent of Ekagra.
@@ -639,7 +643,7 @@ class FocusShieldRepository @Inject constructor(
     fun reportProtectionActive(packages: Set<String>? = null, activationRequest: Long? = null) {
         scope.launch {
             if (activationRequest != null && activationRequest != protectionStartAttempt) return@launch
-            if (!currentSettings().enabled) return@launch
+            if (!currentSettings().enabled && KavachStudySchedules.active(appContext).isEmpty()) return@launch
             confirmedBlockedPackages.value = packages
             _protectionStarting.value = false
             _protectionActive.value = true

@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.safarparmar.app.data.local.SafarDataStore
 import com.safarparmar.app.domain.model.studyplanner.TopicStatus
+import com.safarparmar.app.ui.studyplanner.logic.pendingReviewDays
 import com.safarparmar.app.domain.model.studyplanner.remainingPoints
 import com.safarparmar.app.domain.repository.StudyPlannerRepository
 import com.safarparmar.app.util.Resource
@@ -60,7 +61,7 @@ class PlannerAlertsWorker(
                 // 1. Missed topics
                 val overdueTopics = allTopics.filter { topic ->
                     val plannedDateStr = topic.plannedDate
-                    if (plannedDateStr != null && topic.status != TopicStatus.DONE) {
+                    if (plannedDateStr != null && !topic.status.isStudied) {
                         val plannedDate = runCatching { LocalDate.parse(plannedDateStr.substring(0, 10)) }.getOrNull()
                         plannedDate != null && plannedDate.isBefore(today)
                     } else {
@@ -140,11 +141,7 @@ class PlannerAlertsWorker(
                 }
 
                 val revisionTopicsDue = allTopics.filter { topic ->
-                    topic.status == TopicStatus.REVISION_NEEDED &&
-                        topic.revisionReminderDates.orEmpty().any { date ->
-                            runCatching { LocalDate.parse(date.take(10)) }.getOrNull()
-                                ?.let { it == today } == true
-                        }
+                    today.toString() in topic.pendingReviewDays()
                 }
                 if (revisionTopicsDue.isNotEmpty()) {
                     val dedupeKey = PlannerAlertDedupe.revisionReminderKey(plan.id, today)

@@ -3,6 +3,7 @@ package com.safarparmar.app.ui.ekagra
 import com.composables.ui.components.Text
 import com.composables.ui.components.Icon
 
+import com.safarparmar.app.BuildConfig
 import com.safarparmar.app.ui.adaptive.isSpaciousLandscape
 import com.safarparmar.app.ui.tutorial.tutorialTarget
 import androidx.compose.animation.*
@@ -342,7 +343,25 @@ internal fun TimerFocusTab(
                 if (controlsVisible && mottoText.isNotBlank()) Text(mottoText, color = Color.White.copy(alpha = .7f),
                     textAlign = TextAlign.Center, fontSize = 10.sp)
             }
-            if (controlsVisible) EkagraAppsToBlockButton(onOpenAppPicker)
+            if (controlsVisible) {
+                EkagraAppsToBlockButton(onOpenAppPicker)
+                if (BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                    val status = com.safarparmar.app.ui.ekagra.focusshield.rememberKavachScheduleStatus()
+                    com.composables.ui.components.Button(
+                        onClick = { onNavigate(com.safarparmar.app.ui.navigation.Routes.KAVACH_STUDY_SCHEDULES) },
+                        style = com.composables.ui.components.ButtonStyle.Ghost,
+                        contentColor = scheme.onSurface,
+                        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().heightIn(min = 48.dp)
+                            .background(scheme.surface, RoundedCornerShape(18.dp)),
+                    ) {
+                        Column(Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stringResource(R.string.kavach_study_schedules), color = scheme.onSurface,
+                                fontWeight = FontWeight.SemiBold)
+                            Text(status, color = scheme.onSurfaceVariant, fontSize = 11.sp, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -103,6 +103,8 @@ class KavachAlwaysOnService : Service() {
         }
 
         fun stop(context: Context) {
+            // A separate scheduled window can still own the running monitor.
+            if (KavachStudySchedules.canSchedule(context) && KavachStudySchedules.active(context).isNotEmpty()) return
             KavachAlwaysOnPrefs.clear(context)
             runCatching { context.stopService(Intent(context, KavachAlwaysOnService::class.java)) }
         }
@@ -124,9 +126,8 @@ class KavachAlwaysOnService : Service() {
     private var isAlwaysOnMode = false
     private var isStrictMode = false
     private var protectionSource: String? = null
-    private var scheduleEnabled = false
-    private var scheduleStartMinute = 540
-    private var scheduleEndMinute = 1320
+    private var scheduledWindows: List<StudyWindow> = emptyList()
+    private var defaultPackages: Set<String> = emptySet()
     private var lastUsageEventQueryMs = 0L
     private val foregroundAppTracker = ForegroundAppTracker()
     private var stopReasonAlreadyReported = false
@@ -257,18 +258,16 @@ class KavachAlwaysOnService : Service() {
         val strict = dataStore.focusShieldStrictMode.first()
         val enabled = dataStore.focusShieldEnabled.first()
         val configuredPackages = dataStore.focusShieldBlockedPackages.first()
-        // Focus activation removes YouTube from this saved list. The live policy
-        // also protects playback while an already-running monitor refreshes its cache.
-        val packages = configuredPackages
-        // Peak Focus scheduling is intentionally outside the first activation/protection release.
-        scheduleEnabled = false
-        scheduleStartMinute = dataStore.focusShieldScheduleStartMinute.first()
-        scheduleEndMinute = dataStore.focusShieldScheduleEndMinute.first()
-        val ready = FocusShieldPermissionHelper.hasUsageStatsPermission(this) &&
-            FocusShieldPermissionHelper.hasOverlayPermission(this)
-
-        val timerLinkedActive = FocusShieldRepository.ShieldPrefs.isActive(this)
-        if (!enabled || (!alwaysOn && !timerLinkedActive) || configuredPackages.isEmpty() || !ready) {
+        val ready = KavachStudySchedules.canBlock(this)
+        val timerLinkedActive = enabled && FocusShieldRepository.ShieldPrefs.isActive(this)
+        val alwaysOnActive = enabled && alwaysOn
+        val windows = if (KavachStudySchedules.canSchedule(this)) KavachStudySchedules.active(this) else emptyList()
+        val effectiveWindows = windows.filter { (it.schedule.packages ?: configuredPackages).isNotEmpty() }
+        val packages = buildSet {
+            if (alwaysOnActive || timerLinkedActive) addAll(configuredPackages)
+            effectiveWindows.forEach { addAll(it.schedule.packages ?: configuredPackages) }
+        }
+        if (packages.isEmpty() || !ready) {
             withContext(Dispatchers.Main.immediate) {
                 // Serialize with onStartCommand. Android also checks requests accepted
                 // but not yet delivered, which a local generation check cannot see.
@@ -297,8 +296,11 @@ class KavachAlwaysOnService : Service() {
             return false
         }
         
-        isAlwaysOnMode = alwaysOn
+        val scheduleChanged = scheduledWindows != effectiveWindows
+        isAlwaysOnMode = alwaysOnActive
         isStrictMode = strict
+        defaultPackages = configuredPackages
+        scheduledWindows = effectiveWindows
 
         if (packages != blockedPackages) {
             // The app list changed underneath us — start checking attentively again.
@@ -309,7 +311,11 @@ class KavachAlwaysOnService : Service() {
         KavachAlwaysOnPrefs.write(this, packages)
 
         // Keep exactly one correctly-labelled protection window alive.
-        val nextProtectionSource = if (alwaysOn) ProtectionSource.ALWAYS_ON else ProtectionSource.SESSION
+        val nextProtectionSource = when {
+            alwaysOnActive -> ProtectionSource.ALWAYS_ON
+            timerLinkedActive -> ProtectionSource.SESSION
+            else -> ProtectionSource.SCHEDULE
+        }
         if (protectionSource != null && protectionSource != nextProtectionSource) {
             runCatching {
                 KavachAnalyticsRecorder.from(applicationContext).endProtection(protectionSource!!)
@@ -324,9 +330,11 @@ class KavachAlwaysOnService : Service() {
         FocusShieldRepository.Snapshot.active = true
         FocusShieldRepository.Snapshot.packages = packages
         FocusShieldRepository.Snapshot.strict = strict
-        FocusShieldRepository.Snapshot.scheduleEnabled = scheduleEnabled
-        FocusShieldRepository.Snapshot.scheduleStartMinute = scheduleStartMinute
-        FocusShieldRepository.Snapshot.scheduleEndMinute = scheduleEndMinute
+        // The live package union is already filtered by each schedule's window.
+        FocusShieldRepository.Snapshot.scheduleEnabled = false
+        if (scheduleChanged) runCatching {
+            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildStatusNotification())
+        }
         runCatching {
             focusShieldRepository().reportProtectionActive(
                 packages = packages,
@@ -344,18 +352,6 @@ class KavachAlwaysOnService : Service() {
             stopYoutubeKavachUnlockTracking()
             return YOUTUBE_UNLOCK_POLL_MS
         }
-        if (scheduleEnabled) {
-            val cal = java.util.Calendar.getInstance()
-            val currentMinute = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
-            val withinSchedule = FocusShieldRepository.ShieldPrefs.isWithinSchedule(currentMinute, scheduleStartMinute, scheduleEndMinute)
-            if (!withinSchedule) {
-                blockOverlay.dismiss()
-                lastBlockedPackage = null
-                countedAttemptPackage = null
-                return poller.onSample(null, isBlockedApp = false)
-            }
-        }
-
         // Check if any blocked app (e.g. YouTube) is actively playing in PiP or background
         enforceBackgroundBlockedApps()
 
@@ -493,12 +489,18 @@ class KavachAlwaysOnService : Service() {
             FocusShieldRepository.ShieldPrefs.consumeQuickUnlockJustExpired(this)
         } else 0
 
-        // Block interaction in place, preserving the app screen for the next unlock.
+        val matchingWindow = scheduledWindows.filter { blockedPackage in (it.schedule.packages ?: defaultPackages) }
+            .maxByOrNull { it.ends }
+        val studyMessage = matchingWindow?.let {
+            getString(R.string.kavach_schedule_blocked_until, it.schedule.name,
+                android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date.from(it.ends.toInstant())))
+        }
         blockOverlay.show(
             appName = appName,
             allowQuickUnlock = !isStrictMode,
             blockedPackage = blockedPackage,
             expiredMinutes = expiredMinutes,
+            studyMessage = studyMessage,
         )
     }
 
@@ -547,14 +549,10 @@ class KavachAlwaysOnService : Service() {
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val cal = java.util.Calendar.getInstance()
-            val currentMinute = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
-            val isScheduleActive = !scheduleEnabled || FocusShieldRepository.ShieldPrefs.isWithinSchedule(currentMinute, scheduleStartMinute, scheduleEndMinute)
-
             val title = getString(if (isAlwaysOnMode) R.string.kavach_always_on_title else R.string.kavach_active_title)
             val text = when {
-                !isScheduleActive -> getString(R.string.kavach_outside_active_hours)
                 isAlwaysOnMode -> getString(R.string.kavach_always_on_notification_body)
+                scheduledWindows.isNotEmpty() -> scheduledWindows.joinToString(" · ") { it.schedule.name }
                 else -> getString(R.string.kavach_active_notification_body)
             }
 

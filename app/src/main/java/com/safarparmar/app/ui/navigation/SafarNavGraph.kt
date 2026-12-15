@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
+import com.safarparmar.app.BuildConfig
 import com.safarparmar.app.feature.live.presentation.LiveMotionReplayKey
 import com.safarparmar.app.feature.live.presentation.LiveMotionThumbnailKey
 import com.safarparmar.app.feature.live.presentation.LiveSessionArtwork
@@ -431,6 +432,7 @@ fun SafarNavGraph(
                 navArgument("view") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("topicId") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("topicTitle") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("reviewDate") { type = NavType.StringType; nullable = true; defaultValue = null },
                 navArgument("planId") { type = NavType.StringType; nullable = true; defaultValue = null },
             )
         ) { entry ->
@@ -445,6 +447,7 @@ fun SafarNavGraph(
                 linkedTopicId = entry.arguments?.getString("topicId"),
                 linkedTopicTitle = entry.arguments?.getString("topicTitle"),
                 linkedPlanId = entry.arguments?.getString("planId"),
+                linkedReviewDate = entry.arguments?.getString("reviewDate"),
             )
         }
 
@@ -497,6 +500,33 @@ fun SafarNavGraph(
             )
         }
 
+        composable(
+            Routes.KAVACH_STUDY_SCHEDULES,
+            deepLinks = if (BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                listOf(navDeepLink { uriPattern = "$DEEP_LINK_BASE/kavach/schedules" })
+            } else emptyList(),
+        ) {
+            if (BuildConfig.KAVACH_STUDY_SCHEDULES_ENABLED) {
+                com.safarparmar.app.ui.ekagra.focusshield.KavachStudyScheduleScreen(onBack = ::safeBack)
+            } else {
+                // A restored navigation stack may still contain the old destination.
+                LaunchedEffect(Unit) { navigate(Routes.FOCUS_SHIELD) }
+            }
+        }
+
+        composable(
+            Routes.REVISION_BUDDY_ROUTE,
+            arguments = listOf(
+                navArgument("topic") { type = NavType.StringType; nullable = true; defaultValue = null },
+                navArgument("edit") { type = NavType.BoolType; defaultValue = false },
+            ),
+        ) { entry ->
+            com.safarparmar.app.feature.revisionbuddy.RevisionBuddyScreen(
+                onBack = ::safeBack,
+                initialId = entry.arguments?.getString("topic"),
+                initialEdit = entry.arguments?.getBoolean("edit") ?: false,
+            )
+        }
         composable(Routes.APP_PICKER) {
             com.safarparmar.app.ui.ekagra.focusshield.AppPickerScreen(
                 onBack = ::safeBack,
