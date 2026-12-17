@@ -5,6 +5,14 @@ import androidx.lifecycle.ViewModel
 import com.safarparmar.app.R
 
 internal enum class PracticeScene(val target: String, val title: Int, val instruction: Int, val body: Int) {
+    BUDDY_ADD("buddy.add", R.string.buddy_guide_add_title, R.string.buddy_guide_add_instruction, R.string.buddy_guide_add_body),
+    BUDDY_TOPIC("buddy.topic", R.string.buddy_guide_topic_title, R.string.buddy_guide_topic_instruction, R.string.buddy_guide_topic_body),
+    BUDDY_TIME("buddy.time", R.string.buddy_guide_time_title, R.string.buddy_guide_time_instruction, R.string.buddy_guide_time_body),
+    BUDDY_VOICE("buddy.voice", R.string.buddy_guide_voice_title, R.string.buddy_guide_voice_instruction, R.string.buddy_guide_voice_body),
+    BUDDY_REMINDER("buddy.reminder", R.string.buddy_guide_reminder_title, R.string.buddy_guide_reminder_instruction, R.string.buddy_guide_reminder_body),
+    BUDDY_DONE("buddy.done", R.string.buddy_guide_done_title, R.string.buddy_guide_done_instruction, R.string.buddy_guide_done_body),
+    BUDDY_RESCHEDULE("buddy.reschedule", R.string.buddy_guide_reschedule_title, R.string.buddy_guide_reschedule_instruction, R.string.buddy_guide_reschedule_body),
+    BUDDY_PROGRESS("buddy.progress", R.string.buddy_guide_progress_title, R.string.buddy_guide_progress_instruction, R.string.buddy_guide_progress_body),
     BATCH_SUBJECT("batch.subject", R.string.practice_batch_subject_title, R.string.practice_batch_subject_instruction, R.string.practice_batch_subject_body),
     BATCH_LECTURE("batch.lecture", R.string.practice_batch_lecture_title, R.string.practice_batch_lecture_instruction, R.string.practice_batch_lecture_body),
     BATCH_DONE("batch.done", R.string.practice_batch_done_title, R.string.practice_batch_done_instruction, R.string.practice_batch_done_body),
@@ -64,6 +72,8 @@ internal enum class PracticeScene(val target: String, val title: Int, val instru
 }
 
 internal enum class PracticeLesson(val feature: TitliFeature, val title: Int, vararg val scenes: PracticeScene) {
+    BUDDY_CORE(TitliFeature.REVISION_BUDDY, R.string.buddy_guide_create, PracticeScene.BUDDY_ADD, PracticeScene.BUDDY_TOPIC, PracticeScene.BUDDY_TIME, PracticeScene.BUDDY_VOICE),
+    BUDDY_REVIEW(TitliFeature.REVISION_BUDDY, R.string.buddy_guide_manage, PracticeScene.BUDDY_REMINDER, PracticeScene.BUDDY_DONE, PracticeScene.BUDDY_RESCHEDULE, PracticeScene.BUDDY_PROGRESS),
     BATCH_CORE(TitliFeature.TOPPERS_BATCH, R.string.practice_batch_core, PracticeScene.BATCH_SUBJECT, PracticeScene.BATCH_LECTURE, PracticeScene.BATCH_DONE, PracticeScene.BATCH_REVISION),
     BATCH_REVIEW(TitliFeature.TOPPERS_BATCH, R.string.practice_batch_review, PracticeScene.BATCH_MODES, PracticeScene.BATCH_CALENDAR, PracticeScene.BATCH_PROGRESS),
     HABITS_CORE(TitliFeature.HABITS, R.string.practice_habits_core, PracticeScene.HABIT_ADD, PracticeScene.HABIT_NAME, PracticeScene.HABIT_REPEAT, PracticeScene.HABIT_CHECK),
@@ -99,6 +109,7 @@ internal class ScreenPracticeViewModel : ViewModel() {
 }
 
 internal fun TitliFeature.practiceTitle(): Int = when (this) {
+    TitliFeature.REVISION_BUDDY -> R.string.revision_buddy_title
     TitliFeature.TOPPERS_BATCH -> R.string.practice_batch
     TitliFeature.HABITS -> R.string.practice_habits
     TitliFeature.MEHFIL -> R.string.practice_mehfil

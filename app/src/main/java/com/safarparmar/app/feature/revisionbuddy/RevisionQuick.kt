@@ -1,7 +1,5 @@
 package com.safarparmar.app.feature.revisionbuddy
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -20,16 +18,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.EditCalendar
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import com.safarparmar.app.ui.theme.isLightBackground
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,12 +37,8 @@ import com.composables.ui.components.ButtonStyle
 import com.composables.ui.components.Text as UiText
 import com.safarparmar.app.R
 import com.safarparmar.app.performance.LocalMotionPolicy
-import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 // ---------- motion ----------
 
@@ -93,10 +83,11 @@ internal fun Modifier.revisionPop(): Modifier = composed {
 /** The outlined partner of [RevisionPrimary], with the same press feel. */
 @Composable
 internal fun RevisionSecondary(label: String, icon: ImageVector? = null, enabled: Boolean = true,
-    modifier: Modifier = Modifier, onClick: () -> Unit) {
+    modifier: Modifier = Modifier, soft: Boolean = false, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
-    Button(onClick = onClick, enabled = enabled, style = ButtonStyle.Outlined, interactionSource = source,
-        shape = RoundedCornerShape(16.dp), modifier = modifier.revisionPress(source).heightIn(min = 52.dp)) {
+    Button(onClick = onClick, enabled = enabled, style = if (soft) ButtonStyle.Ghost else ButtonStyle.Outlined, interactionSource = source,
+        shape = RoundedCornerShape(16.dp), modifier = modifier.revisionPress(source).heightIn(min = 52.dp)
+            .then(if (soft) Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .45f), RoundedCornerShape(16.dp)) else Modifier)) {
         icon?.let { Icon(it, null, Modifier.size(20.dp)) }
         UiText(label)
     }
@@ -153,75 +144,23 @@ internal fun RevisionReminderSetupCard(blocker: ReminderBlocker, onFix: () -> Un
     }
 }
 
-// ---------- quick new time ----------
+// ---------- edit date and time ----------
 
-private fun LocalDateTime.millis() = atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-/** "New time" in one tap: a few ready-made times, or pick any date and time. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Opens the date picker, then the time picker. There is nothing else to choose. */
 @Composable
-internal fun RevisionRescheduleSheet(
-    row: Revision,
-    busy: Boolean,
-    onDismiss: () -> Unit,
-    onPick: (Long) -> Unit,
-    onPast: () -> Unit,
-) {
+internal fun RevisionReschedule(row: Revision, onDismiss: () -> Unit, onPick: (Long) -> Unit, onPast: () -> Unit) {
     val context = LocalContext.current
-    val now = remember { LocalDateTime.now() }
-    val original = revisionDate(row.scheduledAt).toLocalTime().withSecond(0).withNano(0)
-    val inAnHour = now.plusHours(1).withSecond(0).withNano(0).let { it.plusMinutes(((5 - it.minute % 5) % 5).toLong()) }
-    val evening = now.hour < 18
-    val dayPart = if (evening) LocalDate.now().atTime(19, 0) else LocalDate.now().plusDays(1).atTime(7, 0)
-    val tomorrowSame = LocalDate.now().plusDays(1).atTime(original)
-    val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-    val options = listOf(
-        Triple(Icons.Default.AccessTime, stringResource(R.string.revision_buddy_quick_hour), inAnHour),
-        Triple(if (evening) Icons.Default.NightsStay else Icons.Default.WbSunny,
-            stringResource(if (evening) R.string.revision_buddy_quick_evening else R.string.revision_buddy_quick_morning), dayPart),
-        Triple(Icons.Default.Alarm, stringResource(R.string.revision_buddy_quick_tomorrow), tomorrowSame),
-    )
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.revision_buddy_edit), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(row.topic + ", " + row.subject, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            options.forEachIndexed { index, (icon, label, time) ->
-                QuickTime(icon, label, time.format(timeFormat), busy, Modifier.revisionAppear(index)) { onPick(time.millis()) }
+    val dark = !MaterialTheme.colorScheme.background.isLightBackground()
+    LaunchedEffect(row.id) {
+        // A missed revision starts an hour from now: its old time can no longer be saved.
+        val start = revisionDate(row.remindLaterAt ?: row.scheduledAt).takeIf { it.isAfter(LocalDateTime.now()) }
+            ?: LocalDateTime.now().plusHours(1)
+        showRevisionDatePicker(context, start.toLocalDate(), isDark = dark, onCancel = onDismiss) { date ->
+            showRevisionWheelTimePicker(context, start.toLocalTime(), isDark = dark, onCancel = onDismiss) { time ->
+                val at = LocalDateTime.of(date, time)
+                if (at.isAfter(LocalDateTime.now())) onPick(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                else onPast()
             }
-            QuickTime(Icons.Default.EditCalendar, stringResource(R.string.revision_buddy_quick_pick), null, busy,
-                Modifier.revisionAppear(options.size)) {
-                val start = revisionDate(maxOf(row.scheduledAt, System.currentTimeMillis()))
-                DatePickerDialog(context, { _, year, month, day ->
-                    TimePickerDialog(context, { _, hour, minute ->
-                        val at = LocalDateTime.of(year, month + 1, day, hour, minute)
-                        if (at.isAfter(LocalDateTime.now())) onPick(at.millis()) else onPast()
-                    }, original.hour, original.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
-                }, start.year, start.monthValue - 1, start.dayOfMonth).apply { datePicker.minDate = System.currentTimeMillis() }.show()
-            }
-            // The sheet doesn't pad for the navigation bar on edge-to-edge screens.
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-        }
-    }
-}
-
-@Composable
-private fun QuickTime(icon: ImageVector, label: String, time: String?, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    Surface(onClick = onClick, enabled = !busy, interactionSource = source, shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f),
-        modifier = modifier.fillMaxWidth().revisionPress(source)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(40.dp).background(revisionPaper(), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-            }
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            if (time != null) Text(time, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary)
-            else Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

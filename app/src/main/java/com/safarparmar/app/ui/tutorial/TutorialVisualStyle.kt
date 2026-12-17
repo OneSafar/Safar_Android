@@ -75,6 +75,8 @@ internal fun TutorialLessonCard(title: String, completed: Boolean, icon: ImageVe
 }
 
 internal fun PracticeLesson.lessonIcon(): ImageVector = when (this) {
+    PracticeLesson.BUDDY_CORE -> Icons.Default.AddCircle
+    PracticeLesson.BUDDY_REVIEW -> Icons.Default.BarChart
     PracticeLesson.BATCH_CORE, PracticeLesson.DHYAN_CORE -> Icons.Default.PlayArrow
     PracticeLesson.BATCH_REVIEW, PracticeLesson.ANALYTICS_CORE -> Icons.Default.BarChart
     PracticeLesson.HABITS_CORE -> Icons.Default.CheckCircle

@@ -1,0 +1,12 @@
+<resources>
+    <style name="RevisionWheelDialogLight" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:colorAccent">#69409D</item>
+        <item name="android:colorControlNormal">#D8CAE9</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="RevisionWheelDialogDark" parent="android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:colorAccent">#C5A4F0</item>
+        <item name="android:colorControlNormal">#635174</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

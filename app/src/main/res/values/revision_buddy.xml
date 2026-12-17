@@ -1,7 +1,7 @@
 <resources>
 <string name="revision_buddy_title">Revision Buddy</string>
 <string name="revision_buddy_add">Add revision</string>
-<string name="revision_buddy_edit">Choose a new time</string>
+<string name="revision_buddy_edit">Edit date and time</string>
 <string name="revision_buddy_subject">Subject</string>
 <string name="revision_buddy_topic">Topic</string>
 <string name="revision_buddy_date">Date</string>
@@ -20,10 +20,14 @@
 <string name="revision_buddy_saved">Revision saved</string>
 <string name="revision_buddy_postponed">Reminder set for 30 minutes</string>
 <string name="revision_buddy_error">Could not save your changes. Please try again.</string>
-<string name="revision_buddy_validation">Enter a subject, a topic, and a future date and time.</string>
-<string name="revision_buddy_notice_soon">Get ready! Revise %1$s at %2$s.</string>
-<string name="revision_buddy_notice_due">It is time to revise %1$s!</string>
-<string name="revision_buddy_notice_follow">Have you completed your revision of %1$s?</string>
+<string name="revision_buddy_validation">Enter a subject and a future revision time. The reminder time must be in the future.</string>
+<!-- Notification actions share a narrow system row; keep translations concise. -->
+<string name="revision_buddy_action_play">Play</string>
+<string name="revision_buddy_action_done">Done</string>
+<string name="revision_buddy_action_later">Remind again</string>
+<string name="revision_buddy_notice_soon">Revise %1$s at %2$s.</string>
+<string name="revision_buddy_notice_due">Time to revise %1$s.</string>
+<string name="revision_buddy_notice_follow">Finished revising %1$s?</string>
 <string name="revision_buddy_overdue">Ready to revise</string>
 <string name="revision_buddy_notifications">Enable notifications</string>
 <string name="revision_buddy_exact">Allow timely reminders</string>
@@ -49,10 +53,10 @@
 <string name="revision_buddy_saved_no_reminders">Revision saved, but reminders are off</string>
 <string name="revision_buddy_done">Done</string>
 <string name="revision_buddy_how_it_works">How it works</string>
-<string name="revision_buddy_intro_title">Pick a topic and a time</string>
+<string name="revision_buddy_intro_title">Pick a subject and a time</string>
 <string name="revision_buddy_intro_body">Buddy reminds you before it starts.</string>
-<string name="revision_buddy_intro_step1">Add your topic and time</string>
-<string name="revision_buddy_intro_step2">Get a nudge 30 min before</string>
+<string name="revision_buddy_intro_step1">Add your subject and time</string>
+<string name="revision_buddy_intro_step2">Choose when to be reminded</string>
 <string name="revision_buddy_intro_step3">Revise and mark it done</string>
 <string name="revision_buddy_intro_step4">Missed it? Pick a new time</string>
 <string name="revision_buddy_intro_skip">See my revisions</string>
@@ -63,20 +67,17 @@
 <string name="revision_buddy_subject_hint">e.g. Maths</string>
 <string name="revision_buddy_topic_hint">e.g. Fractions</string>
 <string name="revision_buddy_rescheduled">New time set</string>
-<string name="revision_buddy_quick_hour">In 1 hour</string>
-<string name="revision_buddy_quick_evening">This evening</string>
-<string name="revision_buddy_quick_morning">Tomorrow morning</string>
-<string name="revision_buddy_quick_tomorrow">Tomorrow, same time</string>
+<string name="revision_buddy_time_past">That time has already passed. Pick a later one.</string>
 <string name="revision_buddy_quick_pick">Pick date and time</string>
 <string name="revision_buddy_setup_notifications_title">Turn on reminders</string>
 <string name="revision_buddy_setup_notifications_body">Buddy can\'t remind you while notifications are off.</string>
 <string name="revision_buddy_setup_notifications_action">Turn on notifications</string>
 <string name="revision_buddy_setup_exact_title">Get reminders on time</string>
-<string name="revision_buddy_setup_exact_body">Allow alarms so your nudge comes exactly 30 min before.</string>
+<string name="revision_buddy_setup_exact_body">Allow alarms so your reminders arrive on time.</string>
 <string name="revision_buddy_setup_exact_action">Allow on-time reminders</string>
 <string name="revision_buddy_reminders_line">Reminders at %1$s and %2$s</string>
 <string name="revision_buddy_reminder_line_single">One reminder at %1$s</string>
-<string name="revision_buddy_voice_add">Add a voice note</string>
+<string name="revision_buddy_voice_add">Add voice note</string>
 <string name="revision_buddy_voice_recording">Recording %1$s</string>
 <string name="revision_buddy_voice_stop">Stop</string>
 <string name="revision_buddy_voice_note">Voice note, %1$s</string>
@@ -86,4 +87,16 @@
 <string name="revision_buddy_voice_channel">Revision Buddy voice notes</string>
 <string name="revision_buddy_voice_mic_denied">Allow the microphone to record a note</string>
 <string name="revision_buddy_voice_failed">Couldn\'t record. Try again.</string>
+<string name="revision_buddy_required">Required</string>
+<string name="revision_buddy_topic_optional">Topic (optional)</string>
+<string name="revision_buddy_or">OR</string>
+<string name="revision_buddy_reminder_optional">Reminder time (optional)</string>
+<string name="revision_buddy_reminder_reset">Use 30 min before</string>
+<string name="revision_buddy_reminder_validation">Choose a future reminder time at or before your revision.</string>
+<string name="revision_buddy_edit_details">Edit revision</string>
+<string name="revision_buddy_delete">Delete revision</string>
+<string name="revision_buddy_delete_title">Delete this revision?</string>
+<string name="revision_buddy_delete_body">%1$s and its reminders will be removed. This can\'t be undone.</string>
+<string name="revision_buddy_delete_body_voice">%1$s, its reminders and its voice note will be removed. This can\'t be undone.</string>
+<string name="revision_buddy_delete_action">Delete</string>
 </resources>

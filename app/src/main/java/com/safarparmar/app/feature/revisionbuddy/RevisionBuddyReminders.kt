@@ -14,7 +14,6 @@ import androidx.core.app.NotificationCompat
 import com.google.gson.Gson
 import com.safarparmar.app.R
 import com.safarparmar.app.data.local.SafarDataStore
-import com.safarparmar.app.notifications.NotificationDeepLinkHandler
 import com.safarparmar.app.notifications.SafarNotificationChannels
 import com.safarparmar.app.notifications.SafarNotificationManager
 import dagger.hilt.android.AndroidEntryPoint
@@ -101,20 +100,36 @@ internal class RevisionBuddyReminders @Inject constructor(
      * time keeps whatever note the revision had.
      */
     suspend fun save(id: String?, subject: String, topic: String, at: Long,
-        voiceNote: String? = null, replaceVoice: Boolean = false) = withContext(Dispatchers.IO) {
+        voiceNote: String? = null, replaceVoice: Boolean = false,
+        reminderLeadMillis: Long? = null, replaceReminder: Boolean = false) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val now = System.currentTimeMillis()
-            require(subject.isNotBlank() && topic.isNotBlank() && at > now)
+            require(subject.isNotBlank() && at > now)
+            require(reminderLeadMillis == null || reminderLeadMillis >= 0)
             val who = checkNotNull(owner.first())
             val current = read()
             val old = current.firstOrNull { it.id == id && it.owner == who && it.completedAt == null }
             check(id == null || old != null)
+            if (replaceReminder) require(revisionTimesAllowed(at, reminderLeadMillis, old, now))
             val note = if (replaceVoice) voiceNote?.takeIf { RevisionVoiceFiles.exists(context, it) } else old?.voiceNote
-            val revised = Revision(id ?: UUID.randomUUID().toString(), who, subject, topic, at, now, voiceNote = note)
+            val revised = Revision(id ?: UUID.randomUUID().toString(), who, subject, topic, at, now, voiceNote = note,
+                reminderLeadMillis = if (replaceReminder) reminderLeadMillis else old?.reminderLeadMillis)
             write(current.filterNot { it.id == revised.id } + revised)
             if (old?.voiceNote != null && old.voiceNote != note) RevisionVoiceFiles.delete(context, old.voiceNote)
             cancel(revised)
             if (account.notificationsEnabled.first()) arm(revised, now)
+        }
+    }
+
+    /** Removes a pending or completed revision with its alarm, notification and voice note. */
+    suspend fun delete(id: String) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val who = owner.first() ?: return@withLock
+            val current = read()
+            val old = current.firstOrNull { it.id == id && it.owner == who } ?: return@withLock
+            write(current - old)
+            cancel(old)
+            RevisionVoiceFiles.delete(context, old.voiceNote)
         }
     }
 
@@ -213,31 +228,24 @@ internal class RevisionBuddyReminders @Inject constructor(
     private fun post(manager: SafarNotificationManager, row: Revision, kind: RevisionReminderKind) {
         val time = DateFormat.getTimeFormat(context).format(row.scheduledAt)
         val body = when (kind) {
-            RevisionReminderKind.HEADS_UP -> context.getString(R.string.revision_buddy_notice_soon, row.topic, time)
-            RevisionReminderKind.DUE -> context.getString(R.string.revision_buddy_notice_due, row.topic)
+            RevisionReminderKind.HEADS_UP -> context.getString(R.string.revision_buddy_notice_soon, row.displayTopic, time)
+            RevisionReminderKind.DUE -> context.getString(R.string.revision_buddy_notice_due, row.displayTopic)
             RevisionReminderKind.FOLLOW_UP, RevisionReminderKind.RETRY ->
-                context.getString(R.string.revision_buddy_notice_follow, row.topic)
+                context.getString(R.string.revision_buddy_notice_follow, row.displayTopic)
         }
         val link = "safar://revision_buddy/${row.id}"
-        val complete = NotificationCompat.Action(0, context.getString(R.string.revision_buddy_complete),
+        val complete = NotificationCompat.Action(0, context.getString(R.string.revision_buddy_action_done),
             broadcast(row, COMPLETE, PendingIntent.FLAG_UPDATE_CURRENT))
-        val editLink = "$link?edit=true"
-        // Android shows three buttons at most. With a note, "Play note" leads and "New time" moves
-        // to tapping the notification, which opens the revision.
+        // System notification actions share one row. Keep these dedicated labels
+        // short rather than shrinking text or reusing the longer in-app labels.
+        // With a note, Play leads; tapping the notification opens the revision.
         val play = if (RevisionVoiceFiles.exists(context, row.voiceNote)) NotificationCompat.Action(0,
-            context.getString(R.string.revision_buddy_voice_play), RevisionVoiceService.playIntent(context, row)) else null
-        val actions = if (kind == RevisionReminderKind.HEADS_UP || kind == RevisionReminderKind.DUE) listOfNotNull(play, complete)
-        else if (play != null) listOf(play, complete, NotificationCompat.Action(0, context.getString(R.string.revision_buddy_later),
-            broadcast(row, LATER, PendingIntent.FLAG_UPDATE_CURRENT)))
-        else listOf(
-            complete,
-            NotificationCompat.Action(0, context.getString(R.string.revision_buddy_later),
+            context.getString(R.string.revision_buddy_action_play), RevisionVoiceService.playIntent(context, row)) else null
+        val actions = if (kind == RevisionReminderKind.HEADS_UP) listOfNotNull(play, complete)
+        else listOfNotNull(
+            play, complete,
+            NotificationCompat.Action(0, context.getString(R.string.revision_buddy_action_later),
                 broadcast(row, LATER, PendingIntent.FLAG_UPDATE_CURRENT)),
-            // A per-revision request code: with a shared one, every notification's button
-            // would open whichever revision was posted last.
-            NotificationCompat.Action(0, context.getString(R.string.revision_buddy_new_time),
-                PendingIntent.getActivity(context, editLink.hashCode(), NotificationDeepLinkHandler.activityIntent(context, editLink),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)),
         )
         notifications.notify(tag(row), 0, manager.buildNotification(
             title = context.getString(R.string.revision_buddy_title), body = body,

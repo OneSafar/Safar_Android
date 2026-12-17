@@ -9,7 +9,7 @@ class TitliRouteOwnershipTest {
     @Test fun everyDirectoryTutorialHasAnOwner() {
         val routes = listOf(Routes.EKAGRA, Routes.NISHTHA, Routes.ANALYTICS,
             Routes.YOUTUBE_STUDY_MODE_V2, Routes.HABIT_TRACKER, Routes.TOPPERS_BATCH,
-            Routes.MEHFIL, Routes.DHYAN, Routes.STUDY_CIRCLES, Routes.STUDY_PLANNER)
+            Routes.MEHFIL, Routes.DHYAN, Routes.STUDY_CIRCLES, Routes.STUDY_PLANNER, Routes.REVISION_BUDDY)
         assertEquals(TitliFeature.entries.toSet(), routes.flatMap(::titliFeaturesForRoute).toSet())
     }
 

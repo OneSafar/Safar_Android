@@ -1,0 +1,30 @@
+<resources>
+    <string name="buddy_guide_open">Learn Revision Buddy with Titli</string>
+    <string name="buddy_guide_create">Create a revision</string>
+    <string name="buddy_guide_manage">Reminders and progress</string>
+    <string name="buddy_guide_sample_date">Sample: tomorrow</string>
+    <string name="buddy_guide_add_title">Start a revision</string>
+    <string name="buddy_guide_add_instruction">Find Add revision</string>
+    <string name="buddy_guide_add_body">Use Add revision to create a reminder. This practice example does not save anything.</string>
+    <string name="buddy_guide_topic_title">Choose a subject and topic</string>
+    <string name="buddy_guide_topic_instruction">Look at the subject and topic fields</string>
+    <string name="buddy_guide_topic_body">Add a subject such as Maths. A topic such as Fractions is optional; you can use a voice note instead or leave both empty. Related revisions are grouped under the same subject.</string>
+    <string name="buddy_guide_time_title">Pick the date and time</string>
+    <string name="buddy_guide_time_instruction">Find the time wheels</string>
+    <string name="buddy_guide_time_body">Choose a future date, then scroll the hour, minute and AM or PM wheels. Done confirms your choice. Your phone’s 24-hour format is supported too.</string>
+    <string name="buddy_guide_voice_title">Add a voice note</string>
+    <string name="buddy_guide_voice_instruction">Find the optional voice note</string>
+    <string name="buddy_guide_voice_body">You can attach a short voice note to your revision. Later, Play on its notification lets you listen. Recording is optional; this guide does not record audio.</string>
+    <string name="buddy_guide_reminder_title">Get your reminder</string>
+    <string name="buddy_guide_reminder_instruction">Follow the reminder timeline</string>
+    <string name="buddy_guide_reminder_body">Buddy reminds you 30 minutes before by default. You can choose a different reminder time. You also get a reminder when the revision is due; matching times give one notification. Allow notifications and on-time alarms in the real setup so these can appear.</string>
+    <string name="buddy_guide_done_title">Mark it done</string>
+    <string name="buddy_guide_done_instruction">Find Done</string>
+    <string name="buddy_guide_done_body">After revising, mark the revision done from its card or notification. It moves from Pending into its subject in Completed.</string>
+    <string name="buddy_guide_reschedule_title">Missed a revision?</string>
+    <string name="buddy_guide_reschedule_instruction">Find New time</string>
+    <string name="buddy_guide_reschedule_body">Tap New time, then pick a date and a time. Remind again on a notification postpones it by 30 minutes.</string>
+    <string name="buddy_guide_progress_title">See subject progress</string>
+    <string name="buddy_guide_progress_instruction">Look at the subject progress bar</string>
+    <string name="buddy_guide_progress_body">Completed revisions are grouped by subject. The bar counts completed revisions out of all saved revisions in that subject, including pending ones. Open a subject to see its completed topics.</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="revision_wheel_title">Time</string>
+    <string name="revision_wheel_hour">Hour</string>
+    <string name="revision_wheel_minute">Minute</string>
+    <string name="revision_wheel_period">AM or PM</string>
+    <string name="revision_mascot_description">Revision Buddy butterfly with a silently ringing bell</string>
+    <string name="revision_subject_progress">%1$d of %2$d completed</string>
+</resources>

@@ -1,0 +1,4 @@
+<resources>
+    <string name="admin_cta_label">Notification button label (optional)</string>
+    <string name="admin_cta_hint">Opens the selected screen. Ekagra defaults to Start Ekagra. Use 1–2 short words, up to 16 characters.</string>
+</resources>

@@ -97,7 +97,6 @@ private val toolCards = listOf(
     ToolCard(R.string.module_nishtha, R.drawable.home_nishtha_book, Routes.nishthaRoot()),
     ToolCard(R.string.module_mehfil, R.drawable.tool_mehfil, Routes.MEHFIL),
     ToolCard(R.string.module_study_planner, R.drawable.tool_study_planner, Routes.STUDY_PLANNER),
-    ToolCard(R.string.revision_buddy_title, R.drawable.home_royal_habit, Routes.REVISION_BUDDY),
     ToolCard(R.string.module_dhyan, R.drawable.tool_dhyan, Routes.DHYAN),
     ToolCard(R.string.nav_study_circle, R.drawable.tool_circle, Routes.STUDY_CIRCLES),
     ToolCard(R.string.nav_focus_shield, R.drawable.tool_kavach, Routes.FOCUS_SHIELD),

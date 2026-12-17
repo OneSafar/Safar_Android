@@ -240,7 +240,7 @@ fun SafarNavGraph(
         onOpenCircle = { navigate(Routes.STUDY_CIRCLES) },
         onOpenCheckIn = { navigate(Routes.nishthaTab(0)) }, onOpenJournal = { navigate(Routes.nishthaTab(1)) },
         onOpenStreaks = { navigate(Routes.nishthaTab(3)) }, onOpenAnalytics = { navigate(Routes.ANALYTICS) },
-        onOpenPlanner = { navigate(Routes.STUDY_PLANNER) }, onOpenQueries = { navigate(Routes.TITLI_QUERIES) }) {
+        onOpenPlanner = { navigate(Routes.STUDY_PLANNER) }, onOpenRevisionBuddy = { navigate(Routes.REVISION_BUDDY) }, onOpenQueries = { navigate(Routes.TITLI_QUERIES) }) {
     val liveMotionDuration = if (motion.decorationsEnabled) LiveSessionMotionMillis else motion.navigationMillis
     val openLiveSessionFromCard: (LiveSessionArtwork) -> Unit = { artwork ->
         navigate(Routes.liveSession(artwork.sessionId))

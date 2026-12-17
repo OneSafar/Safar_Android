@@ -21,7 +21,23 @@ internal data class Revision(
     val handledThrough: Int = -1,
     /** File name of an optional voice note, see [RevisionVoiceFiles]. */
     val voiceNote: String? = null,
+    /** Null keeps the default; zero means only the due notification. Preserved on reschedule. */
+    val reminderLeadMillis: Long? = null,
 )
+
+internal val Revision.displayTopic: String get() = topic.ifBlank { subject }
+
+/** The subject as shown on screen, without accidental double spaces. */
+internal val Revision.subjectName: String get() = subject.trim().replace(Regex("\\s+"), " ")
+
+/**
+ * A custom reminder must still be ahead, except when an edit leaves it as it was: fixing a typo
+ * shortly before the revision must not fail because its reminder has already gone out.
+ */
+internal fun revisionTimesAllowed(at: Long, leadMillis: Long?, old: Revision?, now: Long): Boolean =
+    at > now && (leadMillis == null || at - leadMillis > now || (old != null && old.reminderLeadMillis == leadMillis))
+
+internal fun revisionReminderLead(row: Revision): Long = (row.reminderLeadMillis ?: revisionHalfHour).coerceAtLeast(0L)
 
 internal enum class RevisionTiming { EXPIRED, UPCOMING, COMPLETED }
 
@@ -46,12 +62,12 @@ internal fun nextRevisionReminder(revision: Revision, now: Long): RevisionRemind
             RevisionReminder(RevisionReminderKind.FOLLOW_UP, later),
             RevisionReminder(RevisionReminderKind.RETRY, later + revisionHalfHour),
         )
-    } ?: listOf(
-        RevisionReminder(RevisionReminderKind.HEADS_UP, revision.scheduledAt - revisionHalfHour),
-        RevisionReminder(RevisionReminderKind.DUE, revision.scheduledAt),
-        RevisionReminder(RevisionReminderKind.FOLLOW_UP, revision.scheduledAt + revisionHalfHour),
-        RevisionReminder(RevisionReminderKind.RETRY, revision.scheduledAt + revisionHalfHour * 2),
-    )
+    } ?: buildList {
+        val lead = revisionReminderLead(revision)
+        // Equal reminder and revision times are represented by DUE only.
+        if (lead > 0) add(RevisionReminder(RevisionReminderKind.HEADS_UP, revision.scheduledAt - lead))
+        add(RevisionReminder(RevisionReminderKind.DUE, revision.scheduledAt))
+    }
     val remaining = reminders.filter {
         it.kind.ordinal > revision.handledThrough && it.at >= revision.cycleStartedAt && now - it.at < reminderExpiry
     }

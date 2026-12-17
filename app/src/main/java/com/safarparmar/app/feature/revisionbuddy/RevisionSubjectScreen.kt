@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +50,7 @@ internal fun RevisionSubjectCard(
     revisions: List<Revision>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    allRevisions: List<Revision> = revisions,
 ) {
     val latest = revisions.maxBy { requireNotNull(it.completedAt) }
     Surface(
@@ -55,21 +60,19 @@ internal fun RevisionSubjectCard(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
     ) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(Icons.Default.AutoStories, null, Modifier.padding(12.dp).size(26.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.AutoStories, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(latest.subject.trim(), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    pluralStringResource(R.plurals.revision_buddy_completed_count, revisions.size, revisions.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.primary)
+            Text(latest.subjectName, style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            val completed = allRevisions.count { it.completedAt != null }
+            val total = allRevisions.size
+            LinearProgressIndicator(progress = { revisionSubjectProgress(allRevisions) }, modifier = Modifier.fillMaxWidth().height(6.dp))
+            Text(stringResource(R.string.revision_subject_progress, completed, total),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -109,7 +112,7 @@ internal fun RevisionSubjectScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(Icons.Default.CheckCircleOutline, null, tint = MaterialTheme.colorScheme.primary)
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(revision.topic, style = MaterialTheme.typography.titleMedium)
+                                Text(revision.displayTopic, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     revisionDate(requireNotNull(revision.completedAt))
                                         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)),
@@ -126,3 +129,6 @@ internal fun RevisionSubjectScreen(
         }
     }
 }
+
+internal fun revisionSubjectProgress(rows: List<Revision>): Float =
+    if (rows.isEmpty()) 0f else rows.count { it.completedAt != null }.toFloat() / rows.size

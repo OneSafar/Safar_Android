@@ -215,7 +215,7 @@ class RevisionVoiceService : Service() {
         internal fun playIntent(context: Context, row: Revision): PendingIntent = PendingIntent.getForegroundService(
             context, "voice:${row.id}".hashCode(),
             Intent(context, RevisionVoiceService::class.java).setAction(ACTION_PLAY)
-                .putExtra(EXTRA_NOTE, row.voiceNote).putExtra(EXTRA_TOPIC, row.topic),
+                .putExtra(EXTRA_NOTE, row.voiceNote).putExtra(EXTRA_TOPIC, row.displayTopic),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

@@ -21,6 +21,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Surface
-import com.composables.ui.components.Text
+import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.animation.core.Animatable
@@ -101,48 +108,72 @@ fun YoutubeFocusAccessibilityTutorialSheet(
     isLight: Boolean = true,
     onContinueGuide: (() -> Unit)? = null,
 ) {
+    val ink = if (isLight) Color(0xFF172033) else Color(0xFFF1F5F9)
+    val muted = if (isLight) Color(0xFF475569) else Color(0xFFCBD5E1)
+    var continuing by remember { mutableStateOf(false) }
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        fullScreen = true,
     ) {
-        Surface(
-            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(0.90f).fillMaxHeight(0.88f),
-            shape = RoundedCornerShape(26.dp),
-            color = if (isLight) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+        BoxWithConstraints(
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(
-                Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            val availableHeight = maxHeight
+            Surface(
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().heightIn(max = availableHeight)
+                    .testTag("youtube.guide.dialog"),
+                shape = RoundedCornerShape(26.dp),
+                color = if (isLight) Color(0xFFF8FAFC) else Color(0xFF0F172A),
+                contentColor = ink,
             ) {
-                Text(stringResource(R.string.youtube_focus_name), fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                    color = if (isLight) YTCMColors.RoyalPurple else Color(0xFFC084FC))
-                Column(
-                    Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    PhoneMockup(isLight, Modifier.fillMaxWidth().height(430.dp))
-                    Text(stringResource(R.string.youtube_focus_settings_may_differ),
-                        fontSize = 12.sp, color = Color(0xFF64748B))
-                }
-                Text(stringResource(R.string.youtube_focus_guide_float_hint),
-                    fontSize = 12.sp, color = if (isLight) Color(0xFF64748B) else Color(0xFF94A3B8))
-                com.safarparmar.app.ui.components.SafarButton(
-                    onClick = {
-                        if (onContinueGuide != null) {
-                            onContinueGuide()
-                        } else {
-                            onDismiss()
-                            onOpenAccessibilitySettings()
+                Column(Modifier.heightIn(max = availableHeight).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.youtube_focus_name), Modifier.weight(1f),
+                            fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, color = ink)
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = ink)
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = YTCMColors.ctaFill(isLight),
-                        contentColor = if (isLight) Color.White else Color(0xFF1E1033),
-                    ),
-                ) {
-                    Text(stringResource(R.string.common_got_it), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    // Only the instructions/illustration scroll. The primary action
+                    // stays outside this viewport and inside the safe window bounds.
+                    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                        .testTag("youtube.guide.instructions"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        listOf(R.string.youtube_guide_read_step1, R.string.youtube_guide_read_step2,
+                            R.string.youtube_guide_read_step3, R.string.youtube_guide_read_step4).forEachIndexed { index, label ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("${index + 1}.", fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold,
+                                    color = if (isLight) YTCMColors.RoyalPurple else Color(0xFFD8B4FE))
+                                Text(stringResource(label), Modifier.weight(1f), fontSize = 15.sp, lineHeight = 22.sp, color = ink)
+                            }
+                        }
+                        Text(stringResource(R.string.youtube_guide_illustration_hint), fontSize = 13.sp,
+                            lineHeight = 19.sp, color = muted)
+                        PhoneMockup(isLight, Modifier.fillMaxWidth().aspectRatio(320f / 430f))
+                        Text(stringResource(R.string.youtube_focus_settings_may_differ),
+                            fontSize = 14.sp, lineHeight = 20.sp, color = muted)
+                        Text(stringResource(R.string.youtube_focus_guide_float_hint),
+                            fontSize = 14.sp, lineHeight = 20.sp, color = muted)
+                    }
+                    com.safarparmar.app.ui.components.SafarButton(
+                        onClick = {
+                            if (!continuing) {
+                                continuing = true
+                                if (onContinueGuide != null) onContinueGuide()
+                                else { onDismiss(); onOpenAccessibilitySettings() }
+                            }
+                        },
+                        enabled = !continuing,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("youtube.guide.continue"),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = YTCMColors.ctaFill(isLight),
+                            contentColor = if (isLight) Color.White else Color(0xFF1E1033)),
+                    ) {
+                        Text(stringResource(R.string.common_got_it), fontSize = 16.sp, lineHeight = 22.sp,
+                            fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -220,7 +251,7 @@ internal fun PhoneMockup(
                         3 -> "3 of 4 · Review and allow"
                         else -> "4 of 4 · YouTube Focus is on"
                     },
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isLight) Color(0xFF475569) else Color(0xFF94A3B8),
                 )
@@ -419,7 +450,7 @@ private fun MockAccessibilityScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.common_tap_here_upper),
-                            fontSize = 8.5.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
@@ -453,7 +484,7 @@ private fun MockAccessibilityScreen(
                             .background(Color(0xFF8B5CF6).copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text("T", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
+                        Text("T", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF8B5CF6))
                     }
                     Column {
                         Text(
@@ -463,7 +494,7 @@ private fun MockAccessibilityScreen(
                         )
                         Text(
                             text = stringResource(R.string.common_off),
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             color = if (isLight) Color(0xFF94A3B8) else Color(0xFF64748B),
                         )
                     }
@@ -567,7 +598,7 @@ private fun MockSafarServiceScreen(
                         )
                         Text(
                             text = if (switchChecked) stringResource(R.string.youtube_focus_on_return) else stringResource(R.string.common_off),
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = if (switchChecked) {
                                 if (isLight) Color(0xFF047857) else Color(0xFFA7F3D0)
@@ -599,7 +630,7 @@ private fun MockSafarServiceScreen(
                 ) {
                     Column {
                         Text(stringResource(R.string.youtube_focus_shortcut), fontSize = 12.sp)
-                        Text(stringResource(R.string.youtube_focus_shortcut_off_hint), fontSize = 10.sp,
+                        Text(stringResource(R.string.youtube_focus_shortcut_off_hint), fontSize = 11.sp,
                             color = if (isLight) Color(0xFF64748B) else Color(0xFF94A3B8))
                     }
                     MockMaterialSwitch(checked = false, isTapping = false)
@@ -615,7 +646,7 @@ private fun MockSafarServiceScreen(
                 Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = stringResource(R.string.youtube_focus_about_function),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isLight) Color(0xFF64748B) else Color(0xFF94A3B8),
                     )
@@ -671,15 +702,15 @@ private fun MockPermissionConfirmation(tapProgress: () -> Float, isLight: Boolea
                 )
                 Text(
                     stringResource(R.string.youtube_focus_read_permission_details),
-                    fontSize = 10.sp, lineHeight = 14.sp,
+                    fontSize = 11.sp, lineHeight = 16.sp,
                     color = if (isLight) Color(0xFF64748B) else Color(0xFFCBD5E1),
                 )
                 Text(stringResource(R.string.youtube_focus_view_control_screen), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.youtube_focus_view_control_screen_body),
-                    fontSize = 10.sp, lineHeight = 13.sp)
+                    fontSize = 11.sp, lineHeight = 16.sp)
                 Text(stringResource(R.string.youtube_focus_view_perform_actions), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(R.string.youtube_focus_view_perform_actions_body),
-                    fontSize = 10.sp, lineHeight = 13.sp)
+                    fontSize = 11.sp, lineHeight = 16.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                     Text(stringResource(R.string.common_deny), fontSize = 12.sp, color = Color(0xFF64748B),
                         modifier = Modifier.padding(10.dp))

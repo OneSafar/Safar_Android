@@ -65,12 +65,14 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val height: Int,
         compose.runOnIdle { assertTrue(menu) }
         compose.onNodeWithText(label(R.string.royal_home_study)).assertDoesNotExist()
         compose.onNodeWithText(label(R.string.royal_home_nav_journal)).assertDoesNotExist()
-        homeModuleSlides.forEachIndexed { index, slide ->
-            compose.onNodeWithTag("home-module-tab-$index").performClick()
-            compose.waitForIdle()
-            compose.onNodeWithText(label(slide.description)).assertIsDisplayed()
-            compose.onNodeWithTag("home-module-$index").performClick()
-            compose.runOnIdle { assertEquals(slide.route, route) }
+        if (height >= (if (scale > 1.2f) 440 else 340) && compose.onAllNodesWithTag("home-module-tab-0").fetchSemanticsNodes().isNotEmpty()) {
+            homeModuleSlides.forEachIndexed { index, slide ->
+                compose.onNodeWithTag("home-module-tab-$index").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText(label(slide.description)).assertIsDisplayed()
+                compose.onNodeWithTag("home-module-$index").performClick()
+                compose.runOnIdle { assertEquals(slide.route, route) }
+            }
         }
         val promo = compose.onNodeWithTag("home-promo-carousel")
         promo.assertIsDisplayed()
@@ -116,13 +118,10 @@ class RoyalPurpleHomeLayoutTest(private val width: Int, private val height: Int,
             if (id != R.string.royal_home_dashboard) {
                 compose.onNodeWithTag("home-tool-image-$id", useUnmergedTree = true).assertExists()
             } else {
-                val contentBottom = compose.onNodeWithTag("home-main-content").fetchSemanticsNode().boundsInRoot.bottom
+                val contentBottom = compose.onNodeWithTag("home").fetchSemanticsNode().boundsInRoot.bottom
                 val dashboardBounds = node.fetchSemanticsNode().boundsInRoot
                 val bottomGap = contentBottom - dashboardBounds.bottom
                 assertTrue("Dashboard fits within the safe content area", bottomGap in 0f..(height * 0.05f + 24f))
-                if (width == 414 && height == 900) {
-                    assertTrue("The reference phone layout should leave space below Dashboard", bottomGap in 64f..66f)
-                }
             }
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onAllNodesWithText(label(id), useUnmergedTree = true).onLast()

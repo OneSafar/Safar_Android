@@ -113,6 +113,7 @@ data class AdminDeepLinkOption(
 
 private val deepLinkOptions = listOf(
     AdminDeepLinkOption("Home", "safar://home"),
+    AdminDeepLinkOption("Habit Tracker", "safar://habits"),
     AdminDeepLinkOption("Home Dashboard", "safar://dashboard"),
     AdminDeepLinkOption("Play Store App Link", "https://play.google.com/store/apps/details?id=com.safarparmar.app"),
     AdminDeepLinkOption("Exam Planner", "safar://study_planner"),
@@ -159,6 +160,7 @@ data class AdminNotificationUiState(
     val title: String = "",
     val body: String = "",
     val deepLink: String = "",
+    val ctaLabel: String = "",
     val isSending: Boolean = false,
     val lastError: String? = null,
     val lastSuccessMessage: String? = null,
@@ -207,6 +209,7 @@ class AdminNotificationComposerViewModel @Inject constructor(
 
     fun onTitleChange(value: String) = _uiState.update { it.copy(title = value, lastError = null) }
     fun onBodyChange(value: String) = _uiState.update { it.copy(body = value, lastError = null) }
+    fun onCtaLabelChange(value: String) = _uiState.update { it.copy(ctaLabel = value.take(16), lastError = null) }
     fun onDeepLinkChange(value: String) = _uiState.update { it.copy(deepLink = value, lastError = null) }
     fun onTriggerChange(triggerId: String) {
         val trigger = triggerOptions.firstOrNull { it.id == triggerId } ?: return
@@ -238,6 +241,7 @@ class AdminNotificationComposerViewModel @Inject constructor(
             title = state.title.trim(),
             body = state.body.trim(),
             deepLink = state.deepLink.trim(),
+            ctaLabel = state.ctaLabel.trim().takeIf { it.isNotEmpty() },
             persistToInbox = false,
         )
 
@@ -493,6 +497,7 @@ fun AdminNotificationComposerScreen(
             onTitleChange = viewModel::onTitleChange,
             onBodyChange = viewModel::onBodyChange,
             onDeepLinkChange = viewModel::onDeepLinkChange,
+            onCtaLabelChange = viewModel::onCtaLabelChange,
             onTriggerChange = viewModel::onTriggerChange,
             onRefreshAdmin = viewModel::refreshAdminStatus,
             onSendTestPush = viewModel::sendTestPush,
@@ -513,6 +518,7 @@ private fun ComposerContent(
     onTitleChange: (String) -> Unit,
     onBodyChange: (String) -> Unit,
     onDeepLinkChange: (String) -> Unit,
+    onCtaLabelChange: (String) -> Unit,
     onTriggerChange: (String) -> Unit,
     onRefreshAdmin: () -> Unit,
     onSendTestPush: () -> Unit,
@@ -618,6 +624,14 @@ private fun ComposerContent(
                     onValueChange = onBodyChange,
                     label = { Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.admin_body)) },
                     minLines = 4,
+                )
+                OutlinedTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = uiState.ctaLabel,
+                    onValueChange = onCtaLabelChange,
+                    label = { Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.admin_cta_label)) },
+                    supportingText = { Text(androidx.compose.ui.res.stringResource(com.safarparmar.app.R.string.admin_cta_hint)) },
+                    singleLine = true,
                 )
                 val currentDeepLink = deepLinkOptions.firstOrNull { it.path == uiState.deepLink }
                 ExposedDropdownMenuBox(

@@ -2,7 +2,6 @@ package com.safarparmar.app.ui.home
 
 import androidx.compose.ui.graphics.graphicsLayer
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -11,8 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +27,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -55,7 +56,6 @@ import com.safarparmar.app.domain.model.Goal
 import com.safarparmar.app.ui.dashboard.DashboardUiState
 import com.safarparmar.app.ui.navigation.Routes
 import com.safarparmar.app.util.bounceClick
-import androidx.compose.ui.layout.onVisibilityChanged
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -612,7 +612,7 @@ private fun TabletHeroBannersCarousel(
     val pagerState = rememberPagerState(pageCount = { promos.size })
     val scope = rememberCoroutineScope()
     var visible by remember { mutableStateOf(false) }
-    RotateHomeFeatureBanners(pagerState, visible, promos.first().route == Routes.REVISION_PLANNER, defaultDwellMillis = 6_000L)
+    RotateHomeFeatureBanners(pagerState, visible, promos[pagerState.settledPage].route, defaultDwellMillis = 6_000L)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1248,7 +1248,6 @@ private fun TabletModulesAndToolsSection(
         TabletToolItem(androidx.compose.ui.res.stringResource(R.string.shabdkosh_title), "", R.drawable.home_royal_shabdkosh, com.safarparmar.app.feature.shabdkosh.SHABDKOSH_TOOL),
     ) else listOf(
             TabletToolItem("Study Circle", "Discuss. Share.\nLearn together.", R.drawable.tool_circle, Routes.STUDY_CIRCLES),
-            TabletToolItem("Revision Buddy", "Reminders for your revision.", R.drawable.home_royal_habit, Routes.REVISION_BUDDY),
             TabletToolItem("KAVACH", "Your safety.\nOur priority.", R.drawable.tool_kavach, Routes.FOCUS_SHIELD),
             TabletToolItem("Leaderboard", "Compete. Improve.\nMove ahead.", R.drawable.tool_leaderboard, Routes.LEADERBOARD),
     )

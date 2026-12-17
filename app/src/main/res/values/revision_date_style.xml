@@ -1,0 +1,21 @@
+<resources>
+    <!-- The non-inverse header palette keeps text readable on the neutral surface. -->
+    <style name="RevisionCalendarPicker" parent="android:style/Widget.Material.DatePicker">
+        <item name="android:datePickerMode">calendar</item>
+        <item name="android:headerBackground">@android:color/transparent</item>
+    </style>
+    <style name="RevisionDateDialogLight" parent="RevisionWheelDialogLight">
+        <item name="android:datePickerStyle">@style/RevisionCalendarPicker</item>
+        <item name="android:colorControlNormal">#69409D</item>
+        <item name="android:colorBackground">#FFFBF7</item>
+        <item name="android:textColorPrimary">#352342</item>
+        <item name="android:textColorSecondary">#796A87</item>
+    </style>
+    <style name="RevisionDateDialogDark" parent="RevisionWheelDialogDark">
+        <item name="android:datePickerStyle">@style/RevisionCalendarPicker</item>
+        <item name="android:colorControlNormal">#C5A4F0</item>
+        <item name="android:colorBackground">#241D2F</item>
+        <item name="android:textColorPrimary">#F4EDF9</item>
+        <item name="android:textColorSecondary">#C5B7D2</item>
+    </style>
+</resources>

@@ -7,7 +7,7 @@ internal enum class TutorialMenuArtwork { ARCHES, WAVES, STEPS, LEAVES }
 internal fun TitliFeature.menuArtwork(): TutorialMenuArtwork = when (this) {
     TitliFeature.EKAGRA, TitliFeature.CHECK_IN, TitliFeature.ANALYTICS -> TutorialMenuArtwork.ARCHES
     TitliFeature.GOALS, TitliFeature.DHYAN, TitliFeature.YOUTUBE -> TutorialMenuArtwork.WAVES
-    TitliFeature.TOPPERS_BATCH, TitliFeature.STREAKS, TitliFeature.EXAM_PLANNER -> TutorialMenuArtwork.STEPS
+    TitliFeature.REVISION_BUDDY, TitliFeature.TOPPERS_BATCH, TitliFeature.STREAKS, TitliFeature.EXAM_PLANNER -> TutorialMenuArtwork.STEPS
     TitliFeature.HABITS, TitliFeature.JOURNAL, TitliFeature.MEHFIL, TitliFeature.STUDY_CIRCLE -> TutorialMenuArtwork.LEAVES
 }
 internal data class TutorialArtPalette(val coral: Color, val yellow: Color, val lilac: Color, val sage: Color, val pink: Color)

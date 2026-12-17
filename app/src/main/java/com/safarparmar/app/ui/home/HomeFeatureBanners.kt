@@ -31,10 +31,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -153,9 +153,9 @@ internal data class HomePromo(
 )
 
 internal fun homePromos(): List<HomePromo> = buildList {
-    if (ntpcRevisionBannerAudience() != null) {
-        add(HomePromo(R.drawable.home_promo_rrb_ntpc, R.string.home_banner_rrb_ntpc_description, Routes.REVISION_PLANNER))
-    }
+    // Permanent first slide: never gated by a date, exam window, or entitlement.
+    add(HomePromo(R.drawable.home_promo_revision_buddy, R.string.home_promo_revision_buddy_description, Routes.REVISION_BUDDY))
+    add(HomePromo(R.drawable.home_promo_rrb_ntpc, R.string.home_banner_rrb_ntpc_description, Routes.REVISION_PLANNER))
     add(HomePromo(R.drawable.home_promo_youtube_study_mode, R.string.home_promo_youtube_description, Routes.YOUTUBE_STUDY_MODE_V2))
     add(HomePromo(R.drawable.home_promo_habit_tracker, R.string.home_promo_habit_description, Routes.HABIT_TRACKER))
     add(HomePromo(R.drawable.home_promo_timetable, R.string.home_promo_timetable_description, Routes.TIMETABLE))
@@ -184,7 +184,7 @@ internal fun V5HomeFeatureBanners(
     val promos = homePromos()
     val pager = rememberPagerState(pageCount = { promos.size })
     var visible by remember { mutableStateOf(false) }
-    RotateHomeFeatureBanners(pager, visible, promos.first().route == Routes.REVISION_PLANNER, autoRotate)
+    RotateHomeFeatureBanners(pager, visible, promos[pager.settledPage].route, autoRotate)
     HorizontalPager(
         state = pager,
         pageSpacing = 12.dp,
@@ -200,28 +200,33 @@ internal fun V5HomeFeatureBanners(
 internal fun RotateHomeFeatureBanners(
     pager: PagerState,
     visible: Boolean,
-    revisionFirst: Boolean,
+    currentPromoRoute: String,
     enabled: Boolean = true,
     defaultDwellMillis: Long = 5_000L,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val animate = LocalMotionPolicy.current.animationsEnabled
     val page = pager.settledPage
-    LaunchedEffect(pager, lifecycle, visible, revisionFirst, enabled, animate, page, defaultDwellMillis) {
+    LaunchedEffect(pager, lifecycle, visible, currentPromoRoute, enabled, animate, page, defaultDwellMillis) {
         if (!visible || !enabled || !animate) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (isActive && pager.pageCount > 1) {
                 snapshotFlow { pager.isScrollInProgress }.first { scrolling -> !scrolling }
-                val dwell = when {
-                    revisionFirst && page == 0 -> 5_000L
-                    revisionFirst -> 4_000L
-                    else -> defaultDwellMillis
-                }
+                val dwell = homePromoDwellMillis(currentPromoRoute, defaultDwellMillis)
                 delay(dwell)
                 if (!pager.isScrollInProgress && pager.settledPage == page) {
-                    pager.animateScrollToPage((page + 1) % pager.pageCount)
+                    if (page < pager.pageCount - 1) {
+                        pager.animateScrollToPage(page + 1)
+                    } else {
+                        // Restart at the first banner without sweeping backwards through the deck.
+                        pager.scrollToPage(0)
+                    }
                 }
             }
         }
     }
 }
+
+/** Every automatic visit to Revision Buddy gets at least ten foreground seconds. */
+internal fun homePromoDwellMillis(route: String, defaultDwellMillis: Long = 5_000L): Long =
+    if (route == Routes.REVISION_BUDDY) maxOf(10_000L, defaultDwellMillis) else defaultDwellMillis

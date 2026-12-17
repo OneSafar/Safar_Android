@@ -77,13 +77,14 @@ internal fun revisionGradient() = Brush.linearGradient(listOf(
 
 @Composable
 internal fun RevisionPrimary(label: String, enabled: Boolean = true, modifier: Modifier = Modifier,
-    icon: ImageVector? = null, onClick: () -> Unit) {
+    icon: ImageVector? = null, solid: Boolean = false, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Button(onClick = onClick, enabled = enabled, style = ButtonStyle.Ghost,
         interactionSource = source, contentColor = MaterialTheme.colorScheme.onPrimary,
         shape = RoundedCornerShape(16.dp),
         modifier = modifier.revisionPress(source)
-            .heightIn(min = 52.dp).background(revisionGradient(), RoundedCornerShape(16.dp))) {
+            .heightIn(min = 52.dp).then(if (solid) Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp))
+                else Modifier.background(revisionGradient(), RoundedCornerShape(16.dp)))) {
         icon?.let {
             com.composables.ui.components.Icon(it, contentDescription = null, modifier = Modifier.size(20.dp))
         }
@@ -115,9 +116,10 @@ internal fun RevisionTicket(
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .height(IntrinsicSize.Min).heightIn(min = 128.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(row.topic, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(row.subjectName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(row.subject, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                if (row.topic.isNotBlank()) Text(row.topic, style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant, modifier = Modifier.weight(1f, fill = false))
                 if (row.voiceNote != null) Icon(Icons.Default.Mic, stringResource(R.string.revision_buddy_voice_play),
                     tint = scheme.primary, modifier = Modifier.size(16.dp))
             }
@@ -195,11 +197,13 @@ internal fun RevisionEmptyState(title: String, finished: Boolean) {
 
 /** The reminders this time will get, in one quiet line. */
 @Composable
-internal fun RevisionReminderTimeline(at: LocalDateTime, modifier: Modifier = Modifier) {
+internal fun RevisionReminderTimeline(at: LocalDateTime, modifier: Modifier = Modifier, reminderLeadMillis: Long? = null) {
     val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-    val heads = at.minusMinutes(30)
-    val text = if (heads.isAfter(LocalDateTime.now()))
-        stringResource(R.string.revision_buddy_reminders_line, heads.format(format), at.format(format))
+    val heads = revisionDate(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - (reminderLeadMillis ?: revisionHalfHour))
+    val reminderFormat = if (heads.toLocalDate() == at.toLocalDate()) format
+        else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+    val text = if (heads != at && heads.isAfter(LocalDateTime.now()))
+        stringResource(R.string.revision_buddy_reminders_line, heads.format(reminderFormat), at.format(format))
     else stringResource(R.string.revision_buddy_reminder_line_single, at.format(format))
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(Icons.Default.NotificationsNone, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))

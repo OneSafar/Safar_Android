@@ -1,5 +1,6 @@
 package com.safarparmar.app.notifications
 
+import android.app.PendingIntent
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
@@ -62,6 +63,16 @@ class SafarFirebaseMessagingService : FirebaseMessagingService() {
                 channelId = channel,
                 deepLink = deepLink,
                 imageUrl = imageUrl,
+                actions = NotificationCta.resolve(data)?.let { cta ->
+                    val intent = NotificationDeepLinkHandler.activityIntent(applicationContext, cta.deepLink).apply {
+                        action = "$packageName.notification.OPEN_CTA"
+                    }
+                    val pendingIntent = PendingIntent.getActivity(
+                        applicationContext, cta.deepLink.hashCode(), intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    listOf(NotificationCompat.Action.Builder(0, cta.label, pendingIntent).build())
+                }.orEmpty(),
                 priority = priority,
                 onlyAlertOnce = true,
                 personalize = false,

@@ -72,7 +72,7 @@ internal fun RevisionVoiceEditor(
         }
         voice != null -> RevisionVoicePlayback(voice, modifier, onDelete = if (enabled) ({ onChange(null) }) else null)
         else -> RevisionSecondary(stringResource(R.string.revision_buddy_voice_add), Icons.Default.Mic, enabled = enabled,
-            modifier = modifier.fillMaxWidth()) {
+            modifier = modifier.fillMaxWidth(), soft = true) {
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) start()
             else askMic.launch(Manifest.permission.RECORD_AUDIO)
         }

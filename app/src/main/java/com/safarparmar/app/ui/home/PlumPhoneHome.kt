@@ -96,7 +96,6 @@ internal fun PlumPhoneHome(
         HomeImageTool(R.string.module_nishtha, Routes.nishthaRoot(), R.drawable.home_royal_nishtha),
         HomeImageTool(R.string.module_mehfil, Routes.MEHFIL, R.drawable.home_royal_mehfil),
         HomeImageTool(R.string.module_study_planner, Routes.STUDY_PLANNER, R.drawable.home_royal_planner),
-        HomeImageTool(R.string.revision_buddy_title, Routes.REVISION_BUDDY, R.drawable.home_royal_habit),
         HomeImageTool(R.string.module_dhyan, Routes.DHYAN, R.drawable.home_royal_dhyan),
     ) + if (com.safarparmar.app.BuildConfig.SHABDKOSH_ENABLED) listOf(
         HomeImageTool(R.string.shabdkosh_habits, Routes.HABIT_TRACKER, R.drawable.home_royal_habit),

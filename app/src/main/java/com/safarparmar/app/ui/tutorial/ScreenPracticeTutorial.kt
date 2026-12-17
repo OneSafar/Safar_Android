@@ -33,14 +33,14 @@ import javax.inject.Inject
 internal class ScreenPracticeProgressViewModel @Inject constructor(val dataStore: SafarDataStore) : ViewModel()
 
 @Composable
-internal fun ScreenPracticeEntry(feature: TitliFeature, isDarkTheme: Boolean, eligible: Boolean = true) {
+internal fun ScreenPracticeEntry(feature: TitliFeature, isDarkTheme: Boolean, eligible: Boolean = true, onPrepare: () -> Unit = {}) {
     if (!com.safarparmar.app.BuildConfig.TITLI_TUTORIALS_ENABLED) return
     val model: ScreenPracticeViewModel = viewModel(key = "practice.${feature.name}")
     val progress: ScreenPracticeProgressViewModel = hiltViewModel()
     val store = progress.dataStore
     val key = "practice.${feature.name.lowercase(java.util.Locale.ROOT)}"
     var busy by remember { mutableStateOf(false) }
-    RegisterScreenPracticeGuide(feature, eligible, model, onBusy = { busy = true })
+    RegisterScreenPracticeGuide(feature, eligible, model, onBusy = { busy = true }, onPrepare = onPrepare)
     val completed by remember(store, key) { store.featureTutorialCompletedLessons(key, 1) }
         .collectAsStateWithLifecycle(initialValue = emptySet())
     LaunchedEffect(model.isOpen, eligible) {
@@ -59,16 +59,17 @@ internal fun ScreenPracticeEntry(feature: TitliFeature, isDarkTheme: Boolean, el
 /** Read eligibility at tap time, including callbacks retained while the screen loads. */
 @Composable
 internal fun RegisterScreenPracticeGuide(feature: TitliFeature, eligible: Boolean,
-    model: ScreenPracticeViewModel, onBusy: () -> Unit) {
+    model: ScreenPracticeViewModel, onPrepare: () -> Unit = {}, onBusy: () -> Unit) {
+    val currentPrepare = rememberUpdatedState(onPrepare)
     val currentEligible = rememberUpdatedState(eligible)
     val currentBusy = rememberUpdatedState(onBusy)
     RegisterTitliGuide(
         start = {
-            if (currentEligible.value) model.start(PracticeLesson.forFeature(feature).first())
+            if (currentEligible.value) { currentPrepare.value(); model.start(PracticeLesson.forFeature(feature).first()) }
             else currentBusy.value()
         },
         lessons = {
-            if (currentEligible.value) model.open()
+            if (currentEligible.value) { currentPrepare.value(); model.open() }
             else currentBusy.value()
         },
         feature = feature, ready = eligible,
@@ -129,6 +130,7 @@ private fun ScreenPracticeTheme(feature: TitliFeature, dark: Boolean, content: @
 @Composable
 internal fun ScreenPracticeStage(feature: TitliFeature, scene: PracticeScene, dark: Boolean) {
     when (feature) {
+        TitliFeature.REVISION_BUDDY -> com.safarparmar.app.feature.revisionbuddy.RevisionBuddyPracticeStage(scene)
         TitliFeature.TOPPERS_BATCH -> BatchPracticeTheme(dark) { BatchPracticeStage(scene) }
         TitliFeature.HABITS -> HabitPracticeStage(scene)
         TitliFeature.MEHFIL -> MehfilPracticeStage(scene)

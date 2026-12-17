@@ -129,7 +129,7 @@ internal fun titliCompanionPosition(target: Rect, stage: Size, companion: Size, 
         ?: Offset(maxX, maxY)
 }
 
-internal enum class TitliFeature { EKAGRA, GOALS, YOUTUBE, HABITS, TOPPERS_BATCH, MEHFIL, DHYAN, STUDY_CIRCLE, CHECK_IN, JOURNAL, STREAKS, ANALYTICS, EXAM_PLANNER }
+internal enum class TitliFeature { EKAGRA, GOALS, YOUTUBE, HABITS, TOPPERS_BATCH, MEHFIL, DHYAN, STUDY_CIRCLE, CHECK_IN, JOURNAL, STREAKS, ANALYTICS, EXAM_PLANNER, REVISION_BUDDY }
 internal data class TitliRegistration(val feature: TitliFeature?, val start: () -> Unit, val lessons: () -> Unit, val ready: () -> Boolean = { true })
 
 /** Exact tutorial owners only: unrelated child/detail screens never inherit a guide. */
@@ -143,6 +143,7 @@ internal fun titliFeaturesForRoute(route: String): Set<TitliFeature> = when (rou
     Routes.MEHFIL -> setOf(TitliFeature.MEHFIL)
     Routes.DHYAN -> setOf(TitliFeature.DHYAN)
     Routes.STUDY_CIRCLES -> setOf(TitliFeature.STUDY_CIRCLE)
+    Routes.REVISION_BUDDY -> setOf(TitliFeature.REVISION_BUDDY)
     Routes.STUDY_PLANNER -> setOf(TitliFeature.EXAM_PLANNER)
     else -> emptySet()
 }
@@ -227,7 +228,7 @@ private fun TitliIntroductionContent(onContinue: () -> Unit, onDismiss: () -> Un
 internal fun TitliHost(dataStore: SafarDataStore, onOpenEkagra: () -> Unit, onOpenGoals: () -> Unit,
     onOpenYoutube: () -> Unit = {}, onOpenHabits: () -> Unit = {},
     onOpenBatch: () -> Unit = {}, onOpenMehfil: () -> Unit = {}, onOpenDhyan: () -> Unit = {}, onOpenQueries: () -> Unit = {},
-    onOpenCircle: () -> Unit = {}, onOpenCheckIn: () -> Unit = {}, onOpenJournal: () -> Unit = {}, onOpenStreaks: () -> Unit = {}, onOpenAnalytics: () -> Unit = {}, onOpenPlanner: () -> Unit = {},
+    onOpenCircle: () -> Unit = {}, onOpenCheckIn: () -> Unit = {}, onOpenJournal: () -> Unit = {}, onOpenStreaks: () -> Unit = {}, onOpenAnalytics: () -> Unit = {}, onOpenPlanner: () -> Unit = {}, onOpenRevisionBuddy: () -> Unit = {},
     introductionKey: String = "titli_introduction_v1", currentRoute: String = Routes.HOME, content: @Composable () -> Unit) {
     if (!com.safarparmar.app.BuildConfig.TITLI_TUTORIALS_ENABLED) {
         content()
@@ -282,6 +283,7 @@ internal fun TitliHost(dataStore: SafarDataStore, onOpenEkagra: () -> Unit, onOp
                 TitliFeature.STREAKS -> onOpenStreaks()
                 TitliFeature.ANALYTICS -> onOpenAnalytics()
                 TitliFeature.EXAM_PLANNER -> onOpenPlanner()
+                TitliFeature.REVISION_BUDDY -> onOpenRevisionBuddy()
             }
         }, onQueries = { showAvailable = false; onOpenQueries() }, onDismiss = { showAvailable = false })
 }

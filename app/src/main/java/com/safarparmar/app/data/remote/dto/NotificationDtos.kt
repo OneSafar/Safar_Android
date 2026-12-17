@@ -35,6 +35,7 @@ data class AdminBroadcastRequest(
     val body: String,
     val deepLink: String,
     val audioUrl: String? = null,
+    val ctaLabel: String? = null,
     val broadcast: Boolean = true,
     /** When true on /broadcast, also writes the Home bell inbox. Default false = push only. */
     val persistToInbox: Boolean = false,
@@ -66,6 +67,7 @@ data class CustomNotificationDto(
     val deepLink: String? = null,
     val priority: String? = null,
     val audioUrl: String? = null,
+    val ctaLabel: String? = null,
     val createdAt: String? = null,
 )
 

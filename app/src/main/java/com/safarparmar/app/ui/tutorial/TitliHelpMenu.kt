@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -115,5 +116,6 @@ private fun TitliFeature.menuPresentation(): Pair<Int, ImageVector> = when (this
     TitliFeature.JOURNAL -> R.string.practice_next_journal to Icons.AutoMirrored.Filled.MenuBook
     TitliFeature.STREAKS -> R.string.practice_next_streaks to Icons.Default.LocalFireDepartment
     TitliFeature.ANALYTICS -> R.string.practice_next_analytics to Icons.Default.BarChart
+    TitliFeature.REVISION_BUDDY -> R.string.revision_buddy_title to Icons.Default.NotificationsActive
     TitliFeature.EXAM_PLANNER -> R.string.practice_next_planner to Icons.Default.CalendarMonth
 }

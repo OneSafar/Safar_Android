@@ -1,0 +1,7 @@
+<resources>
+    <string name="youtube_guide_read_step1">In Android Accessibility settings, find SAFAR YouTube Focus under installed or downloaded apps.</string>
+    <string name="youtube_guide_read_step2">Open it and turn on the main service switch. The Accessibility shortcut is optional and can stay off.</string>
+    <string name="youtube_guide_read_step3">Read the Android permission details. If you agree, tap Allow.</string>
+    <string name="youtube_guide_read_step4">Return to SAFAR to finish setup. You can turn YouTube Focus off whenever you want normal YouTube use.</string>
+    <string name="youtube_guide_illustration_hint">Illustration only — the switches below are not your actual phone settings. Tap Got it to open Android Settings.</string>
+</resources>

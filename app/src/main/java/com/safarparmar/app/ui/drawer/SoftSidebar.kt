@@ -89,15 +89,17 @@ internal data class SidebarArea(val route: String, val title: Int, val descripti
 
 internal fun sidebarAreas(): List<SidebarArea> {
     val study = drawerSections.first { it.id == DrawerSectionId.STUDY_PRODUCTIVITY }.items
+    val revisionBuddy = study.first { it.route == Routes.REVISION_BUDDY }
     val revisionPlanner = study.first { it.route == Routes.REVISION_PLANNER }
     val other = drawerSections.first { it.id == DrawerSectionId.WELL_BEING_COMMUNITY }.items
     val courses = drawerPinnedTop.first { it.route == Routes.COURSES }
     return listOf(
         SidebarArea(Routes.HOME, R.string.nav_home, R.string.sidebar_home_hint, Icons.Default.Home, emptyList()),
+        SidebarArea(revisionBuddy.route, revisionBuddy.labelRes, R.string.sidebar_revision_buddy_hint, revisionBuddy.icon, emptyList()),
         SidebarArea(revisionPlanner.route, revisionPlanner.labelRes, null, revisionPlanner.icon, emptyList()),
         SidebarArea(Routes.DASHBOARD, R.string.nav_dashboard, R.string.sidebar_dashboard_hint, Icons.Default.Dashboard, emptyList()),
         SidebarArea(Routes.STUDY_HUB, R.string.rail_study, R.string.sidebar_study_hint, Icons.AutoMirrored.Filled.MenuBook,
-            study.filterNot { it.route == Routes.LEADERBOARD }),
+            study.filterNot { it.route in setOf(Routes.LEADERBOARD, Routes.REVISION_BUDDY, Routes.REVISION_PLANNER) }),
         SidebarArea(Routes.WELLBEING_HUB, R.string.sidebar_section_wellbeing, R.string.sidebar_wellbeing_hint, Icons.Default.Spa,
             other.filter { it.route in setOf(Routes.NISHTHA, Routes.DHYAN, Routes.LIVE_SESSIONS_ROOT) }),
         SidebarArea(Routes.COMMUNITY_HUB, R.string.rail_community, R.string.sidebar_community_hint, Icons.Default.Groups,
@@ -254,7 +256,7 @@ private fun SidebarAreaDestination(
     if (area.items.isEmpty()) {
         SidebarDestination(
             title, description, area.icon, active, compact, c,
-            goldHighlight = area.route == Routes.REVISION_PLANNER,
+            revisionBuddyHighlight = area.route == Routes.REVISION_BUDDY,
         ) { onNavigate(if (area.route == Routes.PROGRESS_HUB) Routes.ANALYTICS else area.route) }
         return
     }
@@ -324,7 +326,7 @@ private fun SidebarAvatar(name: String?, avatar: String?, c: SidebarColors, enla
 @Composable
 private fun SidebarDestination(title: String, description: String?, icon: ImageVector, active: Boolean,
     compact: Boolean, c: SidebarColors, opensMenu: Boolean = false, menuExpanded: Boolean = false,
-    menuOpensAbove: Boolean = false, goldHighlight: Boolean = false, onClick: () -> Unit) {
+    menuOpensAbove: Boolean = false, revisionBuddyHighlight: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
@@ -343,20 +345,20 @@ private fun SidebarDestination(title: String, description: String?, icon: ImageV
         if (menuExpanded) { if (menuOpensAbove) -90f else 90f } else 0f,
         tween(if (motion) 140 else 0, easing = FastOutSlowInEasing), label = "sidebarChevron",
     )
-    val gold = Color(0xFFFFCA65)
-    val highlight = if (goldHighlight) {
-        Modifier.background(gold.copy(alpha = .20f)).border(
+    val red = if (c.canvas == BgDark) Color(0xFFFF6D76) else Color(0xFFBF2032)
+    val highlight = if (revisionBuddyHighlight) {
+        Modifier.background(red.copy(alpha = .12f)).border(
             width = 1.dp,
             brush = Brush.linearGradient(
-                0f to Color(0xFFFFF0C5).copy(alpha = .9f),
-                .42f to gold.copy(alpha = .65f),
-                1f to gold.copy(alpha = .18f),
+                0f to red.copy(alpha = .85f),
+                .42f to red.copy(alpha = .65f),
+                1f to red.copy(alpha = .18f),
             ),
             shape = shape,
         ).shimmer(
             durationMillis = 3200,
             shimmerWidth = with(LocalDensity.current) { 80.dp.toPx() },
-            highlightColor = gold.copy(alpha = .28f),
+            highlightColor = red.copy(alpha = .32f),
         )
     } else Modifier
     val target = Modifier.fillMaxWidth().graphicsLayer {
@@ -387,9 +389,9 @@ private fun SidebarDestination(title: String, description: String?, icon: ImageV
                 UiText(title, color = c.ink, fontSize = 15.sp, fontFamily = PoppinsFontFamily, fontWeight = FontWeight.SemiBold)
                 description?.let { UiText(it, color = c.muted, fontSize = 12.sp, lineHeight = 17.sp) }
             }
-            if (goldHighlight) {
+            if (revisionBuddyHighlight) {
                 UiIcon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp),
-                    tint = if (c.canvas == BgDark) gold else Color(0xFF926018))
+                    tint = red)
             }
             if (opensMenu) UiIcon(Icons.Default.ChevronRight, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRotation.value })
         }

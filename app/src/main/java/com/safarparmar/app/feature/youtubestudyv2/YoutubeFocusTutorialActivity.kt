@@ -40,7 +40,9 @@ class YoutubeFocusTutorialActivity : ComponentActivity() {
                         isLight = light,
                         onContinueGuide = {
                             expandedGuide = false
-                            window.decorView.post { openGuideInSettings() }
+                            window.decorView.postOnAnimation {
+                                window.decorView.postOnAnimation { openGuideInSettings() }
+                            }
                         },
                     )
                 } else {

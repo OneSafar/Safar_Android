@@ -2,16 +2,24 @@ package com.safarparmar.app.ui.home
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -21,8 +29,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
@@ -53,15 +59,39 @@ internal val homeModuleSlides = listOf(
 
 /** Full-viewport background, independent of the compact text/indicator layout. */
 @Composable
-internal fun HomeModuleBackground(dark: Boolean, page: Int, modifier: Modifier = Modifier) {
+internal fun HomeModuleBackground(
+    dark: Boolean,
+    page: Int,
+    modifier: Modifier = Modifier,
+    bannerBounds: () -> Rect = { Rect.Zero },
+) {
     val motion = LocalMotionPolicy.current
     val paper = if (dark) BgDark else Color.White
-    Box(modifier.testTag("home-module-background")) {
+    var backgroundTop by remember { mutableFloatStateOf(0f) }
+    Box(modifier.testTag("home-module-background")
+        .onGloballyPositioned { backgroundTop = it.positionInRoot().y }) {
         Crossfade(page, animationSpec = tween(if (motion.animationsEnabled) 800 else 0),
             label = "Home background") { index ->
             val slide = homeModuleSlides[index]
-            Image(painterResource(if (dark) slide.darkImage else slide.lightImage), null,
-                Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            val artwork = painterResource(if (dark) slide.darkImage else slide.lightImage)
+            Box(Modifier.fillMaxSize()) {
+                Image(artwork, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                Image(
+                    artwork, null,
+                    Modifier.matchParentSize()
+                        .drawWithContent {
+                            val bounds = bannerBounds()
+                            if (bounds.height > 0f) {
+                                clipRect(
+                                    top = (bounds.top - backgroundTop).coerceAtLeast(0f),
+                                    bottom = (bounds.bottom - backgroundTop).coerceAtMost(size.height),
+                                ) { this@drawWithContent.drawContent() }
+                            }
+                        }
+                        .blur(9.dp),
+                    contentScale = ContentScale.Crop,
+                )
+            }
         }
         // Keep the v5 background visible across Home while preserving readable controls.
         Box(Modifier.matchParentSize().drawWithCache {

@@ -285,6 +285,16 @@ fun YoutubeStudyV2Content(
     onAcceptDisclosure: () -> Unit = {},
 ) {
     var showTutorialSheet by remember { mutableStateOf(false) }
+    var launchAccessibilityAfterGuide by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(launchAccessibilityAfterGuide, showTutorialSheet) {
+        if (launchAccessibilityAfterGuide && !showTutorialSheet) {
+            // Let the dialog window dispose before starting Settings / PiP.
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            launchAccessibilityAfterGuide = false
+            onOpenAccessibility()
+        }
+    }
     var showDisclosure by remember { mutableStateOf(false) }
     var enableAfterDisclosure by remember { mutableStateOf(false) }
 
@@ -382,7 +392,7 @@ fun YoutubeStudyV2Content(
                 onDismiss = { showTutorialSheet = false },
                 onOpenAccessibilitySettings = {
                     showTutorialSheet = false
-                    onOpenAccessibility()
+                    launchAccessibilityAfterGuide = true
                 },
                 isLight = isLight,
             )
